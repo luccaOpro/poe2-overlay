@@ -276,7 +276,7 @@ local function weighted(build, slotName, p, revision)
 	local key = { tostring(revision), slotName, p.type or "", tostring(p.corrupted), tostring(p.runes) }
 	for _, w in ipairs(statWeights) do key[#key + 1] = w.stat .. "=" .. w.weightMult end
 	key = table.concat(key, "|")
-	if revision and lastWeights.key == key then return copyTable(lastWeights.query) end
+	if revision and lastWeights.key == key then return copyTable(lastWeights.query), lastWeights.mods end
 
 	local tab = build.itemsTab
 	local _, seen = wornAs(tab, slotName, p.type)
@@ -305,13 +305,29 @@ local function weighted(build, slotName, p, revision)
 		gen.calcContext.co = nil
 		gen:FinishQuery()
 	end)
+	local found = gen.modWeights
 	gen.itemsTab, gen.queryTab, gen.calcContext = nil, nil, {} -- que no retenga el personaje anterior
 	main.OpenPopup, main.ClosePopup = openPopup, closePopup
 	if not ok then error(err, 0) end
 	-- el generador avisa en inglés cuando ninguna propiedad mejora lo elegido
 	if message then error(message:find("no mods") and "Ninguna propiedad de este lugar mejora lo que elegiste. Probá con otras estadísticas." or message, 0) end
-	lastWeights = { key = key, query = copyTable(query) }
-	return query
+	lastWeights = { key = key, query = copyTable(query), mods = found }
+	return query, found
+end
+
+-- Las propiedades que más suman en un lugar, de mayor a menor. gain: 100 es la mejor.
+function M.topMods(build, slotName, p, revision)
+	local _, found = weighted(build, slotName, p, revision)
+	local texts = {}
+	for _, m in ipairs(M.modList(build, slotName, p.type)) do texts[m.id] = m end
+	local out, best = arr {}, found[1] and found[1].meanStatDiff or 1
+	for _, w in ipairs(found) do
+		local m = texts[w.tradeModId]
+		if m and m.kind == "explicit" and w.meanStatDiff > 0 then
+			out[#out + 1] = { id = m.id, text = m.text, kind = m.kind, value = round(w.meanStatDiff / w.weight, 2), gain = round(w.meanStatDiff / best * 100, 1) }
+		end
+	end
+	return out
 end
 
 -- Mejoras para un lugar: el generador de PoB pesa cada propiedad según cuánto mejora a este personaje.

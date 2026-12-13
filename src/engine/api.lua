@@ -414,6 +414,27 @@ function api.tradeUpgrades(p)
 	return { query = json.encode(tradeModule().upgrades(build, p.slot, p, revision)) }
 end
 
+local advice
+local function adviceModule()
+	advice = advice or dofile(ENGINE_DIR .. "/advice.lua")
+	return advice
+end
+
+function api.runes(p)
+	need()
+	return adviceModule().runes(build, p.slot, damageOf)
+end
+
+function api.supports(p)
+	need()
+	return adviceModule().supports(build, p.index, recalc)
+end
+
+function api.topMods(p)
+	need()
+	return { list = tradeModule().topMods(build, p.slot, p, revision) }
+end
+
 -- Propiedades que se pueden exigir o prohibir en un lugar, como los desplegables de PoB.
 function api.tradeMods(p)
 	need()
