@@ -199,7 +199,7 @@ namespace PobOverlay
             return b;
         }
 
-        // ---------------------------------------------------------------- Tiene que tener / No puede tener
+        // ---------------------------------------------------------------- Obligatorio / Prohibido
 
         public UIElement PropsCard(string title, bool must)
         {

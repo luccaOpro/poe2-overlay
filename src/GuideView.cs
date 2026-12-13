@@ -95,7 +95,6 @@ namespace PobOverlay
             if (error != null)
             {
                 body.Children.Add(Ui.Text(error, "Bad"));
-                body.Children.Add(Ui.Text("Si dice que el comando no existe, falta actualizar el motor.", "Soft"));
                 body.Children.Add(Ui.Button("Elegir otra guía", () => { choosing = true; redraw(); }));
                 return;
             }
@@ -106,7 +105,7 @@ namespace PobOverlay
         void DrawPicker(StackPanel body)
         {
             var files = Files();
-            body.Children.Add(Ui.Text("Elegí una guía del planificador de builds del juego. Solo leemos el archivo que elijas.", "Soft"));
+            body.Children.Add(Ui.Text("Elegí una guía.", "Soft"));
             if (files.Length == 0) { body.Children.Add(Ui.Text("No hay guías en " + Folder + ".", "Soft")); return; }
             body.Children.Add(new Border { Height = 8 });
             foreach (var f in files)
@@ -144,10 +143,10 @@ namespace PobOverlay
             var p = new StackPanel();
             p.Children.Add(Ui.Text("Esta guía es para el nivel " + from + " al " + to + " y tu personaje es nivel " + level + ".", "Bad", 12.5, true));
             var fit = Files().Where(f => f.FullName != file).Select(f => (File: f, Range: LevelRange(f))).Where(x => level >= x.Range.From && level <= x.Range.To).OrderByDescending(x => x.Range.From).ToList();
-            if (fit.Count == 0) p.Children.Add(Ui.Text("Ninguna guía de la carpeta cubre tu nivel.", "Soft", 12));
+            if (fit.Count == 0) p.Children.Add(Ui.Text("Ninguna guía cubre tu nivel.", "Soft", 12));
             else
             {
-                p.Children.Add(Ui.Text("Guías de la carpeta para tu nivel:", "Soft", 12));
+                p.Children.Add(Ui.Text("Para tu nivel:", "Soft", 12));
                 foreach (var x in fit)
                 {
                     var full = x.File.FullName;
@@ -171,7 +170,7 @@ namespace PobOverlay
             var change = Ui.Button("Cambiar de guía", () => { choosing = true; redraw(); });
             change.Margin = new Thickness(0, 0, 8, 0);
             buttons.Children.Add(change);
-            buttons.Children.Add(Ui.Button("Volver a medir", () => { stale = true; redraw(); }, true));
+            buttons.Children.Add(Ui.Icon("\uE72C", "Volver a medir", () => { stale = true; redraw(); }));
             head.Children.Add(buttons);
             body.Children.Add(Ui.Card(head));
 

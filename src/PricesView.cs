@@ -63,7 +63,7 @@ namespace PobOverlay
                 var at = prices.OldestAt(types, out var offline);
                 var age = at == null ? "" : DateTime.Now - at.Value < TimeSpan.FromMinutes(1) ? "recién" : "hace " + Ago(DateTime.Now - at.Value);
                 var line = Ui.Text("Precios de poe.ninja" + (age != "" ? ", " + (offline ? "sin conexión, de " : "actualizado ") + age : ""), "Soft", 12);
-                var refresh = Ui.Button("Actualizar", () => { var __ = prices.Ensure(types, true); fill?.Invoke(); }, true);
+                var refresh = Ui.Icon("\uE72C", "Actualizar", () => { var __ = prices.Ensure(types, true); fill?.Invoke(); });
                 refresh.IsEnabled = !prices.Loading(types);
                 foot.Children.Add(Ui.Row(line, refresh));
             };

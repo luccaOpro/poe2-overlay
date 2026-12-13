@@ -177,7 +177,6 @@ namespace PobOverlay
             if (error != null)
             {
                 body.Children.Add(Ui.Text(error, "Bad"));
-                body.Children.Add(Ui.Text("Si dice que el comando no existe, falta actualizar el motor.", "Soft"));
                 if (!string.IsNullOrEmpty(slot)) { var b = Ui.Button("Ver mejoras para este lugar", () => OpenSlot(slot)); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(b); }
                 return;
             }
@@ -187,7 +186,7 @@ namespace PobOverlay
             {
                 var modes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
                 modes.Children.Add(Ui.Chip("Parecidos", mode == "similar", () => { if (data == null) { var _ = Load(slot, null); } else { mode = "similar"; redraw(); } }));
-                modes.Children.Add(Ui.Chip("Mejoras para mi personaje", mode == "upgrades", () => { mode = "upgrades"; redraw(); }));
+                modes.Children.Add(Ui.Chip("Mejoras", mode == "upgrades", () => { mode = "upgrades"; redraw(); }));
                 modes.Children.Add(Ui.Chip("Item específico", mode == "specific", () => { mode = "specific"; redraw(); }));
                 head.Children.Add(modes);
                 head.Children.Add(Open());
@@ -224,10 +223,10 @@ namespace PobOverlay
                 }
             }
 
-            if (mode == "specific" && choices.Chosen == null) body.Children.Add(Ui.Text("Elegí un item para buscar.", "Soft", 12));
+            if (mode == "specific" && choices.Chosen == null) body.Children.Add(Ui.Text("Elegí un item.", "Soft", 12));
             body.Children.Add(choices.ItemCard(mode == "similar" && data != null ? data["item"]["base"].Text : null));
-            body.Children.Add(choices.PropsCard("Tiene que tener", true));
-            body.Children.Add(choices.PropsCard("No puede tener", false));
+            body.Children.Add(choices.PropsCard("Obligatorio", true));
+            body.Children.Add(choices.PropsCard("Prohibido", false));
 
             var c = new StackPanel();
             c.Children.Add(Ui.Title("Límites"));
@@ -292,7 +291,7 @@ namespace PobOverlay
             foreach (var s in names) { var name = s; w.Children.Add(Ui.Chip(Names.Slot(s), name == slot, () => OpenSlot(name))); }
             head.Children.Add(w);
             if (string.IsNullOrEmpty(slot))
-                head.Children.Add(Ui.Text("Elegí el lugar donde querés mejorar. Para buscar items parecidos, abrí uno desde Items o Comparados.", "Soft"));
+                head.Children.Add(Ui.Text("Elegí un lugar.", "Soft"));
         }
 
         UIElement Open()
@@ -346,7 +345,7 @@ namespace PobOverlay
         /// <summary>Los pesos del personaje como los pide el motor.</summary>
         public List<object> WeightArgs() => Weights().Where(x => x.Value > 0).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
 
-        /// <summary>Pone una propiedad en "Tiene que tener" de la búsqueda de mejoras que se acaba de abrir.</summary>
+        /// <summary>Pone una propiedad en "Obligatorio" de la búsqueda de mejoras que se acaba de abrir.</summary>
         public void Require(string id, string text, string kind) => choices.Require(id, text, kind);
 
         void SaveWeights()
@@ -367,7 +366,7 @@ namespace PobOverlay
         UIElement Improve()
         {
             var p = new StackPanel();
-            p.Children.Add(Ui.Title("Qué buscás mejorar"));
+            p.Children.Add(Ui.Title("Mejorar"));
             if (stats == null)
             {
                 if (statsError != null) p.Children.Add(Ui.Text(statsError, "Bad"));
@@ -389,7 +388,7 @@ namespace PobOverlay
             p.Children.Add(Label("Qué pesa más"));
             foreach (var s in stats.Where(s => w.ContainsKey(s.Id))) p.Children.Add(WeightRow(s, w));
             if (!w.Any(x => x.Value > 0)) p.Children.Add(Ui.Text("Poné un peso mayor a 0 en alguna estadística.", "Bad", 12));
-            var add = Ui.Button(picking ? "Cerrar la lista" : "Agregar otra", () => { picking = !picking; redraw(); }, true);
+            var add = Ui.Button(picking ? "Cerrar" : "Agregar otra", () => { picking = !picking; redraw(); }, true);
             add.HorizontalAlignment = HorizontalAlignment.Left;
             add.Margin = new Thickness(0, 4, 0, 0);
             p.Children.Add(add);
@@ -414,7 +413,6 @@ namespace PobOverlay
                 link.Margin = new Thickness(0, 0, 0, 4);
                 line.Children.Add(link);
                 p.Children.Add(line);
-                p.Children.Add(Ui.Text("O medí con una sola:", "Soft", 12));
             }
             var w = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
             foreach (var k in s["skills"].Where(k => k["enabled"].True))

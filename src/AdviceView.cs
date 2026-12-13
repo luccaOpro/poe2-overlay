@@ -131,8 +131,7 @@ namespace PobOverlay
             var left = new StackPanel();
             left.Children.Add(Words.Rich(text, "Text", 12.5, true));
             left.Children.Add(Bar(Math.Max(0, Math.Min(100, m["gain"].Number ?? 0)) / 100));
-            var go = Ui.Button("Buscar", () => search(slot, m), true);
-            go.ToolTip = "Buscar items con esta propiedad";
+            var go = Ui.Icon("\uE721", "Buscar en la tienda", () => search(slot, m));
             go.VerticalAlignment = VerticalAlignment.Center;
             var g = new Grid { Margin = new Thickness(0, 3, 0, 3) };
             g.ColumnDefinitions.Add(new ColumnDefinition());

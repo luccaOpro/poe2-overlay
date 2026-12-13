@@ -150,7 +150,7 @@ namespace PobOverlay
             p.Children.Add(go);
             if (message != "") p.Children.Add(Ui.Text(message, "Text", 12));
             if (info.Item1 != "") p.Children.Add(Ui.Text("Creado el " + info.Item1 + ", base " + (info.Item2 == "" ? "ninguna" : info.Item2) + ".", "Soft", 12));
-            p.Children.Add(Ui.Text("En el juego: Opciones → Interfaz → Filtro de items → PoB Overlay. Si ya lo tenías puesto, tocá recargar.", "Soft", 12));
+            p.Children.Add(Ui.Text("En el juego: Opciones → Interfaz → Filtro de items → PoB Overlay.", "Soft", 12));
             return Ui.Card(p);
         }
     }
