@@ -53,7 +53,7 @@ namespace PobOverlay
         CompareWindow compare;
         PanelWindow panel;
         DockWindow dock;
-        IGameLayout layout;
+        IntPtr gameWindow;
         bool panelOpen, pinned, front;
         Forms.NotifyIcon tray;
         HwndSource messages;
@@ -90,8 +90,8 @@ namespace PobOverlay
             messages = new HwndSource(new HwndSourceParameters("PobOverlayMessages") { ParentWindow = new IntPtr(-3), Width = 0, Height = 0, WindowStyle = 0 });
             messages.AddHook(OnMessage);
             dock.Clicked += TogglePanel;
-            layout = new GameLayout(messages.Handle, messages, () => Settings.DockSide);
-            layout.Changed += Arrange;
+            dock.Dragged += DragDock;
+            dock.DragEnded += () => { Settings.Save(); Arrange(); };
             if (!Native.AddClipboardFormatListener(messages.Handle)) Log.Write("no se pudo escuchar el portapapeles");
 
             onForeground = (a, b, c, d, f, g, h) => ForegroundChanged();
@@ -170,6 +170,7 @@ namespace PobOverlay
         void ForegroundChanged()
         {
             bool game = Native.IsGame(Native.ForegroundProcess());
+            if (game) gameWindow = Native.GetForegroundWindow();
             front = game || anyWindow || OwnForeground();
             SetHotkey(game || panel.IsActive || anyWindow);
             if (!game && compare.IsVisible && !anyWindow) compare.Dismiss();
@@ -193,25 +194,36 @@ namespace PobOverlay
             }
         }
 
-        /// <summary>Muestra u oculta solapa y panel, y los acomoda donde dice el layout. Sin animaciones.</summary>
+        /// <summary>Muestra u oculta solapa y panel, y los acomoda en el borde del monitor del juego. Sin animaciones.</summary>
         public void Arrange()
         {
-            if (shots != null || layout == null) return;
+            if (shots != null) return;
             bool showDock = front, showPanel = panelOpen && (front || pinned), detached = Detached;
             if (showDock && !dock.IsVisible) dock.Show();
             if (showPanel) panel.Present(detached);
-            Placement p = default;
-            for (int i = 0; i < 2; i++) // dos veces: al cambiar de monitor cambia la escala, y con ella el tamaño
+            if (showDock || showPanel && !detached)
             {
-                p = layout.Current((int)Math.Round(Ui.DockWidth * dock.Dpi), (int)Math.Round(Ui.DockHeight * dock.Dpi), panel.PhysicalWidth, panel.PhysicalHeight);
-                if (p.Hidden) break;
-                if (showDock) dock.Put(p.Dock);
-                if (showPanel && !detached) panel.Put(p.Panel);
+                var monitor = Native.MonitorOf(gameWindow);
+                Placement p = default;
+                for (int i = 0; i < 2; i++) // dos veces: al cambiar de monitor cambia la escala, y con ella el tamaño
+                {
+                    p = DockMath.Place(monitor, Settings.DockSide == "left", Settings.DockAt, (int)Math.Round(Ui.DockWidth * dock.Dpi), (int)Math.Round(Ui.DockHeight * dock.Dpi), panel.PhysicalWidth, panel.PhysicalHeight);
+                    if (showDock) dock.Put(p.Dock);
+                    if (showPanel && !detached) panel.Put(p.Panel);
+                }
+                dock.SetSide(p.Left, showPanel);
             }
-            if (p.Hidden) { showDock = false; showPanel = showPanel && detached; }
             if (!showDock && dock.IsVisible) dock.Hide();
             if (!showPanel && panel.IsVisible) panel.Hide();
-            dock.SetSide(p.DockOnLeftEdge, showPanel);
+        }
+
+        /// <summary>La solapa se agarra y se mueve a lo largo del borde; pasando la mitad del monitor salta al otro.</summary>
+        void DragDock(Native.POINT at, int grabY)
+        {
+            DockMath.Drag(Native.MonitorOf(gameWindow), at.X, at.Y, grabY, (int)Math.Round(Ui.DockHeight * dock.Dpi), out var left, out var y);
+            Settings.DockSide = left ? "left" : "right";
+            Settings.DockAt = y;
+            Arrange();
         }
 
         public void TogglePanel()
@@ -233,7 +245,6 @@ namespace PobOverlay
 
         public void Detach(double left, double top) { Settings.PanelLeft = left; Settings.PanelTop = top; Settings.Save(); Arrange(); }
         public void Reattach() { Settings.PanelLeft = Settings.PanelTop = null; Settings.Save(); Arrange(); }
-        public void ResyncLayout() { layout?.Resync(); Arrange(); }
 
         void SetHotkey(bool on)
         {
@@ -415,7 +426,6 @@ namespace PobOverlay
         public void Quit()
         {
             Quitting = true;
-            layout?.Dispose();
             dock.Close();
             tray.Visible = false;
             tray.Dispose();

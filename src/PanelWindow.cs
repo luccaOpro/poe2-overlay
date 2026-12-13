@@ -52,10 +52,6 @@ namespace PobOverlay
 
             var head = new DockPanel { Margin = new Thickness(14, 8, 8, 4) };
             var close = Ui.Button("Ocultar", app.HidePanel, true);
-            var resync = Ui.Button("Reacomodar", app.ResyncLayout, true);
-            resync.ToolTip = "Usalo si los paneles del juego están cerrados y la solapa quedó mal ubicada";
-            DockPanel.SetDock(resync, Dock.Right);
-            head.Children.Add(resync);
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
             reattach = Ui.Button("Volver a pegar", app.Reattach, true);
@@ -503,7 +499,7 @@ namespace PobOverlay
                 c.PanelKey = v.Trim(); c.Save(); Status("Tecla guardada."); app.RefreshHotkey();
             });
 
-            Label("Solapa", "Dónde queda la solapa que siempre se ve junto al juego.");
+            Label("Solapa", "También podés arrastrarla por el borde de la pantalla.");
             var side = new WrapPanel();
             side.Children.Add(Ui.Chip("Derecha", c.DockSide != "left", () => SetSide("right")));
             side.Children.Add(Ui.Chip("Izquierda", c.DockSide == "left", () => SetSide("left")));

@@ -8,7 +8,7 @@ using System.Windows.Shapes;
 
 namespace PobOverlay
 {
-    /// <summary>Solapa siempre visible junto al juego: muestra el nivel y abre o cierra el panel. Nunca toma el foco.</summary>
+    /// <summary>Solapa pegada al borde de la pantalla donde está el juego: muestra el nivel y abre o cierra el panel. Nunca toma el foco.</summary>
     class DockWindow : Window
     {
         readonly TextBlock level = Ui.Text("–", "Text", 17, true);
@@ -16,7 +16,16 @@ namespace PobOverlay
         readonly Border frame;
         bool left, open;
 
+        /// <summary>Menos que esto (en píxeles físicos) es un clic y no un arrastre.</summary>
+        const int DragStart = 5;
+        Native.POINT pressed;
+        int grabY;
+        bool pressing, dragging;
+
         public event Action Clicked;
+        /// <summary>Arrastrando: posición del cursor y cuántos píxeles hay del borde de arriba de la solapa al cursor.</summary>
+        public event Action<Native.POINT, int> Dragged;
+        public event Action DragEnded;
 
         public DockWindow()
         {
@@ -36,9 +45,33 @@ namespace PobOverlay
             stack.Children.Add(level);
             frame = Ui.Frame(stack);
             frame.Cursor = Cursors.Hand;
-            frame.ToolTip = "Abrir o cerrar Path of Building";
+            frame.ToolTip = "Clic para abrir o cerrar. Mantené apretado para moverla.";
             Content = frame;
-            MouseLeftButtonUp += (s, e) => Clicked?.Invoke();
+            frame.MouseLeftButtonDown += (s, e) =>
+            {
+                Native.GetCursorPos(out pressed);
+                Native.GetWindowRect(new WindowInteropHelper(this).Handle, out var r);
+                grabY = pressed.Y - r.Top;
+                pressing = true; dragging = false;
+                frame.CaptureMouse();
+            };
+            frame.MouseMove += (s, e) =>
+            {
+                if (!pressing) return;
+                Native.GetCursorPos(out var at);
+                if (!dragging && Math.Abs(at.X - pressed.X) < DragStart && Math.Abs(at.Y - pressed.Y) < DragStart) return;
+                dragging = true;
+                Dragged?.Invoke(at, grabY);
+            };
+            frame.MouseLeftButtonUp += (s, e) =>
+            {
+                if (!pressing) return;
+                bool moved = dragging;
+                pressing = dragging = false;
+                frame.ReleaseMouseCapture();
+                if (moved) DragEnded?.Invoke(); else Clicked?.Invoke();
+            };
+            frame.LostMouseCapture += (s, e) => { if (pressing) { pressing = false; if (dragging) { dragging = false; DragEnded?.Invoke(); } } };
             Corners();
         }
 
@@ -63,6 +96,8 @@ namespace PobOverlay
         void Corners()
         {
             frame.CornerRadius = left ? new CornerRadius(0, 6, 6, 0) : new CornerRadius(6, 0, 0, 6);
+            frame.BorderThickness = left ? new Thickness(0, 1, 1, 1) : new Thickness(1, 1, 0, 1); // sin borde del lado pegado a la pantalla
+            frame.BorderThickness = left ? new Thickness(0, 1, 1, 1) : new Thickness(1, 1, 0, 1); // sin borde del lado pegado a la pantalla
             // La flecha apunta hacia donde se abre el panel, y al revés cuando ya está abierto.
             bool pointsLeft = left ? open : !open;
             mark.RenderTransform = new ScaleTransform(pointsLeft ? 1 : -1, 1);

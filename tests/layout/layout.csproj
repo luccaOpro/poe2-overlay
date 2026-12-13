@@ -12,10 +12,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Tests.cs" />
-    <Compile Include="..\..\src\GameLayout.cs" Link="GameLayout.cs" />
-    <Compile Include="..\..\src\IGameLayout.cs" Link="IGameLayout.cs" />
+    <Compile Include="..\..\src\DockLayout.cs" Link="DockLayout.cs" />
     <Compile Include="..\..\src\Native.cs" Link="Native.cs" />
-    <Compile Include="..\..\src\GameKeys.cs" Link="GameKeys.cs" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 </Project>

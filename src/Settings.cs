@@ -21,6 +21,8 @@ namespace PobOverlay
         /// <summary>Opacidad del fondo de las ventanas, de 50 a 100. El texto siempre es opaco.</summary>
         public int Opacity { get; set; } = 84;
         public string DockSide { get; set; } = "right";
+        /// <summary>Altura de la solapa sobre el borde: fracción del recorrido, de 0 (arriba) a 1 (abajo).</summary>
+        public double DockAt { get; set; } = 0.5;
         /// <summary>Habilidades elegidas para sumar el daño, por personaje.</summary>
         public Dictionary<string, List<string>> FullDpsSkills { get; set; } = new Dictionary<string, List<string>>();
         /// <summary>Acto elegido a mano para la penalidad de resistencias, por personaje. Sin entrada: automático.</summary>
@@ -52,6 +54,7 @@ namespace PobOverlay
             s.TradeWeights = s.TradeWeights ?? new Dictionary<string, Dictionary<string, double>>();
             s.Opacity = Math.Max(50, Math.Min(100, s.Opacity));
             if (s.DockSide != "left") s.DockSide = "right";
+            s.DockAt = DockMath.Clamp(s.DockAt);
             return s;
         }
 
@@ -59,7 +62,7 @@ namespace PobOverlay
         {
             Directory.CreateDirectory(Folder);
             var tmp = File_ + ".tmp";
-            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, FullDpsSkills, Acts, TradeWeights, GuideFile, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
+            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, GuideFile, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
             if (File.Exists(File_)) File.Replace(tmp, File_, null); else File.Move(tmp, File_);
         }
 

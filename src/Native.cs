@@ -29,6 +29,8 @@ namespace PobOverlay
         [DllImport("user32")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
         [DllImport("user32")] public static extern IntPtr MonitorFromPoint(POINT p, uint flags);
+        [DllImport("user32")] public static extern IntPtr MonitorFromWindow(IntPtr h, uint flags);
+        [DllImport("user32")] public static extern bool IsWindow(IntPtr h);
         [DllImport("user32", CharSet = CharSet.Auto)] public static extern bool GetMonitorInfo(IntPtr m, ref MONITORINFO i);
         [DllImport("user32")] public static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc cb, uint pid, uint tid, uint flags);
         [DllImport("user32")] public static extern bool UnhookWinEvent(IntPtr hook);
@@ -47,6 +49,14 @@ namespace PobOverlay
             bool found = false;
             foreach (var p in Process.GetProcesses()) { if (IsGame(p.ProcessName)) found = true; p.Dispose(); }
             return found;
+        }
+
+        /// <summary>El monitor completo (no el área de trabajo) donde está la ventana; sin ventana, el principal.</summary>
+        public static RECT MonitorOf(IntPtr window)
+        {
+            var i = new MONITORINFO { Size = Marshal.SizeOf(typeof(MONITORINFO)) };
+            GetMonitorInfo(window != IntPtr.Zero && IsWindow(window) ? MonitorFromWindow(window, 2) : MonitorFromPoint(new POINT(), 1), ref i);
+            return i.Monitor;
         }
 
         public static RECT WorkArea(POINT p)
