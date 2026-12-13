@@ -24,6 +24,7 @@ namespace PobOverlay
         static readonly string[] rarityNames = { "Cualquiera", "Normal", "Mágico", "Raro", "Único" };
 
         // Los lugares que siempre se ofrecen para buscar mejoras, más los que el personaje tenga puestos.
+        static readonly string[] runeSlots = { "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots" };
         static readonly string[] mainSlots = { "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt" };
 
         static readonly (string Name, (string Stat, double Weight)[] Weights)[] presets =
@@ -46,7 +47,9 @@ namespace PobOverlay
         List<Row> mods = new List<Row>(), defs = new List<Row>();
         bool anyOf;
         int atLeast = 1;
-        bool sameBase;
+        readonly TradeChoices choices;
+        string mirrored = "any";
+        bool runes, searching;
         string rarity = "any", ilvlMin = "", levelMax = "", sockets = "", quality = "", corrupted = "any", league = "";
         // Qué mejorar: la lista de PoB y los pesos del personaje.
         List<Stat> stats;
@@ -56,14 +59,14 @@ namespace PobOverlay
         Dictionary<string, double> weights;
         string weightsOwner;
 
-        public TradeView(App app, Action redraw, Action<string> go) { this.app = app; this.redraw = redraw; this.go = go; }
+        public TradeView(App app, Action redraw, Action<string> go) { this.app = app; this.redraw = redraw; this.go = go; choices = new TradeChoices(app, redraw); }
 
         /// <summary>Filtros de un item copiado o del que está puesto en el lugar.</summary>
         public async Task Load(string slot, string text, bool refresh = false)
         {
             this.slot = slot; this.text = text; guide = null;
             error = null; loading = true; seenState = app.StateVersion;
-            if (!refresh) data = null;
+            if (!refresh) { data = null; choices.SetSlot(slot); choices.Chosen = null; }
             refreshing = refresh;
             try
             {
@@ -82,6 +85,7 @@ namespace PobOverlay
         public async Task LoadGuide(Dictionary<string, object> g, bool upgrades)
         {
             slot = (string)g["slot"]; text = null;
+            choices.SetSlot(slot); choices.Chosen = null;
             guide = new Dictionary<string, object> { ["slot"] = g["slot"], ["base"] = g["base"], ["unique"] = g["unique"] };
             error = null; data = null; loading = true;
             try
@@ -98,6 +102,7 @@ namespace PobOverlay
         public void OpenSlot(string slot)
         {
             this.slot = slot; text = null; guide = null; data = null; error = null; mode = "upgrades";
+            choices.SetSlot(slot); choices.Chosen = null;
             mods = new List<Row>(); defs = new List<Row>();
             ResetFilters();
             redraw();
@@ -107,6 +112,7 @@ namespace PobOverlay
         {
             rarity = "any"; corrupted = "any"; league = "";
             ilvlMin = sockets = quality = "";
+            mirrored = "any"; runes = false;
             levelMax = app.State != null ? app.State["level"].Int.ToString() : "";
             requireGuide = picking = false;
         }
@@ -136,15 +142,23 @@ namespace PobOverlay
             }
             bool unique = d["item"]["rarity"].Text == "UNIQUE";
             ResetFilters();
-            sameBase = unique;
+            if (!refreshing) choices.Chosen = Preset(d, unique);
             rarity = unique ? "unique" : "any";
             slot = slot ?? "";
+        }
+
+        /// <summary>Lo que ya viene elegido: lo que pide la guía, o la base de un único.</summary>
+        TradeChoices.Pick Preset(Node d, bool unique)
+        {
+            var baseName = d["item"]["base"].Text;
+            if (guide != null && guide["unique"] is string u && u != "") return new TradeChoices.Pick { Name = u, BaseType = baseName, Unique = true };
+            return (guide != null || unique) && baseName != "" ? new TradeChoices.Pick { Name = baseName } : null;
         }
 
         static string Prefill(double? v, double ratio) => v == null ? "" : Fmt(v.Value >= 10 ? Math.Floor(v.Value * ratio) : Math.Floor(v.Value * ratio * 10) / 10);
         static string Exact(double? v) => v == null ? "" : Fmt(v.Value);
         static string Fmt(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
-        static double? Num(string s) => double.TryParse((s ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : (double?)null;
+        internal static double? Num(string s) => double.TryParse((s ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : (double?)null;
 
         public void Draw(StackPanel body)
         {
@@ -165,6 +179,7 @@ namespace PobOverlay
                 var modes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
                 modes.Children.Add(Ui.Chip("Parecidos", mode == "similar", () => { if (data == null) { var _ = Load(slot, null); } else { mode = "similar"; redraw(); } }));
                 modes.Children.Add(Ui.Chip("Mejoras para mi personaje", mode == "upgrades", () => { mode = "upgrades"; redraw(); }));
+                modes.Children.Add(Ui.Chip("Item específico", mode == "specific", () => { mode = "specific"; redraw(); }));
                 head.Children.Add(modes);
                 head.Children.Add(Open());
             }
@@ -176,15 +191,20 @@ namespace PobOverlay
                 if (mods.Count > 0) body.Children.Add(Ui.Card(Rows("Propiedades", mods, true)));
                 if (defs.Count > 0) body.Children.Add(Ui.Card(Rows("Defensas", defs, false)));
                 var f = new StackPanel();
-                f.Children.Add(Ui.Title("Item"));
-                f.Children.Add(Ui.Check("Misma base: " + data["item"]["base"].Text, sameBase, v => sameBase = v));
-                f.Children.Add(Label("Rareza"));
+                f.Children.Add(Ui.Title("Rareza"));
                 f.Children.Add(Chips(rarityIds, rarityNames, () => rarity, v => rarity = v));
                 body.Children.Add(Ui.Card(f));
             }
-            else
+            else if (mode == "upgrades")
             {
                 body.Children.Add(Ui.Card(Improve()));
+                if (runeSlots.Contains(slot))
+                {
+                    var r = new StackPanel();
+                    r.Children.Add(Ui.Title("Runas"));
+                    r.Children.Add(Chips(new[] { "no", "yes" }, new[] { "No contarlas", "Contarlas" }, () => runes ? "yes" : "no", v => runes = v == "yes"));
+                    body.Children.Add(Ui.Card(r));
+                }
                 var req = GuideRequired();
                 if (req.Count > 0)
                 {
@@ -194,6 +214,11 @@ namespace PobOverlay
                     body.Children.Add(Ui.Card(g));
                 }
             }
+
+            if (mode == "specific" && choices.Chosen == null) body.Children.Add(Ui.Text("Elegí un item para buscar.", "Soft", 12));
+            body.Children.Add(choices.ItemCard(mode == "similar" && data != null ? data["item"]["base"].Text : null));
+            body.Children.Add(choices.PropsCard("Tiene que tener", true));
+            body.Children.Add(choices.PropsCard("No puede tener", false));
 
             var c = new StackPanel();
             c.Children.Add(Ui.Title("Límites"));
@@ -205,6 +230,8 @@ namespace PobOverlay
             c.Children.Add(limits);
             c.Children.Add(Label("Corrupto"));
             c.Children.Add(Chips(new[] { "any", "no", "yes" }, new[] { "Cualquiera", "No", "Sí" }, () => corrupted, v => corrupted = v));
+            c.Children.Add(Label("Espejados"));
+            c.Children.Add(Chips(new[] { "any", "no" }, new[] { "Cualquiera", "No" }, () => mirrored, v => mirrored = v));
             body.Children.Add(Ui.Card(c));
 
             var p = new StackPanel();
@@ -262,6 +289,7 @@ namespace PobOverlay
         UIElement Open()
         {
             var b = Ui.Primary("Abrir en la tienda", Search);
+            b.IsEnabled = !searching && (mode != "specific" || choices.Chosen != null);
             b.Margin = new Thickness(0, 8, 0, 0);
             b.HorizontalAlignment = HorizontalAlignment.Left;
             return b;
@@ -569,11 +597,14 @@ namespace PobOverlay
             if (c.TradeCurrency != "") a["currency"] = c.TradeCurrency;
             Put(a, "levelMax", levelMax, true); Put(a, "ilvlMin", ilvlMin, true); Put(a, "sockets", sockets, true);
             if (corrupted != "any") a["corrupted"] = corrupted == "yes";
+            if (mirrored == "no") a["mirrored"] = false;
+            choices.Apply(a);
             string cmd;
             if (mode == "upgrades")
             {
                 cmd = "tradeUpgrades";
                 a["weights"] = Weights().Where(x => x.Value > 0).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
+                if (runes && runeSlots.Contains(slot)) a["runes"] = true;
                 if (requireGuide)
                     a["requiredMods"] = GuideRequired().Select(m =>
                     {
@@ -582,13 +613,18 @@ namespace PobOverlay
                         return (object)d;
                     }).ToList();
             }
+            else if (mode == "specific")
+            {
+                cmd = "tradeSearch";
+                a["category"] = true;
+            }
             else
             {
                 cmd = "tradeSearch";
                 if (text != null) a["text"] = text;
                 if (guide != null) a["guide"] = guide;
                 a["category"] = true;
-                a["base"] = sameBase;
+                a["base"] = false; // la base exacta se elige en "Item específico"
                 a["rarity"] = rarity;
                 Put(a, "qualityMin", quality, true);
                 var chosen = mods.Where(m => m.On).ToList();
@@ -606,7 +642,11 @@ namespace PobOverlay
                     return d;
                 }).ToList();
             }
+            searching = true;
+            redraw();
             await app.RunTrade(cmd, a, league.Trim());
+            searching = false;
+            redraw();
         }
     }
 }
