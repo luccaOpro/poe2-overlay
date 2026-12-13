@@ -387,6 +387,11 @@ async function extra(s){
  const sim=await call("tradeSimilar",{text:ring});const q=JSON.parse(sim.query);console.log("tienda parecido",Math.round(sim.ms),"ms",sim.used,"propiedades",sim.skipped,"sin equivalente",JSON.stringify(q));assert(sim.used>=2);
  for(const slot of ["Ring 1","Weapon 1","Boots"]){const u=await call("tradeUpgrades",{slot});const w=JSON.parse(u.query);console.log("tienda mejoras",slot,Math.round(u.ms),"ms",w.stats[0].filters.length,"propiedades",JSON.stringify(w).slice(0,260));assert(w.stats[0].filters.length>0)}
  same(await call("state"),s,"buscar no cambia el personaje");
+ for(const slot of ["Weapon 1","Boots"]){const r=await call("runes",{slot});assert(r.list.length>0&&r.list.every((x,i)=>x.lines.length&&x.level<=s.level&&(!i||r.list[i-1].gain>=x.gain)));console.log("runas",slot,Math.round(r.ms),"ms",r.list.slice(0,3).map(x=>x.name).join(", "))}
+ await assert.rejects(call("runes",{slot:"Nada"}));
+ {const r=await call("topMods",{slot:"Ring 1"});assert(r.list.length>0&&r.list[0].gain<=100&&r.list.every(x=>x.text&&x.value));console.log("propiedades",Math.round(r.ms),"ms",r.list.slice(0,3).map(x=>x.text).join(", "))}
+ {const k=d.skills.slice().sort((a,b)=>b.dps-a.dps)[0];const r=await call("supports",{index:k.index});assert(r.damage>0&&r.list.length>0&&r.list.every(x=>x.pct>0&&!r.current.some(c=>c.name===x.name)));console.log("soportes",Math.round(r.ms),"ms",r.list.slice(0,3).map(x=>x.name).join(", "))}
+ same(await call("state"),s,"los consejos no cambian el personaje");
  await extra(s);
  p.stdin.end();p.on("exit",c=>{fs.rmSync(dataDir,{recursive:true,force:true});console.log("OK, salida",c)});
 })().catch(e=>{console.error(e);p.kill();setTimeout(()=>{fs.rmSync(dataDir,{recursive:true,force:true});process.exit(1)},500)});

@@ -160,14 +160,7 @@ namespace PobOverlay
 
         static Icon MakeIcon()
         {
-            using (var b = new Bitmap(32, 32))
-            using (var g = Graphics.FromImage(b))
-            {
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using (var back = new SolidBrush(Color.FromArgb(33, 35, 38))) g.FillEllipse(back, 1, 1, 30, 30);
-                using (var up = new SolidBrush(Color.FromArgb(140, 199, 154))) g.FillPolygon(up, new[] { new PointF(16, 8), new PointF(24, 21), new PointF(8, 21) });
-                return Icon.FromHandle(b.GetHicon());
-            }
+            using (var file = typeof(App).Assembly.GetManifestResourceStream("app.ico")) return new Icon(file, Forms.SystemInformation.SmallIconSize);
         }
 
         void ForegroundChanged()

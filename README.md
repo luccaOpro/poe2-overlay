@@ -7,9 +7,12 @@ Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al
 - **Solapa:** siempre visible en el borde de la pantalla. Un clic despliega el panel (también Alt+B); manteniendo apretado se mueve a lo largo del borde o al otro lado.
 - **Habilidades:** elegís una o varias y el daño se calcula con la suma.
 - **Tienda:** buscás un item exacto, parecidos a uno o mejoras para tu personaje con el peso que le des a cada estadística. Podés pedir propiedades que tiene que tener o que no puede tener, y se abre la búsqueda oficial.
+- **Consejos:** qué runas, propiedades y soportes le suman más a tu personaje, calculado con Path of Building.
+- **Precios:** moneda, runas, gemas y únicos de tu liga, de [poe.ninja](https://poe.ninja). Se pueden apagar en Ajustes.
+- **Filtro de loot:** arma un filtro aparte que resalta lo que pide tu guía y lo valioso, sobre el filtro que ya uses.
 - **Guía:** lee los archivos `.build` del planificador del juego: qué pasivas siguen, qué gemas faltan y un botón para buscar cada pieza en la tienda.
 - **Iconos:** de items y habilidades, bajados una sola vez de [RePoE](https://github.com/repoe-fork/repoe-fork). Se pueden apagar en Ajustes.
-- **Actualizaciones:** la app busca versiones nuevas al abrir y las instala cuando aceptás o al cerrarla.
+- **Actualizaciones:** la app busca versiones nuevas sola o desde Ajustes, y las instala cuando aceptás o al cerrarla.
 
 Los cálculos los hace el motor de [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), que tiene que estar instalado. La app no modifica esa instalación.
 
@@ -50,6 +53,7 @@ powershell -STA -File tests/live.ps1 -ItemFile "ruta/a/un/item.txt"
 - `src/engine`: órdenes en Lua que corren sobre PoB, en un proceso aparte.
 - `src`: ventana en C# y WPF.
 - `tools/passives.js`: rehace la tabla de pasivas de la guía cuando PoB cambia de árbol.
+- `tools/icon.ps1`: dibuja el icono del programa.
 - `tools/icons.js`: rehace la tabla de iconos cuando sale un parche.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.

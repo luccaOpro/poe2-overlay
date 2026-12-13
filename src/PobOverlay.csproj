@@ -10,7 +10,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>PobOverlay</AssemblyName>
     <RootNamespace>PobOverlay</RootNamespace>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>embedded</DebugType>
@@ -20,6 +21,7 @@
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
     <EmbeddedResource Include="icons.tsv" LogicalName="icons.tsv" />
     <None Include="engine\*.lua" CopyToOutputDirectory="PreserveNewest" LinkBase="engine" />
   </ItemGroup>
