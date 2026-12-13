@@ -35,7 +35,7 @@ namespace PobOverlay
 
             var box = Ui.Box(query);
             box.Margin = new Thickness(0, 4, 0, 8);
-            body.Children.Add(box);
+            body.Children.Add(Ui.Search(box));
             var list = new StackPanel();
             var foot = new StackPanel();
             body.Children.Add(list);

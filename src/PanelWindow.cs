@@ -285,7 +285,7 @@ namespace PobOverlay
             var figures = new Grid { Margin = new Thickness(0, 8, 0, 0) };
             figures.ColumnDefinitions.Add(new ColumnDefinition());
             figures.ColumnDefinitions.Add(new ColumnDefinition());
-            var dpsLabel = kind == "minion" ? "Daño por segundo del esbirro" : kind == "total" ? "Daño total de las elegidas" : "Daño por segundo";
+            var dpsLabel = kind == "minion" ? "Daño por segundo del esbirro" : kind == "total" ? "Daño total" : "Daño por segundo";
             figures.Children.Add(Figure(dpsLabel, N(sum["dps"].Number), 0));
             figures.Children.Add(Figure("Vida efectiva", N(sum["ehp"].Number), 1));
             body.Children.Add(figures);
@@ -414,8 +414,8 @@ namespace PobOverlay
                     var shop = Ui.Button("Buscar en la tienda", () => OpenTrade(slot, null));
                     shop.Margin = new Thickness(0, 0, 8, 4);
                     w.Children.Add(shop);
-                    if (AdviceView.HasRunes(slot)) w.Children.Add(Tip(slot, "Runas que convienen", "runes"));
-                    w.Children.Add(Tip(slot, "Propiedades que más suman", "mods"));
+                    if (AdviceView.HasRunes(slot)) w.Children.Add(Tip(slot, "Runas", "runes"));
+                    w.Children.Add(Tip(slot, "Propiedades", "mods"));
                     card.Children.Add(w);
                     if (tipSlot == slot) card.Children.Add(tipKind == "runes" ? advice.Runes(slot) : advice.Mods(slot));
                 }
@@ -446,7 +446,7 @@ namespace PobOverlay
             if (DpsKind(s["summary"]) == "total" && FullDps.Count > 0)
             {
                 var p = new StackPanel();
-                p.Children.Add(Ui.Title("Daño total de las elegidas"));
+                p.Children.Add(Ui.Title("Daño total"));
                 foreach (var f in FullDps)
                     p.Children.Add(Ui.Row(Ui.Text(f["name"].Text + (f["part"].Exists && f["part"].Text != "" ? ", " + f["part"].Text : "") + (f["count"].Int > 1 ? " ×" + f["count"].Int : ""), "Text", 12.5), Ui.Text(N(f["dps"].Number), "Text", 12.5, true)));
                 p.Children.Add(Ui.Rule(5));
@@ -475,14 +475,16 @@ namespace PobOverlay
                 var line = Ui.Row(check, right);
                 right.VerticalAlignment = VerticalAlignment.Center;
                 p.Children.Add(line);
-                foreach (var g in k["gems"].Where(g => g["support"].True))
+                bool sup = supportsOpen.Contains(index);
+                // abierto, la lista de abajo ya trae los puestos con lo que suma cada uno
+                foreach (var g in k["gems"].Where(g => !sup && g["support"].True))
                 {
                     var t = Ui.Beside(Icons.Gem(g["name"].Text, 18), Ui.Text(g["name"].Text, "Soft", 12), 6);
                     ((FrameworkElement)t).Margin = new Thickness(24, 1, 0, 1);
                     p.Children.Add(t);
                 }
-                bool sup = supportsOpen.Contains(index);
-                var more = Ui.Button(sup ? "Ocultar soportes" : "Mejores soportes", () => { if (sup) supportsOpen.Remove(index); else supportsOpen.Add(index); Draw(); }, true);
+                Action toggle = () => { if (sup) supportsOpen.Remove(index); else supportsOpen.Add(index); Draw(); };
+                var more = sup ? Ui.Icon("\uE70E", "Ocultar", toggle) : Ui.Button("Mejores soportes", toggle, true);
                 more.HorizontalAlignment = HorizontalAlignment.Left; more.Margin = new Thickness(18, 2, 0, 0);
                 p.Children.Add(more);
                 if (sup) { var sw = advice.Supports(index); ((FrameworkElement)sw).Margin = new Thickness(24, 4, 0, 0); p.Children.Add(sw); }
@@ -524,7 +526,7 @@ namespace PobOverlay
         }
 
         public static TextBlock Delta(double pct) =>
-            Ui.Text(Math.Abs(pct) < 0.05 ? "0%" : pct.ToString("+0.0;-0.0") + "%", Math.Abs(pct) < 0.05 ? "Soft" : pct > 0 ? "Good" : "Bad", 12.5, true);
+            Ui.Text(Math.Abs(pct) < 0.05 ? "0%" : Prices.Percent(pct), Math.Abs(pct) < 0.05 ? "Soft" : pct > 0 ? "Good" : "Bad", 12.5, true);
 
         // ---------------------------------------------------------------- Ajustes
 

@@ -114,13 +114,13 @@ namespace PobOverlay
             return sb.ToString();
         }
 
-        /// <summary>El nombre tal cual, y sin la primera palabra ("Runemastered X" → "X"), solo si la tabla del juego tiene esa base.</summary>
+        /// <summary>El nombre tal cual, y la base común si es una versión rúnica ("Runemastered X" → "X"), solo si la tabla del juego tiene esa base.</summary>
         static IEnumerable<string> Valid(string name, Func<string, bool> known)
         {
             if (name.IndexOf('"') >= 0 || name.Contains("\n")) yield break;
             if (known(name)) yield return name;
             int sp = name.IndexOf(' ');
-            if (sp > 0 && known(name.Substring(sp + 1).Trim())) yield return name.Substring(sp + 1).Trim();
+            if (sp > 0 && (name.StartsWith("Runemastered ") || name.StartsWith("Runeforged ")) && known(name.Substring(sp + 1).Trim())) yield return name.Substring(sp + 1).Trim();
         }
 
         static readonly Regex meta = new Regex(@"^#(Online Item Filter|[A-Za-z]+:)");

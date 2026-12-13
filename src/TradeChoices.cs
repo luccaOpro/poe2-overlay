@@ -147,7 +147,7 @@ namespace PobOverlay
             }
             var box = Ui.Box(filter, 220);
             box.HorizontalAlignment = HorizontalAlignment.Left;
-            p.Children.Add(box);
+            p.Children.Add(Ui.Search(box));
             var list = new StackPanel();
             void Fill()
             {
@@ -287,7 +287,7 @@ namespace PobOverlay
             }
             var box = Ui.Box(filter, 220);
             box.HorizontalAlignment = HorizontalAlignment.Left;
-            p.Children.Add(box);
+            p.Children.Add(Ui.Search(box));
             var rows = new StackPanel();
             void Fill()
             {

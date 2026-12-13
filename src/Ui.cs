@@ -219,6 +219,25 @@ namespace PobOverlay
             return i;
         }
 
+        /// <summary>El campo con una lupa a la derecha mientras está vacío.</summary>
+        public static UIElement Search(TextBox box)
+        {
+            var glass = Text("\uE721", "Soft", 12.5);
+            glass.FontFamily = new FontFamily("Segoe MDL2 Assets");
+            glass.IsHitTestVisible = false;
+            glass.HorizontalAlignment = HorizontalAlignment.Right;
+            glass.VerticalAlignment = VerticalAlignment.Center;
+            glass.Margin = new Thickness(0, 0, 9, 0);
+            void Show() => glass.Visibility = box.Text == "" ? Visibility.Visible : Visibility.Collapsed;
+            box.TextChanged += (s, e) => Show();
+            Show();
+            var g = new Grid { HorizontalAlignment = box.HorizontalAlignment, Margin = box.Margin };
+            box.Margin = new Thickness(0);
+            g.Children.Add(box);
+            g.Children.Add(glass);
+            return g;
+        }
+
         public static CheckBox Check(string label, bool on, Action<bool> changed)
         {
             var c = new CheckBox { IsChecked = on, Content = label, FontSize = 12.5 };

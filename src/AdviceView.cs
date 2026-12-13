@@ -127,7 +127,7 @@ namespace PobOverlay
         UIElement ModRow(string slot, Node m)
         {
             var v = m["value"].Number;
-            var text = v == null ? m["text"].Text : m["text"].Text.Replace("#", v.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+            var text = v == null ? m["text"].Text : m["text"].Text.Replace("# to #", "#").Replace("#", v.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
             var left = new StackPanel();
             left.Children.Add(Words.Rich(text, "Text", 12.5, true));
             left.Children.Add(Bar(Math.Max(0, Math.Min(100, m["gain"].Number ?? 0)) / 100));
@@ -165,7 +165,7 @@ namespace PobOverlay
             var current = r["current"].ToList();
             if (current.Count > 0)
             {
-                w.Children.Add(Ui.Title("Lo que suma cada uno"));
+                w.Children.Add(Ui.Title("Puestos"));
                 foreach (var c in current)
                 {
                     double p = c["pct"].Number ?? 0;
@@ -180,12 +180,22 @@ namespace PobOverlay
             if (list.Count > 0)
             {
                 if (list.Any(x => x["lineage"].True)) { var _ = app.Prices.Ensure("LineageSupportGems"); }
-                var t = Ui.Title(r["free"].True || r["free"].Text == "" ? "Los mejores que faltan" : "Los mejores que faltan (ya tiene 5)");
+                var t = Ui.Title(r["free"].True ? "Para sumar" : "Para cambiar (ya tiene 5)");
                 t.Margin = new Thickness(0, 8, 0, 4);
                 w.Children.Add(t);
                 string key = "sup|" + index;
-                foreach (var s in list.Take(expanded.Contains(key) ? 30 : Shown)) w.Children.Add(SupportRow(s));
-                if (list.Count > Shown) w.Children.Add(More(key, list.Count));
+                // Los lineage son únicos y caros: van aparte para no tapar a los que se consiguen
+                var common = list.Where(x => !x["lineage"].True).ToList();
+                foreach (var s in common.Take(expanded.Contains(key) ? 30 : Shown)) w.Children.Add(SupportRow(s));
+                if (common.Count > Shown) w.Children.Add(More(key, common.Count));
+                var lineage = list.Where(x => x["lineage"].True).Take(3).ToList();
+                if (lineage.Count > 0)
+                {
+                    var lt = Ui.Title("Lineage");
+                    lt.Margin = new Thickness(0, 8, 0, 4);
+                    w.Children.Add(lt);
+                    foreach (var s in lineage) w.Children.Add(SupportRow(s));
+                }
             }
             else w.Children.Add(Ui.Text("No encontramos soportes que mejoren el daño.", "Soft", 12));
             return w;

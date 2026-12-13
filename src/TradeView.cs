@@ -491,7 +491,7 @@ namespace PobOverlay
             var p = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
             var filter = Ui.Box(pickFilter, 220);
             filter.HorizontalAlignment = HorizontalAlignment.Left;
-            p.Children.Add(filter);
+            p.Children.Add(Ui.Search(filter));
             var list = new StackPanel();
             void Fill()
             {
