@@ -210,11 +210,11 @@ namespace PobOverlay
             {
                 var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
                 bool skillMissing = !k["have"].True;
-                row.Children.Add(Ui.Row(Ui.Text(k["name"].Text, skillMissing ? "Text" : "Soft", 12.5, true), Ui.Text(skillMissing ? Levels(k, level) : "la tenés", "Soft", 12)));
+                row.Children.Add(Line(Icons.Gem(k["name"].Text, 28), Ui.Text(k["name"].Text, skillMissing ? "Text" : "Soft", 12.5, true), skillMissing ? Levels(k, level) : "la tenés"));
                 foreach (var s in k["supports"].Where(s => !s["have"].True))
                 {
-                    var t = Ui.Row(Ui.Text("falta " + s["name"].Text, "Text", 12), Ui.Text(Levels(s, level), "Soft", 12));
-                    t.Margin = new Thickness(14, 0, 0, 0);
+                    var t = Line(Icons.Gem(s["name"].Text, 18), Ui.Text("falta " + s["name"].Text, "Text", 12), Levels(s, level), 6);
+                    t.Margin = new Thickness(14, 2, 0, 0);
                     row.Children.Add(t);
                 }
                 if (k["notes"].Text != "") row.Children.Add(Ui.Text(k["notes"].Text, "Soft", 12));
@@ -242,7 +242,7 @@ namespace PobOverlay
                     var name = s["slot"].Text;
                     var row = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
                     var target = s["unique"].Text != "" ? s["unique"].Text : s["base"].Text;
-                    row.Children.Add(Ui.Row(Ui.Text(Names.Slot(name), "Text", 12.5, true), Ui.Text(target, "Soft", 12)));
+                    row.Children.Add(Line(Icons.Item(s["unique"].Text, s["base"].Text, s["unique"].Text != "" ? "UNIQUE" : "RARE", 32), Ui.Text(Names.Slot(name), "Text", 12.5, true), target));
                     foreach (var l in Lines(s["required"])) { var t = Words.Rich(l); t.Margin = new Thickness(10, 0, 0, 0); row.Children.Add(t); }
                     foreach (var l in Lines(s["optional"])) { var t = Words.Rich(l, "Soft", 12); t.Margin = new Thickness(10, 0, 0, 0); row.Children.Add(t); }
                     if (s["notes"].Text != "") row.Children.Add(Ui.Text(s["notes"].Text, "Soft", 12));
@@ -261,6 +261,15 @@ namespace PobOverlay
                 }
                 body.Children.Add(Ui.Card(ic));
             }
+        }
+
+        /// <summary>Un icono con su nombre a la izquierda y un dato a la derecha, todo centrado en vertical.</summary>
+        static FrameworkElement Line(FrameworkElement icon, TextBlock name, string right, double gap = 8)
+        {
+            var r = Ui.Text(right, "Soft", 12);
+            var g = (FrameworkElement)Ui.Row(Ui.Beside(icon, name, gap), r);
+            r.VerticalAlignment = VerticalAlignment.Center;
+            return g;
         }
 
         /// <summary>Lo que pide la guía para un lugar, tal como lo entiende el motor.</summary>

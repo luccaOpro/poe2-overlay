@@ -178,6 +178,7 @@ namespace PobOverlay
 
         void Draw()
         {
+            Icons.Scale = Dpi;
             nav.Children.Clear();
             for (int i = 0; i < tabs.Length; i++)
             {
@@ -345,7 +346,7 @@ namespace PobOverlay
                 line.Children.Add(Ui.Text(Names.Slot(slot), "Soft", 12));
                 line.Children.Add(Ui.Text(item["name"].Text, Ui.Rarity(item["rarity"].Text), 13.5, true));
                 var b = Ui.Button("", () => { openSlot = open ? null : slot; Draw(); }, true);
-                b.Content = line;
+                b.Content = Ui.Beside(Icons.Item(item["title"].Text, item["base"].Text, item["rarity"].Text, 36), line);
                 b.HorizontalContentAlignment = HorizontalAlignment.Left;
                 b.Padding = new Thickness(0);
                 b.BorderThickness = new Thickness(0);
@@ -402,8 +403,10 @@ namespace PobOverlay
                 Node d = null;
                 damage?.TryGetValue(index, out d);
                 var p = new StackPanel();
-                var check = Ui.Check(k["label"].Text, picked.Contains(index), on => { if (on) picked.Add(index); else picked.Remove(index); });
-                check.FontWeight = main ? FontWeights.SemiBold : FontWeights.Normal;
+                var check = Ui.Check("", picked.Contains(index), on => { if (on) picked.Add(index); else picked.Remove(index); });
+                var icon = Icons.Gem(k["gems"].Where(g => !g["support"].True).Select(g => g["name"].Text).FirstOrDefault() ?? k["label"].Text, 28);
+                check.Content = Ui.Beside(icon, Ui.Text(k["label"].Text, "Text", 12.5, main));
+                if (icon != null) check.VerticalContentAlignment = VerticalAlignment.Center;
                 var dps = Ui.Text(d != null && d["dps"].Number > 0 ? N(d["dps"].Number) + (d["minion"].True ? " (esbirro)" : "") : "", "Text", 12.5, true);
                 var only = Ui.Button("Solo esta", () => app.UseOnly(index));
                 only.Padding = new Thickness(8, 1, 8, 2);
@@ -412,11 +415,13 @@ namespace PobOverlay
                 dps.VerticalAlignment = VerticalAlignment.Center;
                 right.Children.Add(dps);
                 right.Children.Add(only);
-                p.Children.Add(Ui.Row(check, right));
+                var line = Ui.Row(check, right);
+                right.VerticalAlignment = VerticalAlignment.Center;
+                p.Children.Add(line);
                 foreach (var g in k["gems"].Where(g => g["support"].True))
                 {
-                    var t = Ui.Text(g["name"].Text, "Soft", 12);
-                    t.Margin = new Thickness(24, 0, 0, 0);
+                    var t = Ui.Beside(Icons.Gem(g["name"].Text, 18), Ui.Text(g["name"].Text, "Soft", 12), 6);
+                    ((FrameworkElement)t).Margin = new Thickness(24, 1, 0, 1);
                     p.Children.Add(t);
                 }
                 var note = main && DpsKind(s["summary"]) != "total" ? "En uso para calcular" : k["inFullDps"].True ? "Suma al total" : "";
@@ -442,8 +447,10 @@ namespace PobOverlay
             foreach (var h in app.History.OrderByDescending(x => x.Score).ToList())
             {
                 var p = new StackPanel();
-                p.Children.Add(Ui.Text(h.Name, Ui.Rarity(h.Rarity), 13.5, true));
-                p.Children.Add(Ui.Text(Names.Slot(h.Slot), "Soft", 12));
+                var who = new StackPanel();
+                who.Children.Add(Ui.Text(h.Name, Ui.Rarity(h.Rarity), 13.5, true));
+                who.Children.Add(Ui.Text(Names.Slot(h.Slot), "Soft", 12));
+                p.Children.Add(Ui.Beside(Icons.Item(h.Title, h.Base, h.Rarity, 36), who));
                 p.Children.Add(Ui.Row(Ui.Text("Daño"), Delta(h.Dps)));
                 p.Children.Add(Ui.Row(Ui.Text("Vida efectiva"), Delta(h.Ehp)));
                 var w = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
@@ -505,6 +512,12 @@ namespace PobOverlay
             side.Children.Add(Ui.Chip("Izquierda", c.DockSide == "left", () => SetSide("left")));
             body.Children.Add(side);
 
+            Label("Iconos", "Se bajan una sola vez de RePoE (repoe-fork.github.io).");
+            var icons = new WrapPanel();
+            icons.Children.Add(Ui.Chip("Sí", c.Icons, () => SetIcons(true)));
+            icons.Children.Add(Ui.Chip("No", !c.Icons, () => SetIcons(false)));
+            body.Children.Add(icons);
+
             Label("Transparencia", "Cuánto se ve el juego detrás de las ventanas. El texto no cambia.");
             var step = new StackPanel { Orientation = Orientation.Horizontal };
             var value = Ui.Text(c.Opacity + "%", "Text", 14, true);
@@ -531,6 +544,7 @@ namespace PobOverlay
         }
 
         void PickBuild(string file) { app.Settings.Source = file; app.Settings.Save(); app.Reload(); Draw(); }
+        void SetIcons(bool on) { app.Settings.Icons = Icons.On = on; app.Settings.Save(); Draw(); }
         void SetTheme(string t) { app.Settings.Theme = t; app.Settings.Save(); Ui.Apply(t, app.Settings.Opacity); Draw(); }
         void SetSide(string side) { app.Settings.DockSide = side; app.Settings.Save(); app.Arrange(); Draw(); }
 

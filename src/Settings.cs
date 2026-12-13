@@ -29,6 +29,8 @@ namespace PobOverlay
         public Dictionary<string, int> Acts { get; set; } = new Dictionary<string, int>();
         /// <summary>Pesos de la búsqueda de mejoras (estadística de PoB a peso de 0 a 1), por personaje. Sin entrada: daño y vida efectiva.</summary>
         public Dictionary<string, Dictionary<string, double>> TradeWeights { get; set; } = new Dictionary<string, Dictionary<string, double>>();
+        /// <summary>Dibujos de items y habilidades, bajados de RePoE.</summary>
+        public bool Icons { get; set; } = true;
         public string GuideFile { get; set; } = "";
         // Últimos valores usados en la tienda.
         public string TradeStatus { get; set; } = "securable";
@@ -62,7 +64,7 @@ namespace PobOverlay
         {
             Directory.CreateDirectory(Folder);
             var tmp = File_ + ".tmp";
-            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, GuideFile, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
+            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, GuideFile, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
             if (File.Exists(File_)) File.Replace(tmp, File_, null); else File.Move(tmp, File_);
         }
 

@@ -229,14 +229,16 @@ namespace PobOverlay
         void ItemHeader(StackPanel head)
         {
             var item = data["item"];
-            head.Children.Add(Ui.Text(item["name"].Text, Ui.Rarity(item["rarity"].Text), 14, true));
+            var who = new StackPanel();
+            who.Children.Add(Ui.Text(item["name"].Text, Ui.Rarity(item["rarity"].Text), 14, true));
+            head.Children.Add(Ui.Beside(Icons.Item(item["name"].Text, item["base"].Text, item["rarity"].Text, 36), who));
             var facts = new List<string>();
             if (guide != null) facts.Add("según la guía, " + Names.Slot(slot).ToLowerInvariant());
             if (data["category"]["label"].Text != "") facts.Add(data["category"]["label"].Text);
             if (item["ilvl"].Int > 0) facts.Add("nivel de item " + item["ilvl"].Int);
             if (item["quality"].Int > 0) facts.Add("calidad " + item["quality"].Int + "%");
             if (item["sockets"].Int > 0) facts.Add(item["sockets"].Int + " engarces");
-            head.Children.Add(Ui.Text(string.Join(", ", facts), "Soft"));
+            who.Children.Add(Ui.Text(string.Join(", ", facts), "Soft"));
             var un = data["unsupported"].Select(x => x.Text).ToList();
             if (un.Count > 0)
             {

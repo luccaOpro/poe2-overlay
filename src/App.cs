@@ -32,7 +32,7 @@ namespace PobOverlay
 
     class Compared
     {
-        public string Text, Name, Rarity, Slot;
+        public string Text, Name, Title, Base, Rarity, Slot;
         public double Dps, Ehp;
         public double Score => Dps + Ehp / 2;
     }
@@ -85,6 +85,7 @@ namespace PobOverlay
             base.OnStartup(e);
             DispatcherUnhandledException += (s, x) => { Log.Write(x.Exception.ToString()); panel?.Status(x.Exception.Message); x.Handled = true; };
             Ui.Apply(Settings.Theme, Settings.Opacity);
+            Icons.On = Settings.Icons;
             compare = new CompareWindow();
             panel = new PanelWindow(this);
             dock = new DockWindow();
@@ -299,7 +300,7 @@ namespace PobOverlay
             if (r["equippedIn"].Exists || r["results"].Count == 0) return;
             var best = r["results"].Select(x => new Compared
             {
-                Text = text, Name = r["item"]["name"].Text, Rarity = r["item"]["rarity"].Text, Slot = x["slot"].Text,
+                Text = text, Name = r["item"]["name"].Text, Title = r["item"]["title"].Text, Base = r["item"]["base"].Text, Rarity = r["item"]["rarity"].Text, Slot = x["slot"].Text,
                 Dps = x["dpsPct"].Number ?? 0, Ehp = x["ehpPct"].Number ?? 0,
             }).OrderByDescending(x => x.Score).First();
             History.RemoveAll(x => x.Text == text);

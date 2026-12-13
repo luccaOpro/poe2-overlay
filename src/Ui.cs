@@ -44,9 +44,9 @@ namespace PobOverlay
         const string checkBox = "<Style " + xmlns + @" TargetType='CheckBox'>
 <Setter Property='FocusVisualStyle' Value='{x:Null}'/><Setter Property='Cursor' Value='Hand'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='CheckBox'>
 <Grid Background='Transparent'><Grid.ColumnDefinitions><ColumnDefinition Width='Auto'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions>
-<Border x:Name='box' Width='16' Height='16' CornerRadius='3' BorderThickness='1' BorderBrush='{DynamicResource Soft}' Background='{DynamicResource Raised}' VerticalAlignment='Top' Margin='0,1,8,0'>
+<Border x:Name='box' Width='16' Height='16' CornerRadius='3' BorderThickness='1' BorderBrush='{DynamicResource Soft}' Background='{DynamicResource Raised}' VerticalAlignment='{TemplateBinding VerticalContentAlignment}' Margin='0,1,8,0'>
 <Path x:Name='tick' Data='M3,8 L6.5,11.5 L13,4.5' Stroke='{DynamicResource Text}' StrokeThickness='2' Visibility='Collapsed'/></Border>
-<ContentPresenter Grid.Column='1' VerticalAlignment='Top'/></Grid>
+<ContentPresenter Grid.Column='1' VerticalAlignment='{TemplateBinding VerticalContentAlignment}'/></Grid>
 <ControlTemplate.Triggers>
 <Trigger Property='IsChecked' Value='True'><Setter TargetName='tick' Property='Visibility' Value='Visible'/><Setter TargetName='box' Property='BorderBrush' Value='{DynamicResource Text}'/></Trigger>
 <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='box' Property='BorderBrush' Value='{DynamicResource Text}'/></Trigger>
@@ -110,6 +110,21 @@ namespace PobOverlay
             right.Margin = new Thickness(12, 0, 0, 0);
             right.VerticalAlignment = VerticalAlignment.Top;
             g.Children.Add(right);
+            return g;
+        }
+
+        /// <summary>Un icono a la izquierda y el contenido centrado en vertical a su lado. Sin icono (apagado o desconocido), solo el contenido.</summary>
+        public static FrameworkElement Beside(FrameworkElement icon, FrameworkElement content, double gap = 8)
+        {
+            if (icon == null) return content;
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            icon.Margin = new Thickness(0, 0, gap, 0);
+            content.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(content, 1);
+            g.Children.Add(icon);
+            g.Children.Add(content);
             return g;
         }
 
