@@ -49,17 +49,43 @@ namespace PobOverlay
         }
 
         /// <summary>El personaje cambió: hay que volver a medir contra la guía.</summary>
-        public void Stale() => stale = true;
+        public void Stale() { if (seen != app.StateVersion) stale = true; }
+        int seen = -1;
 
         /// <summary>Carga un resultado ya calculado. Lo usan las capturas de desarrollo.</summary>
         public void Show(Node r) { result = r; stale = false; }
         public Task<FilterResult> MakeFilter(string file, string basePath) => loot.Create(file, basePath);
 
+        /// <summary>Llegó el resultado de medir contra la guía (o se quedó sin guía).</summary>
+        public event Action Loaded;
+
+        /// <summary>Mide contra la guía sin que la pestaña esté abierta: lo necesita la solapa.</summary>
+        public void Warm()
+        {
+            if (stale && !loading && app.State != null && app.Settings.GuideFile != "") Fetch();
+            else if (app.Settings.GuideFile == "") Loaded?.Invoke();
+        }
+
+        /// <summary>Lo próximo que la guía pide en habilidades y que el personaje todavía no tiene: el escalón más cercano, hasta 3.</summary>
+        public List<(string Name, bool Support, int From)> Next()
+        {
+            var list = new List<(string Name, bool Support, int From)>();
+            if (result == null) return list;
+            foreach (var k in result["skills"])
+            {
+                if (!k["have"].True) list.Add((k["name"].Text, false, k["from"].Int));
+                foreach (var s in k["supports"].Where(s => !s["have"].True)) list.Add((s["name"].Text, true, s["from"].Int));
+            }
+            if (list.Count == 0) return list;
+            int first = list.Min(x => x.From);
+            return list.Where(x => x.From == first).GroupBy(x => x.Name).Select(g => g.First()).Take(3).ToList();
+        }
+
         async void Fetch()
         {
             var file = app.Settings.GuideFile;
-            stale = false; error = null;
-            if (file == "" || !File.Exists(file)) { result = null; return; }
+            stale = false; error = null; seen = app.StateVersion;
+            if (file == "" || !File.Exists(file)) { result = null; Loaded?.Invoke(); return; }
             loading = true;
             try
             {
@@ -70,6 +96,7 @@ namespace PobOverlay
             catch (Exception e) { error = e.Message; Log.Write("guía: " + e.Message); result = null; }
             loading = false;
             redraw();
+            Loaded?.Invoke();
         }
 
         static FileInfo[] Files()
@@ -83,6 +110,7 @@ namespace PobOverlay
             app.Settings.GuideFile = file; app.Settings.Save();
             choosing = false; stale = true; result = null;
             redraw();
+            Warm();
         }
 
         public void Draw(StackPanel body)

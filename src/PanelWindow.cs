@@ -53,7 +53,8 @@ namespace PobOverlay
             Title = "PoB Overlay";
             Width = PanelWidth; Height = PanelHeight;
             trade = new TradeView(app, () => Draw(), Select);
-            guide = new GuideView(app, () => Draw(), OpenTradeGuide);
+            guide = new GuideView(app, () => Redraw(), OpenTradeGuide);
+            guide.Loaded += () => GuideChanged?.Invoke();
             prices = new PricesView(app, () => Draw());
             advice = new AdviceView(app, () => Draw(), trade.WeightArgs, (slot, m) => OpenTradeWith(slot, m));
             app.Prices.Changed += () => { if (tab == "Items" || tab == "Habilidades") Redraw(); };
@@ -142,7 +143,9 @@ namespace PobOverlay
             if (!IsVisible) { Show(); Draw(); }
         }
 
-        public void Changed() { damage = null; picked = null; guide.Stale(); if (IsVisible) Draw(); }
+        public event Action GuideChanged;
+        public void Changed() { damage = null; picked = null; guide.Stale(); if (IsVisible) Draw(); guide.Warm(); }
+        public List<(string Name, bool Support, int From)> GuideNext() => guide.Next();
         public void Redraw() { if (IsVisible) Draw(); }
         public void Status(string s) => status.Text = s;
         public void Select(string name) { tab = name; scroll.ScrollToTop(); Draw(); }

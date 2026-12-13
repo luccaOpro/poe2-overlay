@@ -96,6 +96,7 @@ namespace PobOverlay
             messages.AddHook(OnMessage);
             dock.Clicked += TogglePanel;
             dock.Dragged += DragDock;
+            panel.GuideChanged += () => { dock.SetNext(panel.GuideNext()); Arrange(); };
             dock.DragEnded += () => { Settings.Save(); Arrange(); };
             if (!Native.AddClipboardFormatListener(messages.Handle)) Log.Write("no se pudo escuchar el portapapeles");
 
@@ -229,7 +230,7 @@ namespace PobOverlay
                 Placement p = default;
                 for (int i = 0; i < 2; i++) // dos veces: al cambiar de monitor cambia la escala, y con ella el tamaño
                 {
-                    p = DockMath.Place(monitor, Settings.DockSide == "left", Settings.DockAt, (int)Math.Round(Ui.DockWidth * dock.Dpi), (int)Math.Round(Ui.DockHeight * dock.Dpi), panel.PhysicalWidth, panel.PhysicalHeight);
+                    p = DockMath.Place(monitor, Settings.DockSide == "left", Settings.DockAt, (int)Math.Round(Ui.DockWidth * dock.Dpi), (int)Math.Round(dock.WantedHeight * dock.Dpi), panel.PhysicalWidth, panel.PhysicalHeight);
                     if (showDock) dock.Put(p.Dock);
                     if (showPanel && !detached) panel.Put(p.Panel);
                 }
@@ -242,7 +243,7 @@ namespace PobOverlay
         /// <summary>La solapa se agarra y se mueve a lo largo del borde; pasando la mitad del monitor salta al otro.</summary>
         void DragDock(Native.POINT at, int grabY)
         {
-            DockMath.Drag(Native.MonitorOf(gameWindow), at.X, at.Y, grabY, (int)Math.Round(Ui.DockHeight * dock.Dpi), out var left, out var y);
+            DockMath.Drag(Native.MonitorOf(gameWindow), at.X, at.Y, grabY, (int)Math.Round(dock.WantedHeight * dock.Dpi), out var left, out var y);
             Settings.DockSide = left ? "left" : "right";
             Settings.DockAt = y;
             Arrange();

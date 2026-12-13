@@ -99,9 +99,13 @@ namespace PobOverlay
                 compare.Result(new Native.POINT { X = 200, Y = 200 }, r, false, true);
                 await Idle(app);
                 Save(compare, Path.Combine(folder, theme + "-comparar-columnas.png"));
+                dock.SetNext(panel.GuideNext());
                 dock.SetSide(false, false);
-                await Idle(app);
+                await Settled(app, panel);
                 Save(dock, Path.Combine(folder, theme + "-solapa.png"));
+                dock.SetSide(true, true);
+                await Idle(app);
+                Save(dock, Path.Combine(folder, theme + "-solapa-izquierda.png"));
             }
             await Task.Delay(1000);
             using (var me = Process.GetCurrentProcess())
