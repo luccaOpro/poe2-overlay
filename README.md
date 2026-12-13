@@ -1,0 +1,55 @@
+# PoB Overlay
+
+Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al instante cuánto cambia tu personaje.
+
+- **Comparar:** mouse sobre el item y Ctrl+C. Aparece el mismo detalle que muestra Path of Building. Se cierra al mover el mouse.
+- **Personaje:** se toma de la última importación hecha en Path of Building, sin guardar la build.
+- **Solapa:** siempre visible en el borde del juego; un clic despliega el panel (también Alt+B). Se corre al abrir el inventario o los paneles del otro lado, en 16:9 y ultrawide.
+- **Habilidades:** elegís una o varias y el daño se calcula con la suma.
+- **Tienda:** elegís propiedades, mínimos y precio, o le das peso a cada estadística para buscar mejoras, y se abre la búsqueda oficial.
+- **Guía:** lee los archivos `.build` del planificador del juego: qué pasivas siguen, qué gemas faltan y un botón para buscar cada pieza en la tienda.
+- **Actualizaciones:** la app busca versiones nuevas al abrir y las instala cuando aceptás o al cerrarla.
+
+Los cálculos los hace el motor de [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), que tiene que estar instalado. La app no modifica esa instalación.
+
+## Instalar
+
+1. Instalá [Path of Building Community para PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases) e importá tu personaje en Import/Export.
+2. Bajá `PobOverlay-X.Y.Z.zip` de la [última versión](https://github.com/luccaOpro/poe2-overlay/releases/latest).
+3. Descomprimilo en una carpeta tuya, por ejemplo Documentos, y abrí `PobOverlay.exe`.
+
+Windows puede avisar que no conoce el programa, porque no está firmado. El juego tiene que estar en ventana sin bordes.
+
+## Qué hace y qué no con el juego
+
+Lee el portapapeles cuando el jugador aprieta Ctrl+C con el juego adelante. No manda teclas, no lee la memoria del juego y no modifica sus archivos.
+
+Para acomodar la solapa escucha las teclas que abren paneles, sin guardarlas, y lee esas teclas de la configuración del juego (`poe2_production_Config.ini`). No ve la pantalla: si un panel se cierra con la X, se corrige con "Reacomodar".
+
+## Compilar
+
+Con el SDK de .NET 10:
+
+```
+dotnet build src -c Release -o dist/app
+```
+
+El programa queda en `dist/app/PobOverlay.exe`.
+
+## Probar
+
+```
+node tests/engine.js "ruta/a/una/build.xml o personaje.json" "ruta/a/una/guia.build"
+dotnet run --project tests/layout -c Release
+powershell -STA -File tests/live.ps1 -ItemFile "ruta/a/un/item.txt"
+```
+
+## Estructura
+
+- `src/engine`: órdenes en Lua que corren sobre PoB, en un proceso aparte.
+- `src`: ventana en C# y WPF.
+- `tools/passives.js`: rehace la tabla de pasivas de la guía cuando PoB cambia de árbol.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
+`src/engine/simplegraphic_stubs.lua` viene de Path of Building Community, con licencia MIT.

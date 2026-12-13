@@ -1,0 +1,431 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+namespace PobOverlay
+{
+    static class Hotkey
+    {
+        public static bool TryParse(string s, out uint mods, out uint vk)
+        {
+            mods = 0; vk = 0;
+            foreach (var raw in (s ?? "").Split('+'))
+            {
+                var p = raw.Trim().ToLowerInvariant();
+                if (p == "alt") mods |= 1;
+                else if (p == "ctrl") mods |= 2;
+                else if (p == "shift") mods |= 4;
+                else if (vk == 0 && p.Length > 0 && Enum.TryParse(p.Length == 1 && char.IsDigit(p[0]) ? "D" + p : p, true, out Key k) && k != Key.None) vk = (uint)KeyInterop.VirtualKeyFromKey(k);
+                else return false;
+            }
+            return vk != 0;
+        }
+    }
+
+    class Compared
+    {
+        public string Text, Name, Rarity, Slot;
+        public double Dps, Ehp;
+        public double Score => Dps + Ehp / 2;
+    }
+
+    class App : Application
+    {
+        public Settings Settings { get; } = Settings.Load();
+        public Engine Engine { get; }
+        public Node State { get; internal set; }
+        string stateLeague = "";
+        public string Problem { get; private set; }
+        public bool Quitting { get; private set; }
+        public List<Compared> History { get; } = new List<Compared>();
+
+        readonly bool anyWindow;
+        readonly DispatcherTimer reloadSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        readonly DispatcherTimer gameCheck = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
+        CompareWindow compare;
+        PanelWindow panel;
+        DockWindow dock;
+        IGameLayout layout;
+        bool panelOpen, pinned, front;
+        Forms.NotifyIcon tray;
+        HwndSource messages;
+        readonly List<FileSystemWatcher> watchers = new List<FileSystemWatcher>();
+        string owner = "", loaded = "";
+        /// <summary>Clave del personaje cargado: guarda sus elecciones en los ajustes.</summary>
+        public string Owner => owner;
+        public string League => Settings.TradeLeague != "" ? Settings.TradeLeague : stateLeague != "" ? stateLeague : "Standard";
+        public readonly Updater Updater = new Updater();
+        Native.WinEventProc onForeground;
+        IntPtr hook;
+        bool hotkeyOn;
+        int loadId, compareId;
+
+        readonly string[] shots;
+
+        public App(bool anyWindow, string[] shots = null)
+        {
+            this.anyWindow = anyWindow;
+            this.shots = shots;
+            Engine = new Engine(Settings.FindPob);
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        }
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            DispatcherUnhandledException += (s, x) => { Log.Write(x.Exception.ToString()); panel?.Status(x.Exception.Message); x.Handled = true; };
+            Ui.Apply(Settings.Theme, Settings.Opacity);
+            compare = new CompareWindow();
+            panel = new PanelWindow(this);
+            dock = new DockWindow();
+            if (shots != null) { RunShots(); return; }
+            messages = new HwndSource(new HwndSourceParameters("PobOverlayMessages") { ParentWindow = new IntPtr(-3), Width = 0, Height = 0, WindowStyle = 0 });
+            messages.AddHook(OnMessage);
+            dock.Clicked += TogglePanel;
+            layout = new GameLayout(messages.Handle, messages, () => Settings.DockSide);
+            layout.Changed += Arrange;
+            if (!Native.AddClipboardFormatListener(messages.Handle)) Log.Write("no se pudo escuchar el portapapeles");
+
+            onForeground = (a, b, c, d, f, g, h) => ForegroundChanged();
+            hook = Native.SetWinEventHook(Native.EVENT_SYSTEM_FOREGROUND, Native.EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, onForeground, 0, 0, 0);
+
+            tray = new Forms.NotifyIcon { Text = "PoB Overlay", Icon = MakeIcon(), Visible = true, ContextMenuStrip = new Forms.ContextMenuStrip() };
+            tray.ContextMenuStrip.Items.Add("Abrir panel", null, (s, x) => ShowPanel(true));
+            tray.ContextMenuStrip.Items.Add("Cerrar", null, (s, x) => Quit());
+            tray.MouseClick += (s, x) => { if (x.Button == Forms.MouseButtons.Left) ShowPanel(true); };
+
+            reloadSoon.Tick += (s, x) => { reloadSoon.Stop(); if (Engine.Running) Reload(); };
+            gameCheck.Tick += (s, x) =>
+            {
+                if (Engine.Running && !panel.IsVisible && !anyWindow && !Native.GameRunning()) { State = null; Engine.Stop(); }
+            };
+            gameCheck.Start();
+            Watch(Settings.BuildsFolder, "*.xml", true);
+            Watch(Settings.FindPob(), Settings.ImportFile, false);
+            ForegroundChanged();
+            if (anyWindow) ShowPanel(false);
+            Updater.CleanLeftovers();
+            LookForUpdate();
+        }
+
+        /// <summary>Una consulta al abrir. La descarga queda lista y se instala cuando el jugador acepta o al cerrar.</summary>
+        async void LookForUpdate()
+        {
+            var found = await Updater.Check();
+            if (found == null) return;
+            await Updater.Download(found);
+            panel.Changed();
+        }
+
+        public void InstallUpdate()
+        {
+            Engine.Stop(); // usa los mismos archivos que se reemplazan
+            tray.Visible = false;
+            if (Updater.ApplyAndRestart()) return;
+            tray.Visible = true;
+            State = null;
+            Reload();
+        }
+
+        async void RunShots()
+        {
+            try { await Shots.Run(this, panel, compare, dock, shots[0], shots[1]); }
+            catch (Exception e) { Log.Write(e.ToString()); }
+            Engine.Dispose();
+            Environment.Exit(0);
+        }
+
+        void Watch(string folder, string filter, bool deep)
+        {
+            if (folder == null || !Directory.Exists(folder)) return;
+            var watcher = new FileSystemWatcher(folder, filter) { IncludeSubdirectories = deep };
+            FileSystemEventHandler changed = (s, x) => Dispatcher.BeginInvoke(new Action(() => { reloadSoon.Stop(); reloadSoon.Start(); }));
+            watcher.Changed += changed;
+            watcher.Created += changed;
+            watcher.Renamed += (s, x) => changed(s, x);
+            watcher.EnableRaisingEvents = true;
+            watchers.Add(watcher);
+        }
+
+        static Icon MakeIcon()
+        {
+            using (var b = new Bitmap(32, 32))
+            using (var g = Graphics.FromImage(b))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var back = new SolidBrush(Color.FromArgb(33, 35, 38))) g.FillEllipse(back, 1, 1, 30, 30);
+                using (var up = new SolidBrush(Color.FromArgb(140, 199, 154))) g.FillPolygon(up, new[] { new PointF(16, 8), new PointF(24, 21), new PointF(8, 21) });
+                return Icon.FromHandle(b.GetHicon());
+            }
+        }
+
+        void ForegroundChanged()
+        {
+            bool game = Native.IsGame(Native.ForegroundProcess());
+            front = game || anyWindow || OwnForeground();
+            SetHotkey(game || panel.IsActive || anyWindow);
+            if (!game && compare.IsVisible && !anyWindow) compare.Dismiss();
+            if (game && State == null && Problem == null && !Engine.Running) Reload();
+            Arrange();
+        }
+
+        static bool OwnForeground()
+        {
+            Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), out var pid);
+            return pid == (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+        }
+
+        bool Detached
+        {
+            get
+            {
+                var c = Settings;
+                var v = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+                return c.PanelLeft != null && c.PanelTop != null && v.Contains(new Rect(c.PanelLeft.Value, c.PanelTop.Value, 100, 60));
+            }
+        }
+
+        /// <summary>Muestra u oculta solapa y panel, y los acomoda donde dice el layout. Sin animaciones.</summary>
+        public void Arrange()
+        {
+            if (shots != null || layout == null) return;
+            bool showDock = front, showPanel = panelOpen && (front || pinned), detached = Detached;
+            if (showDock && !dock.IsVisible) dock.Show();
+            if (showPanel) panel.Present(detached);
+            Placement p = default;
+            for (int i = 0; i < 2; i++) // dos veces: al cambiar de monitor cambia la escala, y con ella el tamaño
+            {
+                p = layout.Current((int)Math.Round(Ui.DockWidth * dock.Dpi), (int)Math.Round(Ui.DockHeight * dock.Dpi), panel.PhysicalWidth, panel.PhysicalHeight);
+                if (p.Hidden) break;
+                if (showDock) dock.Put(p.Dock);
+                if (showPanel && !detached) panel.Put(p.Panel);
+            }
+            if (p.Hidden) { showDock = false; showPanel = showPanel && detached; }
+            if (!showDock && dock.IsVisible) dock.Hide();
+            if (!showPanel && panel.IsVisible) panel.Hide();
+            dock.SetSide(p.DockOnLeftEdge, showPanel);
+        }
+
+        public void TogglePanel()
+        {
+            panelOpen = !panelOpen || !panel.IsVisible;
+            pinned = false;
+            if (panelOpen && State == null) Reload();
+            Arrange();
+        }
+
+        public void HidePanel() { panelOpen = pinned = false; Arrange(); }
+
+        void ShowPanel(bool pin)
+        {
+            panelOpen = true; pinned = pin;
+            if (State == null) Reload();
+            Arrange();
+        }
+
+        public void Detach(double left, double top) { Settings.PanelLeft = left; Settings.PanelTop = top; Settings.Save(); Arrange(); }
+        public void Reattach() { Settings.PanelLeft = Settings.PanelTop = null; Settings.Save(); Arrange(); }
+        public void ResyncLayout() { layout?.Resync(); Arrange(); }
+
+        void SetHotkey(bool on)
+        {
+            if (on == hotkeyOn) return;
+            if (!on) { Native.UnregisterHotKey(messages.Handle, 1); hotkeyOn = false; return; }
+            if (!Hotkey.TryParse(Settings.PanelKey, out var mods, out var vk)) return;
+            hotkeyOn = Native.RegisterHotKey(messages.Handle, 1, mods | 0x4000, vk);
+            if (!hotkeyOn) panel.Status("Otra aplicación ya usa " + Settings.PanelKey + ".");
+        }
+
+        public void RefreshHotkey() { SetHotkey(false); SetHotkey(true); }
+
+        IntPtr OnMessage(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
+        {
+            if (msg == Native.WM_HOTKEY) { TogglePanel(); }
+            else if (msg == Native.WM_CLIPBOARDUPDATE) ClipboardChanged();
+            return IntPtr.Zero;
+        }
+
+        /// <summary>Un Ctrl+C del jugador, una lectura. Todo lo que no sea un item del juego se ignora.</summary>
+        async void ClipboardChanged()
+        {
+            if (!anyWindow && !Native.IsGame(Native.ForegroundProcess())) return;
+            string text;
+            try { text = Clipboard.ContainsText() ? Clipboard.GetText() : null; }
+            catch (System.Runtime.InteropServices.COMException) { return; }
+            if (text == null || text.Length > 20000 || !text.StartsWith("Item Class:", StringComparison.Ordinal)) return;
+            Native.GetCursorPos(out var at);
+            int id = ++compareId;
+            try
+            {
+                if (State == null) { compare.Message(at, "Cargando tu personaje…"); await LoadBuild(); if (id != compareId) return; }
+                var r = await Engine.Call("compare", new Dictionary<string, object> { ["text"] = text });
+                if (id != compareId) return;
+                if (!r["recognized"].True) { compare.Message(at, "Path of Building no reconoce este item."); return; }
+                Remember(text, r);
+                compare.Result(at, r);
+            }
+            catch (Exception e) { Log.Write("comparar: " + e.Message); if (id == compareId) compare.Message(at, e.Message); }
+        }
+
+        void StateChanged()
+        {
+            dock.SetLevel(State?["level"].Int ?? 0);
+            panel.Changed();
+        }
+
+        public void Remember(string text, Node r)
+        {
+            if (r["equippedIn"].Exists || r["results"].Count == 0) return;
+            var best = r["results"].Select(x => new Compared
+            {
+                Text = text, Name = r["item"]["name"].Text, Rarity = r["item"]["rarity"].Text, Slot = x["slot"].Text,
+                Dps = x["dpsPct"].Number ?? 0, Ehp = x["ehpPct"].Number ?? 0,
+            }).OrderByDescending(x => x.Score).First();
+            History.RemoveAll(x => x.Text == text);
+            History.Add(best);
+            if (History.Count > 50) History.RemoveAt(0);
+            StateChanged();
+        }
+
+        public async void Reload()
+        {
+            Problem = null;
+            StateChanged();
+            try { await LoadBuild(); }
+            catch (Exception e) { Log.Write("cargar: " + e.Message); Problem = e.Message; }
+            StateChanged();
+        }
+
+        public async Task LoadBuild()
+        {
+            int id = ++loadId;
+            Node s;
+            string key, text, note;
+            if (Settings.Source != "" && File.Exists(Settings.Source))
+            {
+                var file = key = Settings.Source;
+                using (var f = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))) text = await f.ReadToEndAsync();
+                var name = Path.GetFileNameWithoutExtension(file);
+                note = $"Build guardada: {name}, {File.GetLastWriteTime(file):d/M/yyyy HH:mm}";
+                s = await Engine.Call("load", new Dictionary<string, object> { ["xml"] = text, ["name"] = name });
+            }
+            else
+            {
+                text = Settings.ReadCharacter(out var when) ?? throw new Exception("Todavía no hay un personaje importado. En Path of Building, entrá a Import/Export e importá tu personaje. No hace falta guardarlo.");
+                s = await Engine.Call("loadCharacter", new Dictionary<string, object> { ["json"] = text });
+                key = s["name"].Text;
+                note = $"{key}, importado en PoB el {when:d/M} a las {when:HH:mm}";
+            }
+            if (id != loadId) return;
+            State = s;
+            stateLeague = s["league"].Text;
+            owner = key;
+            if (Settings.MainSkills.TryGetValue(key, out var label))
+            {
+                var k = s["skills"].FirstOrDefault(x => x["label"].Text == label);
+                if (k != null && k["index"].Int != s["mainSkill"].Int) await SetSkill(k["index"].Int);
+            }
+            if (Settings.FullDpsSkills.TryGetValue(key, out var labels) && labels.Count > 1)
+            {
+                var idx = s["skills"].Where(k => labels.Contains(k["label"].Text)).Select(k => (object)k["index"].Int).ToList();
+                if (idx.Count > 1)
+                    try { State = await Engine.Call("setFullDps", new Dictionary<string, object> { ["indexes"] = idx, ["league"] = stateLeague }); }
+                    catch (Exception e) { Log.Write("sumar daño: " + e.Message); }
+            }
+            if (Settings.Acts.TryGetValue(key, out var act) && act != State["act"]["index"].Int)
+                try { State = await Engine.Call("setAct", new Dictionary<string, object> { ["act"] = act, ["league"] = stateLeague }); }
+                catch (Exception e) { Log.Write("acto: " + e.Message); }
+            if (loaded != text) { History.Clear(); loaded = text; } // se midieron contra otro equipo
+            Problem = null;
+            panel.Status(note);
+        }
+
+        /// <summary>Acto para la penalidad de resistencias. 0: el que estima el motor.</summary>
+        public async void SetAct(int act)
+        {
+            if (act == 0) { Settings.Acts.Remove(owner); Settings.Save(); History.Clear(); Reload(); return; }
+            try
+            {
+                State = await Engine.Call("setAct", new Dictionary<string, object> { ["act"] = act, ["league"] = stateLeague });
+                Settings.Acts[owner] = act;
+                Settings.Save();
+                History.Clear(); // se midieron con otras resistencias
+            }
+            catch (Exception e) { panel.Status(e.Message); }
+            StateChanged();
+        }
+
+        async Task SetSkill(int index)
+        {
+            State = await Engine.Call("setMainSkill", new Dictionary<string, object> { ["index"] = index, ["league"] = stateLeague });
+        }
+
+        /// <summary>Mide solo esta habilidad y se olvida de las que se sumaban.</summary>
+        public async void UseOnly(int index)
+        {
+            try
+            {
+                await SetSkill(index);
+                Settings.MainSkills[owner] = State["skills"].First(x => x["index"].Int == index)["label"].Text;
+                Settings.FullDpsSkills.Remove(owner);
+                Settings.Save();
+                History.Clear(); // se midieron con otra habilidad
+            }
+            catch (Exception e) { panel.Status(e.Message); }
+            StateChanged();
+        }
+
+        /// <summary>Suma el daño de varias habilidades de una vez.</summary>
+        public async void ApplyFullDps(List<int> indexes)
+        {
+            if (indexes.Count == 0) { panel.Status("Elegí al menos una habilidad."); return; }
+            if (indexes.Count == 1) { UseOnly(indexes[0]); return; }
+            try
+            {
+                State = await Engine.Call("setFullDps", new Dictionary<string, object> { ["indexes"] = indexes.Cast<object>().ToList(), ["league"] = stateLeague });
+                Settings.FullDpsSkills[owner] = State["skills"].Where(x => indexes.Contains(x["index"].Int)).Select(x => x["label"].Text).ToList();
+                Settings.Save();
+                History.Clear();
+                panel.Status("Sumamos el daño de " + indexes.Count + " habilidades.");
+            }
+            catch (Exception e) { panel.Status("No pudimos sumar: " + e.Message); }
+            StateChanged();
+        }
+
+        public async Task RunTrade(string cmd, Dictionary<string, object> args, string leagueOverride)
+        {
+            panel.Status("Armando la búsqueda…");
+            try
+            {
+                var league = leagueOverride != "" ? leagueOverride : League;
+                Trade.Open((await Engine.Call(cmd, args))["query"].Text, league);
+                panel.Status("Búsqueda abierta en el navegador, liga " + league + ".");
+            }
+            catch (Exception e) { panel.Status(e.Message); }
+        }
+
+        public void Quit()
+        {
+            Quitting = true;
+            layout?.Dispose();
+            dock.Close();
+            tray.Visible = false;
+            tray.Dispose();
+            foreach (var w in watchers) w.Dispose();
+            Native.UnhookWinEvent(hook);
+            Native.RemoveClipboardFormatListener(messages.Handle);
+            SetHotkey(false);
+            Engine.Dispose();
+            if (Updater.Ready) Updater.ApplyAtExit();
+            Shutdown();
+        }
+    }
+}

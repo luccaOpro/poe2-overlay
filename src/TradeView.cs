@@ -1,0 +1,604 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace PobOverlay
+{
+    /// <summary>Pestaña Tienda: editor de los filtros de una búsqueda en la tienda oficial.</summary>
+    class TradeView
+    {
+        class Row { public Node N; public bool On = true; public string Min = "", Max = ""; }
+        class Stat { public string Id, Label; public bool Minion; }
+
+        static readonly string[] currencyIds = { "", "divine", "exalted", "chaos", "regal", "annul" };
+        static readonly string[] currencyNames = { "Cualquiera", "Divine", "Exalted", "Chaos", "Regal", "Annul" };
+        static readonly string[] statusIds = { "securable", "online", "available", "any" };
+        static readonly string[] statusNames = { "Compra inmediata", "En línea", "Disponible", "Cualquiera" };
+        static readonly string[] rarityIds = { "any", "normal", "magic", "rare", "unique" };
+        static readonly string[] rarityNames = { "Cualquiera", "Normal", "Mágico", "Raro", "Único" };
+
+        // Los lugares que siempre se ofrecen para buscar mejoras, más los que el personaje tenga puestos.
+        static readonly string[] mainSlots = { "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt" };
+
+        static readonly (string Name, (string Stat, double Weight)[] Weights)[] presets =
+        {
+            ("Daño", new[] { ("FullDPS", 1.0) }),
+            ("Defensa", new[] { ("TotalEHP", 1.0) }),
+            ("Equilibrado", new[] { ("FullDPS", 1.0), ("TotalEHP", 0.5) }),
+        };
+
+        readonly App app;
+        readonly Action redraw;
+        readonly Action<string> go;
+        Node data;
+        string slot, text, error, mode = "upgrades";
+        bool loading;
+        // Lo que pide la guía para el lugar (lugar, base y único). Sin guía, la búsqueda sale de un item.
+        Dictionary<string, object> guide;
+        bool requireGuide;
+        List<Row> mods = new List<Row>(), defs = new List<Row>();
+        bool anyOf;
+        int atLeast = 1;
+        bool sameBase;
+        string rarity = "any", ilvlMin = "", levelMax = "", sockets = "", quality = "", corrupted = "any", league = "";
+        // Qué mejorar: la lista de PoB y los pesos del personaje.
+        List<Stat> stats;
+        string statsError;
+        bool loadingStats, picking;
+        string pickFilter = "";
+        Dictionary<string, double> weights;
+        string weightsOwner;
+
+        public TradeView(App app, Action redraw, Action<string> go) { this.app = app; this.redraw = redraw; this.go = go; }
+
+        /// <summary>Filtros de un item copiado o del que está puesto en el lugar.</summary>
+        public async Task Load(string slot, string text)
+        {
+            this.slot = slot; this.text = text; guide = null;
+            error = null; data = null; loading = true;
+            try
+            {
+                var a = new Dictionary<string, object> { ["slot"] = slot };
+                if (text != null) a["text"] = text;
+                Show(await app.Engine.Call("tradeFilters", a));
+                mode = "similar";
+            }
+            catch (Exception e) { error = e.Message; Log.Write("filtros: " + e.Message); }
+            loading = false;
+            redraw();
+        }
+
+        /// <summary>Filtros que arma la guía para un lugar. Con mejoras, la pestaña arranca en esa búsqueda.</summary>
+        public async Task LoadGuide(Dictionary<string, object> g, bool upgrades)
+        {
+            slot = (string)g["slot"]; text = null;
+            guide = new Dictionary<string, object> { ["slot"] = g["slot"], ["base"] = g["base"], ["unique"] = g["unique"] };
+            error = null; data = null; loading = true;
+            try
+            {
+                Show(await app.Engine.Call("tradeGuide", g));
+                mode = upgrades ? "upgrades" : "similar";
+            }
+            catch (Exception e) { error = e.Message; Log.Write("filtros de la guía: " + e.Message); }
+            loading = false;
+            redraw();
+        }
+
+        /// <summary>Mejoras para un lugar, sin partir de un item.</summary>
+        public void OpenSlot(string slot)
+        {
+            this.slot = slot; text = null; guide = null; data = null; error = null; mode = "upgrades";
+            mods = new List<Row>(); defs = new List<Row>();
+            ResetFilters();
+            redraw();
+        }
+
+        void ResetFilters()
+        {
+            rarity = "any"; corrupted = "any"; league = "";
+            ilvlMin = sockets = quality = "";
+            levelMax = app.State != null ? app.State["level"].Int.ToString() : "";
+            requireGuide = picking = false;
+        }
+
+        /// <summary>Carga los filtros ya calculados. También lo usan las capturas de desarrollo.</summary>
+        public void Show(Node d)
+        {
+            data = d;
+            bool fromGuide = d["guide"].True;
+            double preset = app.Settings.TradePreset / 100.0;
+            if (fromGuide)
+            {
+                // Lo obligatorio de la guía va marcado; sin obligatorios, alcanza con que cumpla algunas de las opcionales.
+                bool any = d["mods"].Concat(d["defences"]).Any(m => m["required"].True);
+                mods = d["mods"].Select(m => new Row { N = m, On = !any || m["required"].True, Min = Exact(m["value"].Number) }).ToList();
+                defs = d["defences"].Select(m => new Row { N = m, On = !any || m["required"].True }).ToList();
+                anyOf = !any && mods.Count > 1;
+                atLeast = Math.Min(2, Math.Max(1, mods.Count));
+            }
+            else
+            {
+                // Con todo marcado la búsqueda casi nunca encuentra nada: arrancan solo las propiedades del item.
+                mods = d["mods"].Select(m => new Row { N = m, On = m["kind"].Text == "explicit" || m["kind"].Text == "implicit", Min = Prefill(m["value"].Number, preset) }).ToList();
+                defs = d["defences"].Select(m => new Row { N = m, On = false, Min = Prefill(m["value"].Number, preset) }).ToList();
+                anyOf = false;
+                atLeast = Math.Max(1, mods.Count(m => m.On) - 1);
+            }
+            bool unique = d["item"]["rarity"].Text == "UNIQUE";
+            ResetFilters();
+            sameBase = unique;
+            rarity = unique ? "unique" : "any";
+            slot = slot ?? "";
+        }
+
+        static string Prefill(double? v, double ratio) => v == null ? "" : Fmt(v.Value >= 10 ? Math.Floor(v.Value * ratio) : Math.Floor(v.Value * ratio * 10) / 10);
+        static string Exact(double? v) => v == null ? "" : Fmt(v.Value);
+        static string Fmt(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+        static double? Num(string s) => double.TryParse((s ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : (double?)null;
+
+        public void Draw(StackPanel body)
+        {
+            if (loading) { body.Children.Add(Ui.Text("Armando los filtros…", "Soft")); return; }
+            if (error != null)
+            {
+                body.Children.Add(Ui.Text(error, "Bad"));
+                body.Children.Add(Ui.Text("Si dice que el comando no existe, falta actualizar el motor.", "Soft"));
+                if (!string.IsNullOrEmpty(slot)) { var b = Ui.Button("Ver mejoras para este lugar", () => OpenSlot(slot)); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(b); }
+                return;
+            }
+            var head = new StackPanel();
+            if (data != null) ItemHeader(head); else SlotPicker(head);
+            if (!string.IsNullOrEmpty(slot))
+            {
+                var modes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+                modes.Children.Add(Ui.Chip("Parecidos", mode == "similar", () => { if (data == null) { var _ = Load(slot, null); } else { mode = "similar"; redraw(); } }));
+                modes.Children.Add(Ui.Chip("Mejoras para mi personaje", mode == "upgrades", () => { mode = "upgrades"; redraw(); }));
+                head.Children.Add(modes);
+                head.Children.Add(Open());
+            }
+            body.Children.Add(Ui.Card(head));
+            if (string.IsNullOrEmpty(slot)) return;
+
+            if (mode == "similar" && data != null)
+            {
+                if (mods.Count > 0) body.Children.Add(Ui.Card(Rows("Propiedades", mods, true)));
+                if (defs.Count > 0) body.Children.Add(Ui.Card(Rows("Defensas", defs, false)));
+                var f = new StackPanel();
+                f.Children.Add(Ui.Title("Item"));
+                f.Children.Add(Ui.Check("Misma base: " + data["item"]["base"].Text, sameBase, v => sameBase = v));
+                f.Children.Add(Label("Rareza"));
+                f.Children.Add(Chips(rarityIds, rarityNames, () => rarity, v => rarity = v));
+                body.Children.Add(Ui.Card(f));
+            }
+            else
+            {
+                body.Children.Add(Ui.Card(Improve()));
+                var req = GuideRequired();
+                if (req.Count > 0)
+                {
+                    var g = new StackPanel();
+                    g.Children.Add(Ui.Check("Exigir lo que pide la guía", requireGuide, v => requireGuide = v));
+                    foreach (var m in req) { var t = Words.Rich(m["text"].Text, "Soft", 12); t.Margin = new Thickness(24, 1, 0, 0); g.Children.Add(t); }
+                    body.Children.Add(Ui.Card(g));
+                }
+            }
+
+            var c = new StackPanel();
+            c.Children.Add(Ui.Title("Límites"));
+            var limits = new WrapPanel();
+            limits.Children.Add(Field("Nivel de item mín.", ilvlMin, v => ilvlMin = v));
+            limits.Children.Add(Field("Nivel máx.", levelMax, v => levelMax = v));
+            limits.Children.Add(Field("Engarces mín.", sockets, v => sockets = v));
+            if (mode == "similar") limits.Children.Add(Field("Calidad mín.", quality, v => quality = v));
+            c.Children.Add(limits);
+            c.Children.Add(Label("Corrupto"));
+            c.Children.Add(Chips(new[] { "any", "no", "yes" }, new[] { "Cualquiera", "No", "Sí" }, () => corrupted, v => corrupted = v));
+            body.Children.Add(Ui.Card(c));
+
+            var p = new StackPanel();
+            p.Children.Add(Ui.Title("Precio y vendedor"));
+            var price = new WrapPanel();
+            price.Children.Add(Field("Precio mín.", app.Settings.TradePriceMin, v => app.Settings.TradePriceMin = v));
+            price.Children.Add(Field("Precio máx.", app.Settings.TradePriceMax, v => app.Settings.TradePriceMax = v));
+            p.Children.Add(price);
+            p.Children.Add(Label("Moneda"));
+            p.Children.Add(Chips(currencyIds, currencyNames, () => app.Settings.TradeCurrency, v => app.Settings.TradeCurrency = v));
+            p.Children.Add(Label("Vendedor"));
+            p.Children.Add(Chips(statusIds, statusNames, () => app.Settings.TradeStatus, v => app.Settings.TradeStatus = v));
+            p.Children.Add(Label("Liga (vacío: " + app.League + ")"));
+            var lg = Ui.Box(league, 160);
+            lg.TextChanged += (s, e) => league = lg.Text;
+            lg.HorizontalAlignment = HorizontalAlignment.Left;
+            p.Children.Add(lg);
+            body.Children.Add(Ui.Card(p));
+            body.Children.Add(Open());
+        }
+
+        void ItemHeader(StackPanel head)
+        {
+            var item = data["item"];
+            head.Children.Add(Ui.Text(item["name"].Text, Ui.Rarity(item["rarity"].Text), 14, true));
+            var facts = new List<string>();
+            if (guide != null) facts.Add("según la guía, " + Names.Slot(slot).ToLowerInvariant());
+            if (data["category"]["label"].Text != "") facts.Add(data["category"]["label"].Text);
+            if (item["ilvl"].Int > 0) facts.Add("nivel de item " + item["ilvl"].Int);
+            if (item["quality"].Int > 0) facts.Add("calidad " + item["quality"].Int + "%");
+            if (item["sockets"].Int > 0) facts.Add(item["sockets"].Int + " engarces");
+            head.Children.Add(Ui.Text(string.Join(", ", facts), "Soft"));
+            var un = data["unsupported"].Select(x => x.Text).ToList();
+            if (un.Count > 0)
+            {
+                head.Children.Add(Ui.Text("La tienda no tiene filtro para:", "Soft"));
+                foreach (var u in un) { var t = Words.Rich(u, "Soft"); t.Margin = new Thickness(10, 0, 0, 0); head.Children.Add(t); }
+            }
+        }
+
+        /// <summary>Sin item: se elige el lugar y se buscan mejoras para el personaje.</summary>
+        void SlotPicker(StackPanel head)
+        {
+            head.Children.Add(Ui.Title("Lugar"));
+            var w = new WrapPanel();
+            var names = mainSlots.Concat(app.State["items"].Select(i => i["slot"].Text).Where(s => !mainSlots.Contains(s) && !s.StartsWith("Jewel")));
+            foreach (var s in names) { var name = s; w.Children.Add(Ui.Chip(Names.Slot(s), name == slot, () => OpenSlot(name))); }
+            head.Children.Add(w);
+            if (string.IsNullOrEmpty(slot))
+                head.Children.Add(Ui.Text("Elegí el lugar donde querés mejorar. Para buscar items parecidos, abrí uno desde Items o Comparados.", "Soft"));
+        }
+
+        UIElement Open()
+        {
+            var b = Ui.Primary("Abrir en la tienda", Search);
+            b.Margin = new Thickness(0, 8, 0, 0);
+            b.HorizontalAlignment = HorizontalAlignment.Left;
+            return b;
+        }
+
+        static TextBlock Label(string s) { var t = Ui.Text(s, "Soft", 12); t.Margin = new Thickness(0, 8, 0, 3); return t; }
+
+        FrameworkElement Chips(string[] ids, string[] names, Func<string> get, Action<string> set)
+        {
+            var w = new WrapPanel();
+            for (int i = 0; i < ids.Length; i++)
+            {
+                var id = ids[i];
+                w.Children.Add(Ui.Chip(names[i], get() == id, () => { set(id); redraw(); }));
+            }
+            return w;
+        }
+
+        static FrameworkElement Field(string label, string value, Action<string> set)
+        {
+            var p = new StackPanel { Margin = new Thickness(0, 0, 12, 4) };
+            p.Children.Add(Ui.Text(label, "Soft", 12));
+            var b = Ui.Box(value, 100);
+            b.HorizontalAlignment = HorizontalAlignment.Left;
+            b.TextChanged += (s, e) => set(b.Text);
+            p.Children.Add(b);
+            return p;
+        }
+
+        // ---------------------------------------------------------------- Qué mejorar
+
+        /// <summary>Pesos del personaje: los guardados, o daño y vida efectiva si nunca los tocó.</summary>
+        Dictionary<string, double> Weights()
+        {
+            if (weights == null || weightsOwner != app.Owner)
+            {
+                weightsOwner = app.Owner;
+                weights = app.Settings.TradeWeights.TryGetValue(app.Owner, out var saved) && saved.Count > 0
+                    ? new Dictionary<string, double>(saved)
+                    : presets[2].Weights.ToDictionary(w => w.Stat, w => w.Weight);
+            }
+            return weights;
+        }
+
+        void SaveWeights()
+        {
+            app.Settings.TradeWeights[app.Owner] = new Dictionary<string, double>(Weights());
+            app.Settings.Save();
+        }
+
+        async void LoadStats()
+        {
+            loadingStats = true;
+            try { stats = (await app.Engine.Call("tradeStats"))["stats"].Select(s => new Stat { Id = s["stat"].Text, Label = s["label"].Text, Minion = s["minion"].True }).ToList(); }
+            catch (Exception e) { statsError = e.Message; Log.Write("estadísticas: " + e.Message); }
+            loadingStats = false;
+            redraw();
+        }
+
+        UIElement Improve()
+        {
+            var p = new StackPanel();
+            p.Children.Add(Ui.Title("Qué buscás mejorar"));
+            if (stats == null)
+            {
+                if (statsError != null) p.Children.Add(Ui.Text(statsError, "Bad"));
+                else { if (!loadingStats) LoadStats(); p.Children.Add(Ui.Text("Cargando…", "Soft")); }
+                return p;
+            }
+            var w = Weights();
+            var chips = new WrapPanel();
+            foreach (var pre in presets)
+            {
+                var want = pre.Weights.ToDictionary(x => x.Stat, x => x.Weight);
+                bool same = want.Count == w.Count(x => x.Value > 0) && want.All(x => w.TryGetValue(x.Key, out var v) && Math.Abs(v - x.Value) < 0.001);
+                chips.Children.Add(Ui.Chip(pre.Name, same, () => { weights = want; SaveWeights(); redraw(); }));
+            }
+            p.Children.Add(chips);
+
+            Skills(p);
+
+            p.Children.Add(Label("Qué pesa más"));
+            foreach (var s in stats.Where(s => w.ContainsKey(s.Id))) p.Children.Add(WeightRow(s, w));
+            if (!w.Any(x => x.Value > 0)) p.Children.Add(Ui.Text("Poné un peso mayor a 0 en alguna estadística.", "Bad", 12));
+            var add = Ui.Button(picking ? "Cerrar la lista" : "Agregar otra", () => { picking = !picking; redraw(); }, true);
+            add.HorizontalAlignment = HorizontalAlignment.Left;
+            add.Margin = new Thickness(0, 4, 0, 0);
+            p.Children.Add(add);
+            if (picking) p.Children.Add(Picker(w));
+            return p;
+        }
+
+        /// <summary>Con qué habilidades se mide el daño: se cambia acá o, si son varias, en Habilidades.</summary>
+        void Skills(StackPanel p)
+        {
+            var s = app.State;
+            var marked = s["skills"].Count(k => k["inFullDps"].True);
+            p.Children.Add(Label("El daño se mide con"));
+            if (marked > 1)
+            {
+                var line = new WrapPanel();
+                var t = Ui.Text("Suma de " + marked + " habilidades", "Text", 12.5, true);
+                t.VerticalAlignment = VerticalAlignment.Center;
+                t.Margin = new Thickness(0, 0, 8, 4);
+                line.Children.Add(t);
+                var link = Ui.Button("Cambiar en Habilidades", () => go("Habilidades"), true);
+                link.Margin = new Thickness(0, 0, 0, 4);
+                line.Children.Add(link);
+                p.Children.Add(line);
+                p.Children.Add(Ui.Text("O medí con una sola:", "Soft", 12));
+            }
+            var w = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+            foreach (var k in s["skills"].Where(k => k["enabled"].True))
+            {
+                int index = k["index"].Int;
+                w.Children.Add(Ui.Chip(k["label"].Text, marked <= 1 && index == s["mainSkill"].Int, () => app.UseOnly(index)));
+            }
+            p.Children.Add(w);
+        }
+
+        UIElement WeightRow(Stat s, Dictionary<string, double> w)
+        {
+            var g = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var name = Words.Rich(s.Label, w[s.Id] > 0 ? "Text" : "Soft", 12.5, false);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            g.Children.Add(name);
+            var box = Ui.Box(Fmt(w[s.Id]), 44, 12.5);
+            box.Padding = new Thickness(4, 1, 4, 2);
+            box.Margin = new Thickness(8, 0, 0, 0);
+            box.HorizontalContentAlignment = HorizontalAlignment.Center;
+            void Commit()
+            {
+                var v = Num(box.Text);
+                if (v == null || Math.Round(v.Value, 2) == w[s.Id]) { box.Text = Fmt(w[s.Id]); return; }
+                w[s.Id] = Step(v.Value);
+                SaveWeights();
+                redraw();
+            }
+            box.LostKeyboardFocus += (a, b) => Commit();
+            box.KeyDown += (a, b) => { if (b.Key == Key.Enter) Commit(); };
+            var slider = Slide(w[s.Id], v => { w[s.Id] = v; box.Text = Fmt(v); }, () => { SaveWeights(); redraw(); });
+            slider.Margin = new Thickness(8, 0, 0, 0);
+            Grid.SetColumn(slider, 1); Grid.SetColumn(box, 2);
+            g.Children.Add(slider); g.Children.Add(box);
+            var x = Ui.Button("×", () => { w.Remove(s.Id); SaveWeights(); redraw(); }, true);
+            x.Padding = new Thickness(7, 1, 7, 2);
+            x.ToolTip = "Quitar";
+            Grid.SetColumn(x, 3);
+            g.Children.Add(x);
+            return g;
+        }
+
+        static double Step(double v) => Math.Round(Math.Round(Math.Max(0, Math.Min(1, v)) / 0.05) * 0.05, 2);
+
+        /// <summary>Barra de 0 a 1 de a 0,05. Se mueve con el mouse; no hace falta el foco del teclado.</summary>
+        static FrameworkElement Slide(double value, Action<double> live, Action done)
+        {
+            const double thumb = 14;
+            var g = new Grid { Height = 22, Width = 150, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            var track = new Border { Height = 4, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center }.Res(Border.BackgroundProperty, "Line");
+            var fill = new Border { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center }.Res(Border.BackgroundProperty, "Spirit");
+            var knob = new Border { Width = thumb, Height = thumb, CornerRadius = new CornerRadius(thumb / 2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, BorderThickness = new Thickness(1) }
+                .Res(Border.BackgroundProperty, "Text").Res(Border.BorderBrushProperty, "Soft");
+            g.Children.Add(track); g.Children.Add(fill); g.Children.Add(knob);
+            void Put(double v)
+            {
+                double room = g.Width - thumb;
+                fill.Width = thumb / 2 + v * room;
+                knob.Margin = new Thickness(v * room, 0, 0, 0);
+            }
+            void From(double x) { var v = Step((x - thumb / 2) / (g.Width - thumb)); Put(v); live(v); }
+            Put(value);
+            g.MouseLeftButtonDown += (s, e) => { g.CaptureMouse(); From(e.GetPosition(g).X); };
+            g.MouseMove += (s, e) => { if (g.IsMouseCaptured) From(e.GetPosition(g).X); };
+            g.MouseLeftButtonUp += (s, e) => { if (g.IsMouseCaptured) { g.ReleaseMouseCapture(); done(); } };
+            return g;
+        }
+
+        /// <summary>La lista completa de PoB, con filtro. Escribir no vuelve a armar la pantalla, solo la lista.</summary>
+        UIElement Picker(Dictionary<string, double> w)
+        {
+            var p = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
+            var filter = Ui.Box(pickFilter, 220);
+            filter.HorizontalAlignment = HorizontalAlignment.Left;
+            p.Children.Add(filter);
+            var list = new StackPanel();
+            void Fill()
+            {
+                list.Children.Clear();
+                var q = pickFilter.Trim();
+                foreach (var group in new[] { false, true })
+                {
+                    var found = stats.Where(s => s.Minion == group && !w.ContainsKey(s.Id) && (q == "" || s.Label.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+                    if (found.Count == 0) continue;
+                    var title = Ui.Title(group ? "Esbirro" : "Personaje");
+                    title.Margin = new Thickness(0, 8, 0, 3);
+                    list.Children.Add(title);
+                    var wrap = new WrapPanel();
+                    foreach (var s in found)
+                    {
+                        var id = s.Id;
+                        var chip = Ui.Chip("", false, () => { w[id] = 0.5; SaveWeights(); redraw(); });
+                        chip.Content = Words.Rich(s.Label, "Soft", 12.5, false);
+                        wrap.Children.Add(chip);
+                    }
+                    list.Children.Add(wrap);
+                }
+                if (list.Children.Count == 0) list.Children.Add(Ui.Text("No hay ninguna con ese nombre.", "Soft", 12));
+            }
+            filter.TextChanged += (s, e) => { pickFilter = filter.Text; Fill(); };
+            Fill();
+            p.Children.Add(list);
+            return p;
+        }
+
+        /// <summary>Lo que la guía exige para este lugar, para sumarlo a la búsqueda de mejoras.</summary>
+        List<Node> GuideRequired() => guide == null || data == null ? new List<Node>() : data["mods"].Where(m => m["required"].True && !m["invert"].True && m["ids"].Count > 0).ToList();
+
+        // ---------------------------------------------------------------- Propiedades
+
+        UIElement Rows(string title, List<Row> rows, bool isMods)
+        {
+            var p = new StackPanel();
+            p.Children.Add(Ui.Title(title));
+            if (!data["guide"].True)
+            {
+                var presetRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+                var lead = Ui.Text("Mínimo al", "Soft", 12); lead.VerticalAlignment = VerticalAlignment.Center; lead.Margin = new Thickness(0, 0, 6, 4); presetRow.Children.Add(lead);
+                foreach (var pct in new[] { 70, 80, 90, 100 })
+                {
+                    int v = pct;
+                    var chip = Ui.Chip(v + "%", app.Settings.TradePreset == v, () => Preset(v));
+                    chip.Margin = new Thickness(0, 0, 4, 0);
+                    presetRow.Children.Add(chip);
+                }
+                p.Children.Add(presetRow);
+            }
+            if (isMods && rows.Count > 1)
+            {
+                var m = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+                m.Children.Add(Ui.Chip("Todos", !anyOf, () => { anyOf = false; redraw(); }));
+                m.Children.Add(Ui.Chip("Al menos " + atLeast + " de los elegidos", anyOf, () => { anyOf = true; redraw(); }));
+                if (anyOf)
+                {
+                    m.Children.Add(Ui.Button("−", () => { atLeast = Math.Max(1, atLeast - 1); redraw(); }));
+                    m.Children.Add(Ui.Button("+", () => { atLeast = Math.Min(rows.Count, atLeast + 1); redraw(); }));
+                }
+                p.Children.Add(m);
+            }
+            var g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition());
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(58) });
+            int r = 0;
+            void Add(UIElement e, int col) { Grid.SetRow(e, r); Grid.SetColumn(e, col); g.Children.Add(e); }
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var mn = Ui.Text("mín", "Soft", 12); var mx = Ui.Text("máx", "Soft", 12);
+            mn.Margin = new Thickness(4, 0, 0, 2); mx.Margin = new Thickness(4, 0, 0, 2);
+            Add(mn, 1); Add(mx, 2);
+            foreach (var row in rows)
+            {
+                r++;
+                g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var n = row.N;
+                var label = isMods ? n["text"].Text : n["label"].Text + (n["value"].Number != null ? " " + Fmt(n["value"].Number.Value) : "");
+                var check = Ui.Check("", row.On, v => row.On = v);
+                check.Content = Words.Rich(label);
+                check.Margin = new Thickness(0, 3, 6, 3);
+                Add(check, 0);
+                var min = Ui.Box(row.Min, 52, 12.5); var max = Ui.Box(row.Max, 52, 12.5);
+                min.Padding = max.Padding = new Thickness(5, 1, 5, 2);
+                min.TextChanged += (s, e) => row.Min = min.Text;
+                max.TextChanged += (s, e) => row.Max = max.Text;
+                min.Margin = new Thickness(3, 2, 3, 2); max.Margin = new Thickness(3, 2, 0, 2);
+                Add(min, 1); Add(max, 2);
+            }
+            p.Children.Add(g);
+            return p;
+        }
+
+        void Preset(int pct)
+        {
+            app.Settings.TradePreset = pct;
+            foreach (var row in mods.Concat(defs)) row.Min = Prefill(row.N["value"].Number, pct / 100.0);
+            redraw();
+        }
+
+        static void Put(Dictionary<string, object> a, string key, string value, bool integer)
+        {
+            var n = Num(value);
+            if (n == null) return;
+            a[key] = integer ? (object)(int)n.Value : n.Value;
+        }
+
+        async void Search()
+        {
+            var c = app.Settings;
+            c.Save();
+            var a = new Dictionary<string, object> { ["slot"] = slot, ["status"] = c.TradeStatus };
+            Put(a, "priceMin", c.TradePriceMin, false); Put(a, "priceMax", c.TradePriceMax, false);
+            if (c.TradeCurrency != "") a["currency"] = c.TradeCurrency;
+            Put(a, "levelMax", levelMax, true); Put(a, "ilvlMin", ilvlMin, true); Put(a, "sockets", sockets, true);
+            if (corrupted != "any") a["corrupted"] = corrupted == "yes";
+            string cmd;
+            if (mode == "upgrades")
+            {
+                cmd = "tradeUpgrades";
+                a["weights"] = Weights().Where(x => x.Value > 0).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
+                if (requireGuide)
+                    a["requiredMods"] = GuideRequired().Select(m =>
+                    {
+                        var d = new Dictionary<string, object> { ["ids"] = m["ids"].Select(x => (object)x.Text).ToList() };
+                        if (m["value"].Number != null) d["min"] = m["value"].Number.Value;
+                        return (object)d;
+                    }).ToList();
+            }
+            else
+            {
+                cmd = "tradeSearch";
+                if (text != null) a["text"] = text;
+                if (guide != null) a["guide"] = guide;
+                a["category"] = true;
+                a["base"] = sameBase;
+                a["rarity"] = rarity;
+                Put(a, "qualityMin", quality, true);
+                var chosen = mods.Where(m => m.On).ToList();
+                if (anyOf && chosen.Count > 0) a["count"] = Math.Min(atLeast, chosen.Count);
+                a["mods"] = chosen.Select(m =>
+                {
+                    var d = new Dictionary<string, object> { ["ids"] = m.N["ids"].Select(x => (object)x.Text).ToList(), ["invert"] = m.N["invert"].True, ["isOption"] = m.N["isOption"].True };
+                    Put(d, "min", m.Min, false); Put(d, "max", m.Max, false);
+                    return d;
+                }).ToList();
+                a["defences"] = defs.Where(m => m.On).Select(m =>
+                {
+                    var d = new Dictionary<string, object> { ["id"] = m.N["id"].Text };
+                    Put(d, "min", m.Min, false); Put(d, "max", m.Max, false);
+                    return d;
+                }).ToList();
+            }
+            await app.RunTrade(cmd, a, league.Trim());
+        }
+    }
+}

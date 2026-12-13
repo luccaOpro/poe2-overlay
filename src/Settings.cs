@@ -1,0 +1,117 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace PobOverlay
+{
+    public class Settings
+    {
+        public string Theme { get; set; } = "dark";
+        public string PanelKey { get; set; } = "Alt+B";
+        /// <summary>Vacío: el personaje importado en PoB. Si no, la ruta de una build guardada.</summary>
+        public string Source { get; set; } = "";
+        /// <summary>Habilidad elegida para medir el daño, por personaje.</summary>
+        public Dictionary<string, string> MainSkills { get; set; } = new Dictionary<string, string>();
+        /// <summary>Vacío: la liga del personaje.</summary>
+        public string TradeLeague { get; set; } = "";
+        public string PobFolder { get; set; } = "";
+        public double? PanelLeft { get; set; }
+        public double? PanelTop { get; set; }
+        /// <summary>Opacidad del fondo de las ventanas, de 50 a 100. El texto siempre es opaco.</summary>
+        public int Opacity { get; set; } = 84;
+        public string DockSide { get; set; } = "right";
+        /// <summary>Habilidades elegidas para sumar el daño, por personaje.</summary>
+        public Dictionary<string, List<string>> FullDpsSkills { get; set; } = new Dictionary<string, List<string>>();
+        /// <summary>Acto elegido a mano para la penalidad de resistencias, por personaje. Sin entrada: automático.</summary>
+        public Dictionary<string, int> Acts { get; set; } = new Dictionary<string, int>();
+        /// <summary>Pesos de la búsqueda de mejoras (estadística de PoB a peso de 0 a 1), por personaje. Sin entrada: daño y vida efectiva.</summary>
+        public Dictionary<string, Dictionary<string, double>> TradeWeights { get; set; } = new Dictionary<string, Dictionary<string, double>>();
+        public string GuideFile { get; set; } = "";
+        // Últimos valores usados en la tienda.
+        public string TradeStatus { get; set; } = "securable";
+        public string TradeCurrency { get; set; } = "";
+        public string TradePriceMin { get; set; } = "";
+        public string TradePriceMax { get; set; } = "";
+        public int TradePreset { get; set; } = 80;
+
+        // En la carpeta del usuario, para que no dependa de dónde esté el programa.
+        public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".pob-overlay");
+        static string File_ => Path.Combine(Folder, "settings.json");
+
+        public static Settings Load()
+        {
+            try { return Fixed(Json.Read<Settings>(File.ReadAllText(File_)) ?? new Settings()); }
+            catch (Exception) { return new Settings(); }
+        }
+
+        static Settings Fixed(Settings s)
+        {
+            s.FullDpsSkills = s.FullDpsSkills ?? new Dictionary<string, List<string>>();
+            s.Acts = s.Acts ?? new Dictionary<string, int>();
+            s.TradeWeights = s.TradeWeights ?? new Dictionary<string, Dictionary<string, double>>();
+            s.Opacity = Math.Max(50, Math.Min(100, s.Opacity));
+            if (s.DockSide != "left") s.DockSide = "right";
+            return s;
+        }
+
+        public void Save()
+        {
+            Directory.CreateDirectory(Folder);
+            var tmp = File_ + ".tmp";
+            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, FullDpsSkills, Acts, TradeWeights, GuideFile, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
+            if (File.Exists(File_)) File.Replace(tmp, File_, null); else File.Move(tmp, File_);
+        }
+
+
+        public string FindPob()
+        {
+            if (PobFolder != "" && File.Exists(Path.Combine(PobFolder, "lua51.dll"))) return PobFolder;
+            var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Path of Building Community (PoE2)");
+            return File.Exists(Path.Combine(d, "lua51.dll")) ? d : null;
+        }
+
+        public static string BuildsFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Path of Building (PoE2)", "Builds");
+
+        public static FileInfo[] Builds()
+        {
+            var d = new DirectoryInfo(BuildsFolder);
+            return d.Exists ? d.GetFiles("*.xml", SearchOption.AllDirectories).OrderByDescending(f => f.LastWriteTime).ToArray() : new FileInfo[0];
+        }
+
+        public const string ImportFile = "poe_api_response.json";
+        static string LastCharacter => Path.Combine(Folder, "character.json");
+
+        /// <summary>
+        /// PoB deja en un archivo la última respuesta de GGG. A veces es la lista de personajes y no un personaje:
+        /// por eso guardamos una copia del último que sirvió.
+        /// </summary>
+        public string ReadCharacter(out DateTime when)
+        {
+            var pob = FindPob();
+            var source = pob == null ? null : Path.Combine(pob, ImportFile);
+            try
+            {
+                if (source != null && File.Exists(source))
+                {
+                    string text;
+                    using (var f = new StreamReader(new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))) text = f.ReadToEnd();
+                    var c = Json.Read(text)["character"];
+                    if (c["equipment"].Exists && c["passives"].Exists)
+                    {
+                        when = File.GetLastWriteTime(source);
+                        Directory.CreateDirectory(Folder);
+                        File.WriteAllText(LastCharacter, text);
+                        File.SetLastWriteTime(LastCharacter, when);
+                        return text;
+                    }
+                }
+            }
+            catch (Exception e) when (e is IOException || e is ArgumentException || e is InvalidOperationException) { Log.Write("personaje: " + e.Message); }
+            when = DateTime.MinValue;
+            if (!File.Exists(LastCharacter)) return null;
+            when = File.GetLastWriteTime(LastCharacter);
+            return File.ReadAllText(LastCharacter);
+        }
+    }
+}

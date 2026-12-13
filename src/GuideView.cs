@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace PobOverlay
+{
+    /// <summary>Pestaña Guía: compara tu personaje con una guía del planificador de builds del juego.</summary>
+    class GuideView
+    {
+        readonly App app;
+        readonly Action redraw;
+        readonly Func<Dictionary<string, object>, bool, Task> trade;
+        Node result;
+        string error;
+        bool loading, stale = true, choosing;
+
+        public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Path of Exile 2", "BuildPlanner");
+
+        public GuideView(App app, Action redraw, Func<Dictionary<string, object>, bool, Task> trade) { this.app = app; this.redraw = redraw; this.trade = trade; }
+
+        // Niveles que cubre cada archivo: del primero al último que nombra. Se lee una vez por archivo y fecha.
+        static readonly Dictionary<string, (DateTime When, int From, int To)> ranges = new Dictionary<string, (DateTime, int, int)>();
+
+        static (int From, int To) LevelRange(FileInfo f)
+        {
+            if (ranges.TryGetValue(f.FullName, out var known) && known.When == f.LastWriteTime) return (known.From, known.To);
+            int from = int.MaxValue, to = 0;
+            try
+            {
+                var json = Json.Read(File.ReadAllText(f.FullName));
+                foreach (var key in new[] { "passives", "skills", "inventory_slots" })
+                    foreach (var x in json[key])
+                    {
+                        var interval = x["level_interval"].ToList();
+                        if (interval.Count != 2) continue;
+                        from = Math.Min(from, interval[0].Int); to = Math.Max(to, interval[1].Int);
+                    }
+            }
+            catch (Exception e) { Log.Write("niveles de la guía: " + e.Message); }
+            if (from == int.MaxValue) { from = 1; to = 100; } // sin datos, que no estorbe
+            ranges[f.FullName] = (f.LastWriteTime, from, to);
+            return (from, to);
+        }
+
+        /// <summary>El personaje cambió: hay que volver a medir contra la guía.</summary>
+        public void Stale() => stale = true;
+
+        /// <summary>Carga un resultado ya calculado. Lo usan las capturas de desarrollo.</summary>
+        public void Show(Node r) { result = r; stale = false; }
+
+        async void Fetch()
+        {
+            var file = app.Settings.GuideFile;
+            stale = false; error = null;
+            if (file == "" || !File.Exists(file)) { result = null; return; }
+            loading = true;
+            try
+            {
+                // Solo se lee el archivo que el jugador eligió.
+                var json = File.ReadAllText(file);
+                result = await app.Engine.Call("guide", new Dictionary<string, object> { ["json"] = json });
+            }
+            catch (Exception e) { error = e.Message; Log.Write("guía: " + e.Message); result = null; }
+            loading = false;
+            redraw();
+        }
+
+        static FileInfo[] Files()
+        {
+            var d = new DirectoryInfo(Folder);
+            return d.Exists ? d.GetFiles("*.build").OrderByDescending(f => f.LastWriteTime).ToArray() : new FileInfo[0];
+        }
+
+        void Pick(string file)
+        {
+            app.Settings.GuideFile = file; app.Settings.Save();
+            choosing = false; stale = true; result = null;
+            redraw();
+        }
+
+        public void Draw(StackPanel body)
+        {
+            var file = app.Settings.GuideFile;
+            if (choosing || (result == null && (file == "" || !File.Exists(file)))) { DrawPicker(body); return; }
+            if (app.State == null) { body.Children.Add(Ui.Text("Cargando tu personaje…", "Soft")); return; }
+            if (stale && !loading) Fetch();
+            if (loading) { body.Children.Add(Ui.Text("Leyendo la guía…", "Soft")); return; }
+            if (error != null)
+            {
+                body.Children.Add(Ui.Text(error, "Bad"));
+                body.Children.Add(Ui.Text("Si dice que el comando no existe, falta actualizar el motor.", "Soft"));
+                body.Children.Add(Ui.Button("Elegir otra guía", () => { choosing = true; redraw(); }));
+                return;
+            }
+            if (result == null) { body.Children.Add(Ui.Text("No pudimos leer la guía.", "Soft")); return; }
+            DrawResult(body);
+        }
+
+        void DrawPicker(StackPanel body)
+        {
+            var files = Files();
+            body.Children.Add(Ui.Text("Elegí una guía del planificador de builds del juego. Solo leemos el archivo que elijas.", "Soft"));
+            if (files.Length == 0) { body.Children.Add(Ui.Text("No hay guías en " + Folder + ".", "Soft")); return; }
+            body.Children.Add(new Border { Height = 8 });
+            foreach (var f in files)
+            {
+                var full = f.FullName;
+                var (from, to) = LevelRange(f);
+                body.Children.Add(FileButton(f, from, to, full == app.Settings.GuideFile, () => Pick(full)));
+            }
+        }
+
+        // Una lista vacía no se lee como texto: Node.Text de un arreglo es el nombre del tipo.
+        static IEnumerable<string> Lines(Node n) => n.Select(x => x.Text);
+
+        /// <summary>Una guía de la carpeta: el nombre, que puede ser largo, y los niveles que cubre.</summary>
+        static Button FileButton(FileInfo f, int from, int to, bool current, Action click)
+        {
+            var p = new StackPanel();
+            p.Children.Add(Ui.Text(Path.GetFileNameWithoutExtension(f.Name), "Text", 12.5, current));
+            p.Children.Add(Ui.Text("niveles " + from + " al " + to, "Soft", 12));
+            var b = Ui.Button("", click);
+            b.Content = p;
+            b.HorizontalContentAlignment = HorizontalAlignment.Left;
+            b.Margin = new Thickness(0, 0, 0, 4);
+            return b;
+        }
+
+        /// <summary>Si la guía elegida es de otro nivel que el personaje, dice cuál y ofrece las de la carpeta que sí lo cubren.</summary>
+        void DrawLevelNotice(StackPanel body)
+        {
+            var file = app.Settings.GuideFile;
+            if (!File.Exists(file)) return;
+            int level = app.State["level"].Int;
+            var (from, to) = LevelRange(new FileInfo(file));
+            if (level >= from && level <= to) return;
+            var p = new StackPanel();
+            p.Children.Add(Ui.Text("Esta guía es para el nivel " + from + " al " + to + " y tu personaje es nivel " + level + ".", "Bad", 12.5, true));
+            var fit = Files().Where(f => f.FullName != file).Select(f => (File: f, Range: LevelRange(f))).Where(x => level >= x.Range.From && level <= x.Range.To).OrderByDescending(x => x.Range.From).ToList();
+            if (fit.Count == 0) p.Children.Add(Ui.Text("Ninguna guía de la carpeta cubre tu nivel.", "Soft", 12));
+            else
+            {
+                p.Children.Add(Ui.Text("Guías de la carpeta para tu nivel:", "Soft", 12));
+                foreach (var x in fit)
+                {
+                    var full = x.File.FullName;
+                    p.Children.Add(FileButton(x.File, x.Range.From, x.Range.To, false, () => Pick(full)));
+                }
+            }
+            body.Children.Add(Ui.Card(p));
+        }
+
+        void DrawResult(StackPanel body)
+        {
+            var r = result;
+            DrawLevelNotice(body);
+            var head = new StackPanel();
+            head.Children.Add(Ui.Text(r["name"].Text, "Text", 15, true));
+            var by = new List<string>();
+            if (r["author"].Text != "") by.Add("de " + r["author"].Text);
+            if (by.Count > 0) head.Children.Add(Ui.Text(string.Join(", ", by), "Soft"));
+            if (r["sameClass"].Exists && !r["sameClass"].True) head.Children.Add(Ui.Text("La guía es de otra clase que tu personaje.", "Bad", 12));
+            var buttons = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var change = Ui.Button("Cambiar de guía", () => { choosing = true; redraw(); });
+            change.Margin = new Thickness(0, 0, 8, 0);
+            buttons.Children.Add(change);
+            buttons.Children.Add(Ui.Button("Volver a medir", () => { stale = true; redraw(); }, true));
+            head.Children.Add(buttons);
+            body.Children.Add(Ui.Card(head));
+
+            var pas = r["passives"];
+            int taken = pas["taken"].Int, total = pas["total"].Int;
+            var pc = new StackPanel();
+            pc.Children.Add(Ui.Row(Ui.Title("Pasivas de la guía"), Ui.Text(taken + " de " + total, "Text", 12.5, true)));
+            pc.Children.Add(Bar(total > 0 ? (double)taken / total : 0));
+            var next = pas["next"].ToList();
+            if (next.Count > 0)
+            {
+                var t = Ui.Title("Lo próximo");
+                t.Margin = new Thickness(0, 8, 0, 4);
+                pc.Children.Add(t);
+                foreach (var n in next.Take(8))
+                {
+                    var row = new StackPanel { Margin = new Thickness(0, 0, 0, 5) };
+                    row.Children.Add(Ui.Text((n["step"].Exists ? n["step"].Text + ". " : "") + n["name"].Text + (n["notable"].True ? " (notable)" : ""), "Text", 12.5, true));
+                    foreach (var l in Lines(n["stats"])) row.Children.Add(Words.Rich(l, "Soft", 12));
+                    pc.Children.Add(row);
+                }
+                if (next.Count > 8) pc.Children.Add(Ui.Text("y " + (next.Count - 8) + " más", "Soft", 12));
+            }
+            int extra = pas["extra"].Count, unknown = pas["unknown"].Int;
+            if (extra > 0) pc.Children.Add(Ui.Text(extra + " pasivas tuyas no están en la guía.", "Soft", 12));
+            if (unknown > 0) pc.Children.Add(Ui.Text(unknown + " pasivas de la guía no se reconocen.", "Soft", 12));
+            body.Children.Add(Ui.Card(pc));
+
+            int level = app.State["level"].Int;
+            var skills = r["skills"].ToList();
+            // Lo que falta primero. Lo que ya tenés queda en una sola línea.
+            var missing = skills.Where(k => !k["have"].True || k["supports"].Any(s => !s["have"].True)).OrderBy(k => k["have"].True).ThenBy(k => k["from"].Int).ToList();
+            var have = skills.Count - missing.Count;
+            var sc = new StackPanel();
+            sc.Children.Add(Ui.Title("Habilidades y soportes que faltan"));
+            if (missing.Count == 0) sc.Children.Add(Ui.Text("No te falta nada para tu nivel.", "Soft"));
+            foreach (var k in missing)
+            {
+                var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+                bool skillMissing = !k["have"].True;
+                row.Children.Add(Ui.Row(Ui.Text(k["name"].Text, skillMissing ? "Text" : "Soft", 12.5, true), Ui.Text(skillMissing ? Levels(k, level) : "la tenés", "Soft", 12)));
+                foreach (var s in k["supports"].Where(s => !s["have"].True))
+                {
+                    var t = Ui.Row(Ui.Text("falta " + s["name"].Text, "Text", 12), Ui.Text(Levels(s, level), "Soft", 12));
+                    t.Margin = new Thickness(14, 0, 0, 0);
+                    row.Children.Add(t);
+                }
+                if (k["notes"].Text != "") row.Children.Add(Ui.Text(k["notes"].Text, "Soft", 12));
+                sc.Children.Add(row);
+            }
+            if (have > 0) sc.Children.Add(Ui.Text(have == 1 ? "1 habilidad ya completa." : have + " habilidades ya completas.", "Soft", 12));
+            var up = r["upcoming"].ToList();
+            if (up.Count > 0)
+            {
+                var t = Ui.Title("Más adelante");
+                t.Margin = new Thickness(0, 6, 0, 4);
+                sc.Children.Add(t);
+                foreach (var u in up.Take(6)) sc.Children.Add(Ui.Row(Ui.Text(u["name"].Exists ? u["name"].Text : u.Text, "Soft", 12), Ui.Text(u["level"].Exists ? "nivel " + u["level"].Int : "", "Soft", 12)));
+            }
+            body.Children.Add(Ui.Card(sc));
+
+            var slots = r["slots"].ToList();
+            if (slots.Count > 0)
+            {
+                var worn = app.State["items"].ToDictionary(i => i["slot"].Text.ToLowerInvariant(), i => i, StringComparer.OrdinalIgnoreCase);
+                var ic = new StackPanel();
+                ic.Children.Add(Ui.Title("Qué buscar en cada lugar"));
+                foreach (var s in slots)
+                {
+                    var name = s["slot"].Text;
+                    var row = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+                    var target = s["unique"].Text != "" ? s["unique"].Text : s["base"].Text;
+                    row.Children.Add(Ui.Row(Ui.Text(Names.Slot(name), "Text", 12.5, true), Ui.Text(target, "Soft", 12)));
+                    foreach (var l in Lines(s["required"])) { var t = Words.Rich(l); t.Margin = new Thickness(10, 0, 0, 0); row.Children.Add(t); }
+                    foreach (var l in Lines(s["optional"])) { var t = Words.Rich(l, "Soft", 12); t.Margin = new Thickness(10, 0, 0, 0); row.Children.Add(t); }
+                    if (s["notes"].Text != "") row.Children.Add(Ui.Text(s["notes"].Text, "Soft", 12));
+                    var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 2, 0, 0) };
+                    line.Children.Add(Ui.Text("Llevás: ", "Soft", 12));
+                    if (worn.TryGetValue(name, out var item)) line.Children.Add(Ui.Text(item["name"].Text, Ui.Rarity(item["rarity"].Text), 12, true));
+                    else line.Children.Add(Ui.Text("nada", "Bad", 12));
+                    row.Children.Add(line);
+                    var go = new WrapPanel { Margin = new Thickness(10, 4, 0, 0) };
+                    var search = Ui.Button("Buscar en la tienda", () => { var _ = trade(Args(s), false); });
+                    search.Margin = new Thickness(0, 0, 6, 0);
+                    go.Children.Add(search);
+                    go.Children.Add(Ui.Button("Mejoras", () => { var _ = trade(Args(s), true); }, true));
+                    row.Children.Add(go);
+                    ic.Children.Add(row);
+                }
+                body.Children.Add(Ui.Card(ic));
+            }
+        }
+
+        /// <summary>Lo que pide la guía para un lugar, tal como lo entiende el motor.</summary>
+        static Dictionary<string, object> Args(Node s) => new Dictionary<string, object>
+        {
+            ["slot"] = s["slot"].Text, ["base"] = s["base"].Text, ["unique"] = s["unique"].Text,
+            ["required"] = Lines(s["required"]).Cast<object>().ToList(), ["optional"] = Lines(s["optional"]).Cast<object>().ToList(),
+        };
+
+        static string Levels(Node n, int level)
+        {
+            int from = n["from"].Int, to = n["to"].Int;
+            if (from > level) return "desde el nivel " + from;
+            return to > 0 ? "niveles " + from + " a " + to : "ya";
+        }
+
+        static UIElement Bar(double fraction)
+        {
+            var g = new Grid { Height = 8, Margin = new Thickness(0, 2, 0, 0) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.0001, fraction), GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0.0001, 1 - fraction), GridUnitType.Star) });
+            var back = new Border { CornerRadius = new CornerRadius(4) }.Res(Border.BackgroundProperty, "Line");
+            Grid.SetColumnSpan(back, 2);
+            g.Children.Add(back);
+            var fill = new Border { CornerRadius = new CornerRadius(4) }.Res(Border.BackgroundProperty, "Spirit");
+            g.Children.Add(fill);
+            return g;
+        }
+    }
+}

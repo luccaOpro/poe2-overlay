@@ -1,0 +1,392 @@
+-- Órdenes que entiende el motor. Entra y sale JSON, una línea por mensaje.
+local json = require("dkjson")
+local api = {}
+local build
+
+local function clean(s) return s and (StripEscapes(tostring(s)):gsub("^%s+", ""):gsub("%s+$", "")) or nil end
+local function num(v)
+	if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return nil end
+	return v
+end
+local function arr(t) return setmetatable(t, { __jsontype = "array" }) end
+local function need() if not build then error("No hay personaje cargado", 0) end end
+local function checkPrompt()
+	if __mainObject__.promptMsg then
+		local msg = clean(__mainObject__.promptMsg)
+		__mainObject__.promptMsg = nil
+		error(msg, 0)
+	end
+end
+local function recalc()
+	build.buildFlag = true
+	runCallback("OnFrame")
+	checkPrompt()
+end
+
+local function parseItem(text)
+	text = text:gsub("\r", "")
+	local ok, item = pcall(function() return new("Item"):Item(text) end)
+	if not ok or not item or not item.base then return nil end
+	return item
+end
+
+local function modLines(list)
+	local out = arr {}
+	for _, m in ipairs(list or {}) do
+		if m.line and m.line ~= "" then out[#out + 1] = clean(m.line) end
+	end
+	return out
+end
+
+local function describe(item)
+	return {
+		name = clean(item.title and (item.title .. ", " .. (item.baseName or "")) or item.name),
+		title = clean(item.title), base = item.baseName, rarity = item.rarity, type = item.type,
+		quality = item.quality, level = item.requirements and item.requirements.level,
+		enchants = modLines(item.enchantModLines), runes = modLines(item.runeModLines),
+		implicits = modLines(item.implicitModLines), explicits = modLines(item.explicitModLines),
+	}
+end
+
+-- PoB devuelve texto con colores; el color dice si el cambio conviene.
+local function diffLines(list, actor, base, out)
+	local rec, lines = {}, arr {}
+	build:CompareStatList({ AddLine = function(_, _, s) rec[#rec + 1] = s end }, list, actor, base, out, "#")
+	for _, s in ipairs(rec) do
+		if s ~= "#" then
+			local value, label, pct = clean(s):match("^(%S+) (.-) %(([%+%-][%d%.,]+)%%%)$")
+			if not value then value, label = clean(s):match("^(%S+) (.+)$") end
+			lines[#lines + 1] = { value = value, label = label, pct = pct, good = s:sub(1, #colorCodes.POSITIVE) == colorCodes.POSITIVE }
+		end
+	end
+	return lines
+end
+
+local function pct(a, b)
+	a, b = num(a), num(b)
+	if not a or not b or a == 0 then return nil end
+	return (b / a - 1) * 100
+end
+-- Con algún grupo marcado PoB suma Full DPS (esbirros incluidos); sin marcar, importa la habilidad principal.
+local function fullDpsOn()
+	for _, g in ipairs(build.skillsTab.socketGroupList) do
+		if g.includeInFullDPS then return true end
+	end
+	return false
+end
+local function damageOf(o)
+	if fullDpsOn() then return num(o.FullDPS) or 0, "total" end
+	if o.Minion and (num(o.Minion.CombinedDPS) or 0) > 0 then return o.Minion.CombinedDPS, "minion" end
+	return num(o.CombinedDPS) or 0, "skill"
+end
+
+-- Penalización de resistencias por acto. true = la estimó el motor, no la eligió el jugador.
+local actAuto = false
+local function actControl() return build.configTab.varControls["resistancePenalty"] end
+
+function api.ping() return { version = launch.versionNumber } end
+
+function api.load(p)
+	actAuto = false
+	build = nil
+	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
+	main:SetMode("BUILD", false, p.name or "build", p.xml)
+	runCallback("OnFrame")
+	checkPrompt()
+	build = main.modes.BUILD
+	if not build.calcsTab or not build.calcsTab.mainOutput then build = nil error("PoB no pudo abrir la build", 0) end
+	return api.state()
+end
+
+-- Personaje tal como lo entrega GGG. Lo importa el código de PoB, igual que sus dos botones.
+function api.loadCharacter(p)
+	local data = json.decode(p.json)
+	data = data and (data.character or data)
+	if type(data) ~= "table" or not data.equipment or not data.passives then error("No es un personaje importado", 0) end
+	build = nil
+	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
+	main:SetMode("BUILD", false, data.name or "Personaje")
+	runCallback("OnFrame")
+	checkPrompt()
+	build = main.modes.BUILD
+	local ok, err = pcall(function()
+		build.importTab:ImportPassiveTreeAndJewels(data)
+		build.importTab:ImportItemsAndSkills(data)
+		recalc()
+	end)
+	if not ok then build = nil error(err, 0) end
+	-- PoB deja siempre el último acto (-60) porque no entiende su propia estimación ("Act 3" es texto, no número).
+	local act = p.act
+	local count = #actControl().list
+	if act ~= nil and (type(act) ~= "number" or act < 1 or act > count or act % 1 ~= 0) then build = nil error("Acto inválido", 0) end
+	actAuto = act == nil
+	if actAuto then
+		local n = tostring(build.Act or ""):match("^Act (%d+)$")
+		act = n and math.min(tonumber(n), count) or count
+	end
+	actControl():SetSel(act)
+	recalc()
+	local s = api.state()
+	s.league = data.league
+	return s
+end
+
+local slotOrder = { "Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt", "Charm 1", "Charm 2", "Charm 3", "Flask 1", "Flask 2" }
+
+function api.state()
+	need()
+	local tab, env = build.itemsTab, build.calcsTab.mainEnv
+	local items, seen = arr {}, {}
+	local function add(name, slot)
+		local item = slot and tab.items[slot.selItemId or 0]
+		seen[name] = true
+		if item then
+			local d = describe(item)
+			d.slot = name
+			items[#items + 1] = d
+		end
+	end
+	for _, name in ipairs(slotOrder) do add(name, tab.slots[name]) end
+	local rest = {}
+	for name in pairs(tab.slots) do if not seen[name] then rest[#rest + 1] = name end end
+	table.sort(rest)
+	for _, name in ipairs(rest) do add(name, tab.slots[name]) end
+
+	local skills = arr {}
+	for i, g in ipairs(build.skillsTab.socketGroupList) do
+		local gems = arr {}
+		for _, gem in ipairs(g.gemList) do
+			local effect = gem.gemData and gem.gemData.grantedEffect or gem.grantedEffect
+			gems[#gems + 1] = { name = clean(gem.nameSpec ~= "" and gem.nameSpec or effect and effect.name or "?"), level = gem.level, quality = gem.quality, support = effect and effect.support and true or false, enabled = gem.enabled and true or false }
+		end
+		skills[#skills + 1] = { index = i, label = clean(g.displayLabel or g.label), slot = g.slot, enabled = g.enabled and true or false,
+			inFullDps = g.includeInFullDPS and true or false, count = g.groupCount or 1, gems = gems }
+	end
+
+	local stats, section = arr {}, "player"
+	for _, row in ipairs(build.controls.statBox.list) do
+		local a, b = clean(row[1]), clean(row[2])
+		if a == "Minion:" then section = "minion"
+		elseif a == "Player:" then section = "player"
+		elseif a and b then stats[#stats + 1] = { section = section, label = (a:gsub(":$", "")), value = b } end
+	end
+	local warnings = arr {}
+	for _, w in ipairs(build.controls.warnings.lines or {}) do warnings[#warnings + 1] = clean(w) end
+	local o = build.calcsTab.mainOutput
+	local actList, options = actControl().list, arr {}
+	for i, e in ipairs(actList) do options[i] = { index = i, label = e.label, value = e.val } end
+	local sel = actControl().selIndex
+	local act = { index = sel, value = actList[sel].val, label = actList[sel].label, auto = actAuto, options = options }
+	local dps, dpsKind = damageOf(o)
+	local fullDps
+	if dpsKind == "total" then
+		fullDps = arr {}
+		for _, row in ipairs(o.SkillDPS or {}) do
+			-- skillPart distingue al esbirro de su invocador, que comparten nombre
+			local part = row.skillPart and row.skillPart ~= "" and clean(row.skillPart) or nil
+			fullDps[#fullDps + 1] = { name = clean(row.name), part = part, dps = num(row.dps) or 0, count = row.count or 1 }
+		end
+	end
+	return {
+		name = build.buildName, class = build.spec.curClassName, ascendancy = build.spec.curAscendClassName,
+		level = build.characterLevel, mainSkill = build.mainSocketGroup,
+		summary = { dps = num(dps), dpsKind = dpsKind, ehp = num(o.TotalEHP), life = num(o.Life), es = num(o.EnergyShield), mana = num(o.Mana),
+			fire = num(o.FireResist), cold = num(o.ColdResist), lightning = num(o.LightningResist), chaos = num(o.ChaosResist) },
+		items = items, skills = skills, fullDps = fullDps, act = act, stats = stats, warnings = warnings,
+	}
+end
+
+function api.setAct(p)
+	need()
+	local list = actControl().list
+	if type(p.act) ~= "number" or p.act < 1 or p.act > #list or p.act % 1 ~= 0 then error("Acto inválido", 0) end
+	actAuto = false
+	actControl():SetSel(p.act)
+	recalc()
+	local s = api.state()
+	s.league = p.league
+	return s
+end
+
+function api.setMainSkill(p)
+	need()
+	if not build.skillsTab.socketGroupList[p.index] then error("Esa habilidad no existe", 0) end
+	build.mainSocketGroup = p.index
+	recalc()
+	local s = api.state()
+	s.league = p.league
+	return s
+end
+
+-- Marca exactamente esos grupos para el Full DPS. Lista vacía: vuelve a una sola habilidad.
+function api.setFullDps(p)
+	need()
+	local list, want = build.skillsTab.socketGroupList, {}
+	for _, i in ipairs(p.indexes or {}) do
+		if type(i) ~= "number" or not list[i] then error("Esa habilidad no existe", 0) end
+		want[i] = true
+	end
+	for i, g in ipairs(list) do g.includeInFullDPS = want[i] or false end
+	if next(want) and not want[build.mainSocketGroup] then build.mainSocketGroup = p.indexes[1] end
+	recalc()
+	local s = api.state()
+	s.league = p.league
+	return s
+end
+
+-- Daño de cada grupo: recalcula uno por uno y vuelve al original.
+function api.skillDamage()
+	need()
+	local original, out = build.mainSocketGroup, arr {}
+	for i in ipairs(build.skillsTab.socketGroupList) do
+		build.mainSocketGroup = i
+		recalc()
+		local o = build.calcsTab.mainOutput
+		local minion = o.Minion and num(o.Minion.CombinedDPS)
+		out[i] = { index = i, dps = minion and minion > 0 and minion or num(o.CombinedDPS) or 0, minion = minion ~= nil and minion > 0 }
+	end
+	build.mainSocketGroup = original
+	recalc()
+	return { skills = out }
+end
+
+-- Líneas del cuadro de PoB tal cual, para dibujarlo igual: texto con sus códigos de color, tamaño y bloque.
+-- Salen los consejos de teclado de PoB ("Tip:") y los separadores sobrantes.
+local function tooltipLines(tip)
+	local out, pending = arr {}, nil
+	for _, l in ipairs(tip.lines) do
+		if not l.text then
+			if #out > 0 then pending = l.block end
+		elseif not clean(l.text):find("^Tip:") then
+			if pending then out[#out + 1] = { sep = true, block = pending } pending = nil end
+			out[#out + 1] = { text = l.text, size = l.size, block = l.block }
+		end
+	end
+	return out
+end
+
+-- Corre el cuadro de item original de PoB: el texto sale tal cual y cada comparación se captura estructurada.
+-- Así la elección de lugares, frascos, amuletos y joyas es exactamente la de PoB.
+function api.compare(p)
+	need()
+	local item = parseItem(p.text)
+	if not item then return { recognized = false } end
+	item:BuildModList()
+	local captured, original = {}, build.AddStatComparesToTooltip
+	build.AddStatComparesToTooltip = function(self, tooltip, base, out, header, ...)
+		captured[#captured + 1] = { base = base, out = out, header = clean(header) }
+		return original(self, tooltip, base, out, header, ...)
+	end
+	local tab, shown, tip = build.itemsTab, build.itemsTab.showStatDifferences, new("Tooltip"):Tooltip()
+	tab.showStatDifferences = true
+	local ok, err = pcall(function() tab:AddItemTooltip(tip, item) end)
+	tab.showStatDifferences = shown
+	build.AddStatComparesToTooltip = original
+	if not ok then error(err, 0) end
+
+	local env, results = build.calcsTab.mainEnv, arr {}
+	for _, c in ipairs(captured) do
+		local r = { header = c.header }
+		r.slot = c.header:match("Equipping this item in (.-) will give you") or c.header:match("Removing this item from (.-) will give you")
+		r.replaces = c.header:match("%(replacing (.-)%)%s*$")
+		r.equipped = c.header:match("^Removing") ~= nil
+		if env.player.mainSkill.minion and c.base.Minion and c.out.Minion then
+			r.minion = diffLines(build.minionDisplayStats, env.minion, c.base.Minion, c.out.Minion)
+		end
+		r.player = diffLines(build.displayStats, env.player, c.base, c.out)
+		local d0, kind = damageOf(c.base)
+		local d1 = kind == "total" and c.out.FullDPS or kind == "minion" and (c.out.Minion and c.out.Minion.CombinedDPS or 0) or c.out.CombinedDPS
+		r.dpsPct, r.ehpPct = pct(d0, d1), pct(c.base.TotalEHP, c.out.TotalEHP)
+		r.resists = {}
+		for _, e in ipairs { "Fire", "Cold", "Lightning", "Chaos" } do
+			r.resists[e:lower()] = { from = num(c.base[e .. "Resist"]), to = num(c.out[e .. "Resist"]) }
+		end
+		results[#results + 1] = r
+	end
+	-- Equipado: mismo nombre y mismas líneas que la pieza puesta.
+	local equippedIn
+	for name, slot in pairs(build.itemsTab.slots) do
+		local worn = build.itemsTab.items[slot.selItemId or 0]
+		if worn and worn.name == item.name and worn.baseName == item.baseName and item.rarity ~= "NORMAL" and item.rarity ~= "MAGIC" then equippedIn = name end
+	end
+	return { recognized = true, item = describe(item), equippedIn = equippedIn, results = results, tooltip = tooltipLines(tip) }
+end
+
+local trade
+local function tradeModule()
+	trade = trade or dofile(ENGINE_DIR .. "/trade.lua")
+	return trade
+end
+
+-- El item copiado, el que está puesto en el lugar pedido o el que describe la guía.
+local function tradeItem(p)
+	if p.guide then return tradeModule().guideItem(p.guide), tradeModule().guideSlot(p.guide) end
+	local item
+	if p.text then item = parseItem(p.text) else
+		local slot = build.itemsTab.slots[p.slot or ""]
+		item = slot and build.itemsTab.items[slot.selItemId or 0]
+	end
+	if not item then error("No hay item para buscar", 0) end
+	return item, p.slot or item:GetPrimarySlot()
+end
+
+-- Link de la tienda con items parecidos a uno copiado o al que está puesto en un lugar.
+function api.tradeSimilar(p)
+	need()
+	local item, slotName = tradeItem(p)
+	local query, used, skipped = tradeModule().similar(item, slotName, p.ratio or 0.8)
+	return { query = json.encode(query), used = used, skipped = skipped }
+end
+
+-- Filtros que se pueden elegir antes de abrir la tienda.
+function api.tradeFilters(p)
+	need()
+	return tradeModule().filters(tradeItem(p))
+end
+
+function api.tradeSearch(p)
+	need()
+	local item, slotName = tradeItem(p)
+	return { query = json.encode(tradeModule().search(item, slotName, p)) }
+end
+
+-- Guía del Build Planner contra el personaje cargado, a su nivel.
+local guide
+function api.guide(p)
+	need()
+	guide = guide or dofile(ENGINE_DIR .. "/guide.lua")
+	return guide.run(build, p)
+end
+
+-- Las estadísticas que se pueden pesar para buscar mejoras, como en la ventana de PoB.
+function api.tradeStats()
+	local list = arr {}
+	for _, e in ipairs(tradeModule().statList()) do
+		list[#list + 1] = { stat = e.stat, label = e.label, minion = e.stat:find("^Minion") ~= nil }
+	end
+	return { stats = list }
+end
+
+-- Filtros de la tienda a partir de lo que pide la guía para un lugar.
+function api.tradeGuide(p)
+	need()
+	return tradeModule().guideFilters(p)
+end
+
+function api.tradeUpgrades(p)
+	need()
+	return { query = json.encode(tradeModule().upgrades(build, p.slot, p)) }
+end
+
+function handle(line)
+	local req = json.decode(line)
+	if type(req) ~= "table" then return '{"error":"mensaje inválido"}' end
+	local started = GetTime()
+	local fn = api[req.cmd]
+	local ok, res
+	if fn then ok, res = pcall(fn, req) else ok, res = false, "orden desconocida: " .. tostring(req.cmd) end
+	if collectgarbage("count") > 400 * 1024 then collectgarbage() end
+	local reply = { id = req.id, ms = GetTime() - started }
+	if ok then reply.result = res else reply.error = tostring(res) end
+	return (json.encode(reply):gsub("[\r\n]", " "))
+end

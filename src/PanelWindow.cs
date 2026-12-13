@@ -1,0 +1,585 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+
+namespace PobOverlay
+{
+    static class Names
+    {
+        static readonly Dictionary<string, string> slots = new Dictionary<string, string>
+        {
+            ["Weapon 1"] = "Arma", ["Weapon 2"] = "Mano secundaria", ["Weapon 1 Swap"] = "Arma alternativa", ["Weapon 2 Swap"] = "Secundaria alternativa",
+            ["Helmet"] = "Casco", ["Body Armour"] = "Armadura", ["Gloves"] = "Guantes", ["Boots"] = "Botas", ["Amulet"] = "Amuleto", ["Belt"] = "Cinturón",
+            ["Ring 1"] = "Anillo 1", ["Ring 2"] = "Anillo 2", ["Ring 3"] = "Anillo 3", ["Flask 1"] = "Frasco 1", ["Flask 2"] = "Frasco 2",
+            ["Charm 1"] = "Charm 1", ["Charm 2"] = "Charm 2", ["Charm 3"] = "Charm 3",
+        };
+        public static string Slot(string s) => slots.TryGetValue(s, out var es) ? es : s.StartsWith("Jewel ") ? "Joya" : s;
+    }
+
+    class PanelWindow : Window
+    {
+        static readonly string[] tabs = { "Personaje", "Items", "Habilidades", "Comparados", "Tienda", "Guía", "Ajustes" };
+        public const double PanelWidth = 460, PanelHeight = 660;
+        readonly App app;
+        readonly StackPanel body = new StackPanel { Margin = new Thickness(14, 10, 14, 14) };
+        readonly Grid nav = new Grid { Margin = new Thickness(10, 0, 10, 8) };
+        readonly TextBlock status = Ui.Text("", "Soft", 12);
+        readonly Button reattach;
+        readonly ScrollViewer scroll;
+        readonly TradeView trade;
+        readonly GuideView guide;
+        string tab = tabs[0], openSlot;
+        Dictionary<int, Node> damage;
+        HashSet<int> picked;
+
+
+        public PanelWindow(App app)
+        {
+            this.app = app;
+            Ui.Base(this);
+            Title = "PoB Overlay";
+            Width = PanelWidth; Height = PanelHeight;
+            trade = new TradeView(app, () => Draw(), Select);
+            guide = new GuideView(app, () => Draw(), OpenTradeGuide);
+
+            var head = new DockPanel { Margin = new Thickness(14, 8, 8, 4) };
+            var close = Ui.Button("Ocultar", app.HidePanel, true);
+            var resync = Ui.Button("Reacomodar", app.ResyncLayout, true);
+            resync.ToolTip = "Usalo si los paneles del juego están cerrados y la solapa quedó mal ubicada";
+            DockPanel.SetDock(resync, Dock.Right);
+            head.Children.Add(resync);
+            DockPanel.SetDock(close, Dock.Right);
+            head.Children.Add(close);
+            reattach = Ui.Button("Volver a pegar", app.Reattach, true);
+            reattach.Visibility = Visibility.Collapsed;
+            DockPanel.SetDock(reattach, Dock.Right);
+            head.Children.Add(reattach);
+            var title = Ui.Text("Path of Building", "Text", 14, true);
+            title.VerticalAlignment = VerticalAlignment.Center;
+            head.Children.Add(title);
+            var drag = new Border { Child = head, Background = Brushes.Transparent };
+            drag.MouseLeftButtonDown += (s, e) =>
+            {
+                if (e.ButtonState != MouseButtonState.Pressed || e.OriginalSource is Button) return;
+                DragMove();
+                app.Detach(Left, Top);
+            };
+            for (int i = 0; i < 4; i++) nav.ColumnDefinitions.Add(new ColumnDefinition());
+            nav.RowDefinitions.Add(new RowDefinition());
+            nav.RowDefinitions.Add(new RowDefinition());
+            var foot = new Border { Child = status, Padding = new Thickness(14, 7, 14, 8), BorderThickness = new Thickness(0, 1, 0, 0) }.Res(Border.BorderBrushProperty, "Line");
+            scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+            var all = new DockPanel();
+            nav.Margin = new Thickness(10, 0, 10, 6);
+            var top = new Border { Child = new StackPanel { Children = { drag, nav } }, BorderThickness = new Thickness(0, 0, 0, 1) }.Res(Border.BackgroundProperty, "Raised").Res(Border.BorderBrushProperty, "Line");
+            DockPanel.SetDock(top, Dock.Top);
+            all.Children.Add(top);
+            DockPanel.SetDock(foot, Dock.Bottom);
+            all.Children.Add(foot);
+            all.Children.Add(scroll);
+            Content = Ui.Frame(all, new CornerRadius(6));
+            PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) app.HidePanel(); };
+            Closing += (s, e) => { if (!app.Quitting) { e.Cancel = true; Hide(); } };
+            // La ventana no toma el foco, salvo que el jugador haga clic en un campo de texto para escribir.
+            PreviewMouseDown += (s, e) => { if (FindUp<TextBox>(e.OriginalSource as DependencyObject) != null) Grab(true); };
+            Deactivated += (s, e) => Grab(false);
+        }
+
+        static T FindUp<T>(DependencyObject d) where T : DependencyObject
+        {
+            while (d != null && !(d is T)) d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+            return d as T;
+        }
+
+        void Grab(bool on)
+        {
+            var h = new WindowInteropHelper(this).Handle;
+            if (h == IntPtr.Zero) return;
+            int style = Native.GetWindowLong(h, Native.GWL_EXSTYLE);
+            Native.SetWindowLong(h, Native.GWL_EXSTYLE, on ? style & ~Native.WS_EX_NOACTIVATE : style | Native.WS_EX_NOACTIVATE);
+            if (on) Activate();
+        }
+
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            var h = new WindowInteropHelper(this).Handle;
+            Native.SetWindowLong(h, Native.GWL_EXSTYLE, Native.GetWindowLong(h, Native.GWL_EXSTYLE) | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW);
+        }
+
+        double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;
+        public int PhysicalWidth => (int)Math.Round(Width * Dpi);
+        public int PhysicalHeight => (int)Math.Round(Height * Dpi);
+
+        public void Put(Native.RECT r)
+        {
+            var h = new WindowInteropHelper(this).EnsureHandle();
+            Native.SetWindowPos(h, Native.TopMost, r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top, Native.SWP_NOACTIVATE);
+        }
+
+        /// <summary>Muestra el panel. Pegado a la solapa lo acomoda la app; suelto, vuelve a donde lo dejó el jugador.</summary>
+        public void Present(bool detached)
+        {
+            Height = Math.Min(PanelHeight, Math.Max(360, SystemParameters.WorkArea.Height - 16));
+            reattach.Visibility = detached ? Visibility.Visible : Visibility.Collapsed;
+            if (detached)
+            {
+                var c = app.Settings;
+                Left = c.PanelLeft.Value; Top = c.PanelTop.Value;
+            }
+            if (!IsVisible) { Show(); Draw(); }
+        }
+
+        public void Changed() { damage = null; picked = null; guide.Stale(); if (IsVisible) Draw(); }
+        public void Status(string s) => status.Text = s;
+        public void Select(string name) { tab = name; scroll.ScrollToTop(); Draw(); }
+
+        /// <summary>Abre el editor de búsqueda de la tienda para un item.</summary>
+        public Task OpenTrade(string slot, string text)
+        {
+            tab = "Tienda";
+            scroll.ScrollToTop();
+            var load = trade.Load(slot, text);
+            Draw();
+            return load;
+        }
+
+        /// <summary>Abre la tienda con lo que pide la guía para un lugar. Con mejoras, en la búsqueda de mejoras para el personaje.</summary>
+        public Task OpenTradeGuide(Dictionary<string, object> slot, bool upgrades)
+        {
+            tab = "Tienda";
+            scroll.ScrollToTop();
+            var load = trade.LoadGuide(slot, upgrades);
+            Draw();
+            return load;
+        }
+
+        /// <summary>Abre la tienda para buscar mejoras en un lugar, sin partir de un item.</summary>
+        public void OpenTradeSlot(string slot)
+        {
+            tab = "Tienda";
+            scroll.ScrollToTop();
+            trade.OpenSlot(slot);
+        }
+
+        /// <summary>Solo para las capturas de desarrollo.</summary>
+        public void Sample(string tabName, Node data)
+        {
+            if (tabName == "Tienda") trade.Show(data); else guide.Show(data);
+            Select(tabName);
+        }
+
+        /// <summary>Solo para las capturas de desarrollo.</summary>
+        public void OpenItem(string slot) { openSlot = slot; }
+
+        void Draw()
+        {
+            nav.Children.Clear();
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                var name = tabs[i];
+                var b = Ui.Button(name, () => Select(name), true);
+                b.Padding = new Thickness(4, 5, 4, 5);
+                b.Margin = new Thickness(1);
+                if (name == tab) { b.FontWeight = FontWeights.SemiBold; b.Res(Control.ForegroundProperty, "Text").Res(Control.BackgroundProperty, "Raised").Res(Control.BorderBrushProperty, "Soft"); }
+                Grid.SetRow(b, i / 4); Grid.SetColumn(b, i % 4);
+                nav.Children.Add(b);
+            }
+            body.Children.Clear();
+            DrawUpdate();
+            if (tab == "Ajustes") { DrawSettings(); return; }
+            if (tab == "Comparados") { DrawHistory(); return; }
+            if (tab == "Guía") { guide.Draw(body); return; }
+            var s = app.State;
+            if (s == null)
+            {
+                body.Children.Add(Ui.Text(app.Problem ?? "Cargando tu personaje…", "Soft"));
+                if (app.Problem != null) Actions(("Reintentar", app.Reload));
+                return;
+            }
+            if (tab == "Personaje") DrawCharacter(s);
+            else if (tab == "Items") DrawItems(s);
+            else if (tab == "Tienda") trade.Draw(body);
+            else DrawSkills(s);
+        }
+
+        void Actions(params (string, Action)[] list)
+        {
+            var w = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            foreach (var (label, act) in list) { var b = Ui.Button(label, act); b.Margin = new Thickness(0, 0, 8, 6); w.Children.Add(b); }
+            body.Children.Add(w);
+        }
+
+        public static string N(double? n) => n == null ? "–" : Math.Round(n.Value).ToString("N0");
+
+        // ---------------------------------------------------------------- Personaje
+
+        static readonly string[] resists = { "fire", "cold", "lightning", "chaos" };
+        static readonly string[] resistNames = { "Fuego", "Frío", "Rayo", "Caos" };
+        static readonly string[] resistKeys = { "Fire", "Cold", "Lightning", "Chaos" };
+
+        string DpsKind(Node sum) => sum["dpsKind"].Text;
+
+        void DrawCharacter(Node s)
+        {
+            var asc = s["ascendancy"].Text;
+            var title = new StackPanel();
+            title.Children.Add(Ui.Text($"{(asc != "" && asc != "None" ? asc : s["class"].Text)}, nivel {s["level"].Int}", "Text", 17, true));
+            var sum = s["summary"];
+            var kind = DpsKind(sum);
+            var main = s["skills"].FirstOrDefault(k => k["index"].Int == s["mainSkill"].Int);
+            title.Children.Add(Ui.Text(kind == "total" ? "Daño de las habilidades que elegiste sumar" : "Daño calculado con: " + (main?["label"].Text ?? "ninguna habilidad"), "Soft"));
+            body.Children.Add(Ui.Card(title));
+            foreach (var w in s["warnings"]) { var t = Ui.Text(w.Text, "Bad", 12); t.Margin = new Thickness(0, 4, 0, 0); body.Children.Add(t); }
+
+            var figures = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+            figures.ColumnDefinitions.Add(new ColumnDefinition());
+            figures.ColumnDefinitions.Add(new ColumnDefinition());
+            var dpsLabel = kind == "minion" ? "Daño por segundo del esbirro" : kind == "total" ? "Daño total de las elegidas" : "Daño por segundo";
+            figures.Children.Add(Figure(dpsLabel, N(sum["dps"].Number), 0));
+            figures.Children.Add(Figure("Vida efectiva", N(sum["ehp"].Number), 1));
+            body.Children.Add(figures);
+            if ((sum["dps"].Number ?? 0) == 0) body.Children.Add(Ui.Text("Esa habilidad no hace daño por sí sola. Elegí otra en Habilidades.", "Soft"));
+
+            var cells = new UniformGrid { Columns = 4, Margin = new Thickness(-3, 0, -3, 5) };
+            for (int i = 0; i < 4; i++) cells.Children.Add(ResistCell(resistNames[i], resistKeys[i], sum[resists[i]].Number));
+            body.Children.Add(cells);
+            DrawAct(s["act"]);
+
+            var rows = s["stats"].Where(x => !IsResist(x["label"].Text) && x["label"].Text != "Effective Hit Pool").ToList();
+            var minion = rows.Where(x => x["section"].Text == "minion").ToList();
+            if (minion.Count > 0) body.Children.Add(Group("Esbirro", minion));
+            foreach (var g in new[] { "Ataque", "Defensa", "Vida y recursos", "Atributos", "Otros" })
+            {
+                var list = rows.Where(x => x["section"].Text != "minion" && StatGroup(x["label"].Text) == g).ToList();
+                if (list.Count > 0) body.Children.Add(Group(g, list));
+            }
+        }
+
+        bool actOpen;
+
+        /// <summary>En la campaña el juego resta menos resistencia que al final; PoB siempre importa con la del final.</summary>
+        void DrawAct(Node act)
+        {
+            if (!act["index"].Exists) return;
+            var w = new WrapPanel { Margin = new Thickness(0, 0, 0, 5) };
+            void Add(UIElement e) { ((FrameworkElement)e).Margin = new Thickness(0, 0, 6, 6); w.Children.Add(e); }
+            Add(Ui.Button($"Penalidad de resistencias: {act["value"].Int}%" + (act["auto"].True ? ", automática" : ""), () => { actOpen = !actOpen; Draw(); }, true));
+            if (actOpen)
+            {
+                Add(Ui.Chip("Automática", act["auto"].True, () => { actOpen = false; app.SetAct(0); }));
+                foreach (var o in act["options"])
+                    Add(Ui.Chip(o["label"].Text, !act["auto"].True && o["index"].Int == act["index"].Int, () => { actOpen = false; app.SetAct(o["index"].Int); }));
+            }
+            body.Children.Add(w);
+        }
+
+        static bool IsResist(string label) => label == "Fire Resistance" || label == "Cold Resistance" || label == "Lightning Resistance" || label == "Chaos Resistance";
+
+        static UIElement Figure(string label, string value, int column)
+        {
+            var p = new StackPanel { Margin = new Thickness(column == 0 ? 0 : 6, 0, column == 0 ? 6 : 0, 0) };
+            p.Children.Add(Ui.Text(label, "Soft", 12));
+            p.Children.Add(Ui.Text(value, "Text", 26, true));
+            var c = Ui.Card(p, 8);
+            Grid.SetColumn(c, column);
+            c.Margin = new Thickness(column == 0 ? 0 : 3, 0, column == 0 ? 3 : 0, 8);
+            return c;
+        }
+
+        static UIElement ResistCell(string name, string key, double? value)
+        {
+            var p = new StackPanel();
+            p.Children.Add(Ui.Text(name, key, 12, true));
+            p.Children.Add(Ui.Text(value == null ? "–" : Math.Round(value.Value) + "%", key, 17, true));
+            if (value != null)
+            {
+                double gap = Math.Round(value.Value) - 75;
+                p.Children.Add(gap < 0 ? Ui.Text($"faltan {-gap:0}", "Bad", 12) : gap > 0 ? Ui.Text($"+{gap:0} de más", "Soft", 12) : Ui.Text("al tope", "Soft", 12));
+            }
+            var c = Ui.Card(p, 0, 8);
+            c.Margin = new Thickness(3, 0, 3, 0);
+            return c;
+        }
+
+        static string StatGroup(string label)
+        {
+            var l = label.ToLowerInvariant();
+            bool Has(params string[] w) => w.Any(l.Contains);
+            if (l == "strength" || l == "dexterity" || l == "intelligence") return "Atributos";
+            if (Has("max hit", "hit pool", "resist", "armour", "evasion", "evade", "block", "suppress", "energy shield", "damage reduction", "damage taken", "deflect", "stun", "ailment", "avoid")) return "Defensa";
+            if (Has("movement", "radius", "item", "rarity", "quantity", "flask", "charm")) return "Otros";
+            if (Has("cost", "damage", "dps", "hit", "accuracy", "speed", "crit", "cooldown", "cast", "attack", "rate", "projectile", "duration", "bleed", "ignite", "poison", "shock", "freeze", "penetrat", "chain", "fork", "pierce", "area")) return "Ataque";
+            if (Has("life", "mana", "spirit", "regen", "leech", "recoup", "reserve", "recovery")) return "Vida y recursos";
+            return "Otros";
+        }
+
+        UIElement Group(string title, List<Node> rows)
+        {
+            var p = new StackPanel();
+            p.Children.Add(Ui.Title(title));
+            foreach (var row in rows)
+            {
+                var value = Words.Rich(row["value"].Text, "Text", 12.5, false);
+                value.FontWeight = FontWeights.SemiBold;
+                value.TextAlignment = TextAlignment.Right;
+                p.Children.Add(Ui.Row(Words.Rich(row["label"].Text), value));
+            }
+            return Ui.Card(p);
+        }
+
+        // ---------------------------------------------------------------- Items
+
+        void DrawItems(Node s)
+        {
+            if (s["items"].Count == 0) body.Children.Add(Ui.Text("Esta build no tiene items.", "Soft"));
+            foreach (var item in s["items"])
+            {
+                var slot = item["slot"].Text;
+                bool open = openSlot == slot;
+                var line = new StackPanel();
+                line.Children.Add(Ui.Text(Names.Slot(slot), "Soft", 12));
+                line.Children.Add(Ui.Text(item["name"].Text, Ui.Rarity(item["rarity"].Text), 13.5, true));
+                var b = Ui.Button("", () => { openSlot = open ? null : slot; Draw(); }, true);
+                b.Content = line;
+                b.HorizontalContentAlignment = HorizontalAlignment.Left;
+                b.Padding = new Thickness(0);
+                b.BorderThickness = new Thickness(0);
+                var card = new StackPanel();
+                card.Children.Add(b);
+                if (open)
+                {
+                    card.Children.Add(Ui.Rule(6));
+                    bool any = false;
+                    foreach (var key in new[] { "enchants", "runes", "implicits", "explicits" })
+                        foreach (var m in item[key])
+                        {
+                            any = true;
+                            var t = Words.Rich(m.Text, key == "explicits" ? "Text" : "Soft");
+                            t.Margin = new Thickness(0, 1, 0, 1);
+                            card.Children.Add(t);
+                        }
+                    if (!any) card.Children.Add(Ui.Text("Sin propiedades.", "Soft"));
+                    var w = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+                    w.Children.Add(Ui.Button("Buscar en la tienda", () => OpenTrade(slot, null)));
+                    card.Children.Add(w);
+                }
+                body.Children.Add(Ui.Card(card, 6));
+            }
+        }
+
+        // ---------------------------------------------------------------- Habilidades
+
+        Node FullDps => app.State["fullDps"];
+
+        void DrawSkills(Node s)
+        {
+            if (picked == null)
+            {
+                picked = new HashSet<int>(s["skills"].Where(k => k["inFullDps"].True).Select(k => k["index"].Int));
+                if (picked.Count == 0) picked.Add(s["mainSkill"].Int);
+            }
+            body.Children.Add(Ui.Text("Tildá las habilidades que querés sumar y apretá Aplicar: el daño del personaje pasa a ser el total de las elegidas.", "Soft"));
+            Actions(("Aplicar", () => app.ApplyFullDps(picked.OrderBy(x => x).ToList())), (damage == null ? "Calcular daño de cada una" : "Volver a calcular", LoadDamage));
+            if (DpsKind(s["summary"]) == "total" && FullDps.Count > 0)
+            {
+                var p = new StackPanel();
+                p.Children.Add(Ui.Title("Daño total de las elegidas"));
+                foreach (var f in FullDps)
+                    p.Children.Add(Ui.Row(Ui.Text(f["name"].Text + (f["part"].Exists && f["part"].Text != "" ? ", " + f["part"].Text : "") + (f["count"].Int > 1 ? " ×" + f["count"].Int : ""), "Text", 12.5), Ui.Text(N(f["dps"].Number), "Text", 12.5, true)));
+                p.Children.Add(Ui.Rule(5));
+                p.Children.Add(Ui.Row(Ui.Text("Total", "Soft"), Ui.Text(N(s["summary"]["dps"].Number), "Text", 14, true)));
+                body.Children.Add(Ui.Card(p));
+            }
+            foreach (var k in s["skills"])
+            {
+                int index = k["index"].Int;
+                bool main = index == s["mainSkill"].Int;
+                Node d = null;
+                damage?.TryGetValue(index, out d);
+                var p = new StackPanel();
+                var check = Ui.Check(k["label"].Text, picked.Contains(index), on => { if (on) picked.Add(index); else picked.Remove(index); });
+                check.FontWeight = main ? FontWeights.SemiBold : FontWeights.Normal;
+                var dps = Ui.Text(d != null && d["dps"].Number > 0 ? N(d["dps"].Number) + (d["minion"].True ? " (esbirro)" : "") : "", "Text", 12.5, true);
+                var only = Ui.Button("Solo esta", () => app.UseOnly(index));
+                only.Padding = new Thickness(8, 1, 8, 2);
+                only.Margin = new Thickness(10, 0, 0, 0);
+                var right = new StackPanel { Orientation = Orientation.Horizontal };
+                dps.VerticalAlignment = VerticalAlignment.Center;
+                right.Children.Add(dps);
+                right.Children.Add(only);
+                p.Children.Add(Ui.Row(check, right));
+                foreach (var g in k["gems"].Where(g => g["support"].True))
+                {
+                    var t = Ui.Text(g["name"].Text, "Soft", 12);
+                    t.Margin = new Thickness(24, 0, 0, 0);
+                    p.Children.Add(t);
+                }
+                var note = main && DpsKind(s["summary"]) != "total" ? "En uso para calcular" : k["inFullDps"].True ? "Suma al total" : "";
+                if (note != "") { var n = Ui.Text(note, "Soft", 12); n.Margin = new Thickness(24, 2, 0, 0); p.Children.Add(n); }
+                body.Children.Add(Ui.Card(p, 6));
+            }
+        }
+
+        async void LoadDamage()
+        {
+            Status("Calculando…");
+            try { damage = (await app.Engine.Call("skillDamage"))["skills"].ToDictionary(x => x["index"].Int); Status(""); Draw(); }
+            catch (Exception e) { Status(e.Message); }
+        }
+
+        // ---------------------------------------------------------------- Comparados
+
+        void DrawHistory()
+        {
+            if (app.History.Count == 0) { body.Children.Add(Ui.Text("Todavía no comparaste nada. En el juego, poné el mouse sobre un item y apretá Ctrl+C.", "Soft")); return; }
+            body.Children.Add(Ui.Text("Ordenados por mejora: daño más la mitad de la vida efectiva.", "Soft"));
+            body.Children.Add(new Border { Height = 8 });
+            foreach (var h in app.History.OrderByDescending(x => x.Score).ToList())
+            {
+                var p = new StackPanel();
+                p.Children.Add(Ui.Text(h.Name, Ui.Rarity(h.Rarity), 13.5, true));
+                p.Children.Add(Ui.Text(Names.Slot(h.Slot), "Soft", 12));
+                p.Children.Add(Ui.Row(Ui.Text("Daño"), Delta(h.Dps)));
+                p.Children.Add(Ui.Row(Ui.Text("Vida efectiva"), Delta(h.Ehp)));
+                var w = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+                var buy = Ui.Button("Buscar en la tienda", () => OpenTrade(h.Slot, h.Text));
+                buy.Margin = new Thickness(0, 0, 8, 0);
+                w.Children.Add(buy);
+                w.Children.Add(Ui.Button("Quitar", () => { app.History.Remove(h); Draw(); }, true));
+                p.Children.Add(w);
+                body.Children.Add(Ui.Card(p, 6));
+            }
+        }
+
+        public static TextBlock Delta(double pct) =>
+            Ui.Text(Math.Abs(pct) < 0.05 ? "0%" : pct.ToString("+0.0;-0.0") + "%", Math.Abs(pct) < 0.05 ? "Soft" : pct > 0 ? "Good" : "Bad", 12.5, true);
+
+        // ---------------------------------------------------------------- Ajustes
+
+        void DrawUpdate()
+        {
+            var u = app.Updater;
+            if (!u.Ready && u.Message == "") return;
+            var p = new StackPanel();
+            if (u.Ready) p.Children.Add(Ui.Text("Versión " + u.Pending.Version + " lista. Se instala sola al cerrar la app.", "Text"));
+            if (u.Message != "") p.Children.Add(Ui.Text(u.Message, "Soft", 12));
+            if (u.Ready) { var b = Ui.Button("Actualizar ahora", app.InstallUpdate); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 6, 0, 0); p.Children.Add(b); }
+            body.Children.Add(Ui.Card(p));
+        }
+
+        void SetAutostart(bool on)
+        {
+            if (on) Autostart.Enable(); else Autostart.Disable();
+            Draw();
+        }
+
+        void DrawSettings()
+        {
+            var c = app.Settings;
+            Label("Personaje", "Se actualiza solo cada vez que importás en Path of Building. No hace falta guardar.");
+            var builds = Settings.Builds();
+            int current = Array.FindIndex(builds, f => f.FullName == c.Source);
+            Choice("Mi personaje importado", current < 0, () => PickBuild(""));
+            for (int i = 0; i < Math.Min(builds.Length, 12); i++)
+            {
+                var f = builds[i];
+                Choice("Build guardada: " + Path.GetFileNameWithoutExtension(f.Name), i == current, () => PickBuild(f.FullName));
+            }
+            Label("Liga para la tienda", "Vacío usa la de tu personaje: " + app.League + ".");
+            Input(c.TradeLeague, v => { c.TradeLeague = v.Trim(); c.Save(); Status("Liga guardada: " + app.League + "."); });
+            Label("Tecla para mostrar u ocultar el panel", "Funciona con el juego o el panel adelante. Ejemplo: Alt+B.");
+            Input(c.PanelKey, v =>
+            {
+                if (!Hotkey.TryParse(v, out _, out _)) { Status("No entendimos esa tecla."); return; }
+                c.PanelKey = v.Trim(); c.Save(); Status("Tecla guardada."); app.RefreshHotkey();
+            });
+
+            Label("Solapa", "Dónde queda la solapa que siempre se ve junto al juego.");
+            var side = new WrapPanel();
+            side.Children.Add(Ui.Chip("Derecha", c.DockSide != "left", () => SetSide("right")));
+            side.Children.Add(Ui.Chip("Izquierda", c.DockSide == "left", () => SetSide("left")));
+            body.Children.Add(side);
+
+            Label("Transparencia", "Cuánto se ve el juego detrás de las ventanas. El texto no cambia.");
+            var step = new StackPanel { Orientation = Orientation.Horizontal };
+            var value = Ui.Text(c.Opacity + "%", "Text", 14, true);
+            value.Width = 56; value.TextAlignment = TextAlignment.Center; value.VerticalAlignment = VerticalAlignment.Center;
+            step.Children.Add(Ui.Button("−", () => SetOpacity(c.Opacity - 5)));
+            step.Children.Add(value);
+            step.Children.Add(Ui.Button("+", () => SetOpacity(c.Opacity + 5)));
+            body.Children.Add(step);
+
+
+            Label("Inicio con Windows", "La ventana queda en reposo hasta que abrís el juego.");
+            bool auto = Autostart.IsEnabled();
+            Choice("Abrir con Windows", auto, () => SetAutostart(true));
+            Choice("Abrir a mano", !auto, () => SetAutostart(false));
+
+            Label("Apariencia", null);
+            Choice("Modo oscuro", c.Theme != "light", () => SetTheme("dark"));
+            Choice("Modo claro", c.Theme == "light", () => SetTheme("light"));
+            body.Children.Add(Ui.Rule(14));
+            body.Children.Add(Ui.Text("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.", "Soft", 12));
+            body.Children.Add(Ui.Text("Cálculos de Path of Building Community (licencia MIT).", "Soft", 12));
+            body.Children.Add(Ui.Text("PoB Overlay " + typeof(App).Assembly.GetName().Version.ToString(3), "Soft", 12));
+            Actions(("Cerrar la app", app.Quit));
+        }
+
+        void PickBuild(string file) { app.Settings.Source = file; app.Settings.Save(); app.Reload(); Draw(); }
+        void SetTheme(string t) { app.Settings.Theme = t; app.Settings.Save(); Ui.Apply(t, app.Settings.Opacity); Draw(); }
+        void SetSide(string side) { app.Settings.DockSide = side; app.Settings.Save(); app.Arrange(); Draw(); }
+
+        void SetOpacity(int v)
+        {
+            v = Math.Max(50, Math.Min(100, v));
+            app.Settings.Opacity = v; app.Settings.Save();
+            Ui.Apply(app.Settings.Theme, v);
+            Draw();
+        }
+
+        void Choice(string label, bool on, Action pick)
+        {
+            var b = Ui.Button("", pick, true);
+            var line = new StackPanel { Orientation = Orientation.Horizontal };
+            line.Children.Add(new TextBlock { Text = on ? "●" : "○", Width = 20 });
+            line.Children.Add(new TextBlock { Text = label });
+            b.Content = line;
+            b.HorizontalContentAlignment = HorizontalAlignment.Left;
+            b.Margin = new Thickness(-8, 0, -8, 0);
+            b.Padding = new Thickness(8, 4, 8, 4);
+            if (on) b.Res(Control.ForegroundProperty, "Text");
+            body.Children.Add(b);
+        }
+
+        void Label(string title, string help)
+        {
+            var t = Ui.Text(title, "Text", 13, true);
+            t.Margin = new Thickness(0, body.Children.Count == 0 ? 0 : 16, 0, 3);
+            body.Children.Add(t);
+            if (help == null) return;
+            var h = Ui.Text(help, "Soft", 12);
+            h.Margin = new Thickness(0, 0, 0, 5);
+            body.Children.Add(h);
+        }
+
+        void Input(string value, Action<string> save)
+        {
+            var i = Ui.Box(value);
+            i.Padding = new Thickness(6, 3, 6, 3);
+            var last = value;
+            void Commit() { if (i.Text != last) { last = i.Text; save(i.Text); } }
+            i.LostKeyboardFocus += (s, e) => Commit();
+            i.KeyDown += (s, e) => { if (e.Key == Key.Enter) Commit(); };
+            body.Children.Add(i);
+        }
+    }
+}
