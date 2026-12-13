@@ -44,6 +44,10 @@ namespace PobOverlay
             await app.Prices.Ensure(Prices.TypesOf("Moneda").Concat(Prices.TypesOf("Runas")).Concat(Prices.TypesOf("Soul Cores")).Concat(Prices.TypesOf("Únicos")).Concat(Prices.TypesOf("Gemas")));
             var gearSlot = (app.State["items"].FirstOrDefault(i => i["slot"].Text == "Weapon 1") ?? app.State["items"].First())["slot"].Text;
             var firstSkill = app.State["skills"].First(k => k["enabled"].True)["index"].Int;
+            const string unique = "Item Class: Belts\r\nRarity: Unique\r\nHeadhunter\r\nHeavy Belt\r\n--------\r\nItem Level: 80\r\n--------\r\n+45 to maximum Life\r\n+30 to Strength\r\n";
+            var belt = await app.Engine.Call("compare", new Dictionary<string, object> { ["text"] = unique });
+            var beltPrice = await app.Prices.Find("Headhunter", "Belts", true);
+            var chaos = await app.Prices.Find("Chaos Orb", "Stackable Currency");
             panel.Left = panel.Top = -10000;
             panel.ShowActivated = false;
             panel.Show();
@@ -99,6 +103,13 @@ namespace PobOverlay
                 compare.Result(new Native.POINT { X = 200, Y = 200 }, r, false, true);
                 await Idle(app);
                 Save(compare, Path.Combine(folder, theme + "-comparar-columnas.png"));
+                compare.Result(new Native.POINT { X = 200, Y = 200 }, belt, false);
+                if (beltPrice != null) compare.SetPrice(beltPrice.Text, false);
+                await Idle(app);
+                Save(compare, Path.Combine(folder, theme + "-comparar-unico.png"));
+                compare.Info(new Native.POINT { X = 200, Y = 200 }, chaos.Name, App.PriceLines(chaos, 7), Icons.Priced(chaos, 40), false);
+                await Settled(app, panel);
+                Save(compare, Path.Combine(folder, theme + "-precio-moneda.png"));
                 dock.SetNext(panel.GuideNext());
                 dock.SetSide(false, false);
                 await Settled(app, panel);

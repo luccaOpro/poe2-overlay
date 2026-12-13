@@ -8,7 +8,7 @@ Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al
 - **Habilidades:** elegís una o varias y el daño se calcula con la suma.
 - **Tienda:** buscás un item exacto, parecidos a uno o mejoras para tu personaje con el peso que le des a cada estadística. Podés pedir propiedades que tiene que tener o que no puede tener, y se abre la búsqueda oficial.
 - **Consejos:** qué runas, propiedades y soportes le suman más a tu personaje, calculado con Path of Building.
-- **Precios:** moneda, runas, gemas y únicos de tu liga, de [poe.ninja](https://poe.ninja). Se pueden apagar en Ajustes.
+- **Precios:** moneda, runas, gemas y únicos de tu liga, de [poe.ninja](https://poe.ninja), en una lista y al hacer Ctrl+C. Se pueden apagar en Ajustes.
 - **Filtro de loot:** arma un filtro aparte que resalta lo que pide tu guía y lo valioso, sobre el filtro que ya uses.
 - **Guía:** lee los archivos `.build` del planificador del juego: qué pasivas siguen, qué gemas faltan y un botón para buscar cada pieza en la tienda.
 - **Iconos:** de items y habilidades, bajados una sola vez de [RePoE](https://github.com/repoe-fork/repoe-fork). Se pueden apagar en Ajustes.

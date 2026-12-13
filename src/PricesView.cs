@@ -76,7 +76,7 @@ namespace PobOverlay
         static UIElement Row(Price p)
         {
             bool unique = Prices.IsUnique(p.Type);
-            var icon = unique ? Icons.Item(p.Name, p.Base, "UNIQUE", 28) : p.Type == "UncutGems" || p.Type == "LineageSupportGems" ? Icons.Gem(p.Name, 28) : null;
+            var icon = Icons.Priced(p, 28);
             var name = new StackPanel();
             name.Children.Add(Ui.Text(p.Name, unique ? "Unique" : "Text", 12.5));
             if (unique && p.Base != "") name.Children.Add(Ui.Text(p.Base, "Soft", 12));

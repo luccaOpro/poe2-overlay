@@ -30,7 +30,7 @@ namespace PobOverlay
         public static double Scale = 1;
 
         // Todo se usa desde el hilo de la interfaz, salvo la descarga en sí.
-        static Dictionary<string, string> items, uniques, gems;
+        static Dictionary<string, string> items, uniques, gems, others;
         static readonly Dictionary<string, ImageSource> cache = new Dictionary<string, ImageSource>();
         static readonly Queue<string> order = new Queue<string>();
         static readonly Dictionary<string, List<(Image Target, int Px)>> waiting = new Dictionary<string, List<(Image, int)>>();
@@ -46,13 +46,14 @@ namespace PobOverlay
             items = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             uniques = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             gems = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            others = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("icons.tsv"))
             using (var r = new StreamReader(s))
                 for (string line; (line = r.ReadLine()) != null;)
                 {
                     var p = line.Split('\t');
                     if (p.Length != 3) continue;
-                    var map = p[0] == "item" ? items : p[0] == "unique" ? uniques : p[0] == "gem" ? gems : null;
+                    var map = p[0] == "item" ? items : p[0] == "unique" ? uniques : p[0] == "gem" ? gems : p[0] == "other" ? others : null;
                     if (map != null) map[p[1]] = p[2];
                 }
         }
@@ -80,6 +81,19 @@ namespace PobOverlay
             if (!On) return null;
             Load();
             return !string.IsNullOrEmpty(name) && gems.TryGetValue(name, out var route) ? Box(route, size) : null;
+        }
+
+        /// <summary>El dibujo de algo con precio: único, moneda, runa, gema... "Uncut Skill Gem (Level 12)" usa el de la gema sin nivel.</summary>
+        public static FrameworkElement Priced(Price p, double size)
+        {
+            if (Prices.IsUnique(p.Type)) return Item(p.Name, p.Base, "UNIQUE", size);
+            if (!On) return null;
+            Load();
+            int level = p.Name.IndexOf(" (Level ", StringComparison.Ordinal);
+            foreach (var name in level > 0 ? new[] { p.Name, p.Name.Substring(0, level) } : new[] { p.Name })
+                foreach (var map in new[] { others, items, gems })
+                    if (map.TryGetValue(name, out var route)) return Box(route, size);
+            return null;
         }
 
         /// <summary>Contenedor de tamaño fijo y transparente: nada salta cuando llega la imagen.</summary>

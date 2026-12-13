@@ -313,14 +313,19 @@ namespace PobOverlay
             if (found == null)
             {
                 compare.Message(at, "Buscando el precio…");
-                found = await Prices.Find(item.Name, item.Class);
+                found = await Prices.Find(item.Name, item.Class, item.Rarity == "Unique");
                 if (id != compareId) return;
             }
             if (found == null) { compare.Message(at, unknown); return; }
-            var lines = new List<string> { found.Text };
-            if (item.Stack > 1) lines.Add("Las " + item.Stack + ": " + found.Times(item.Stack));
-            if (found.Week != null && Math.Abs(found.Week.Value) >= 0.05) lines.Add(Prices.Percent(found.Week.Value) + " en la semana");
-            compare.Info(at, found.Name, lines);
+            compare.Info(at, found.Name, PriceLines(found, item.Stack), Icons.Priced(found, 40));
+        }
+
+        internal static List<string> PriceLines(Price p, int stack)
+        {
+            var lines = new List<string> { p.Text };
+            if (stack > 1) lines.Add("Las " + stack + ": " + p.Times(stack));
+            if (p.Week != null && Math.Abs(p.Week.Value) >= 0.05) lines.Add(Prices.Percent(p.Week.Value) + " en la semana");
+            return lines;
         }
 
         /// <summary>El precio del único, sin demorar la comparación: aparece cuando llega.</summary>
@@ -331,7 +336,7 @@ namespace PobOverlay
             {
                 var item = ItemText.Parse(text);
                 var found = Prices.Peek(item.Name) ?? await Prices.Find(item.Name, item.Class, true);
-                if (found != null && id == compareId) compare.SetPrice("Precio: " + found.Text);
+                if (found != null && id == compareId) compare.SetPrice(found.Text);
             }
             catch (Exception e) { Log.Write("precio: " + e.Message); }
         }

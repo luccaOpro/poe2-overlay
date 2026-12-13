@@ -44,6 +44,7 @@ gem	Animus Splinters	2DArt/SkillIcons/4k/ExpeditionFalseLife
 gem	Apocalypse	2DArt/SkillIcons/4k/DruidShamanUnleashtheElementsSkill
 gem	Arakaali's Lust	2DArt/SkillIcons/Support/4k/BlankGreenSupport
 gem	Arbiter's Ignition	2DArt/SkillIcons/Support/4k/BlankBlueSupport
+gem	Arbiter's Reach	2DItems/Gems/New/NewSupport/Lineage/MothersWard
 gem	Arc	2DArt/SkillIcons/4k/SorceressArc
 gem	Arcane Parry	2DArt/SkillIcons/4k/DuelistArcaneParry
 gem	Arcane Surge	2DArt/SkillIcons/Support/4k/ArcaneSurgeSupport
@@ -154,6 +155,8 @@ gem	Bow Shot	2DArt/SkillIcons/4k/BowDefaultSkill
 gem	Brambleslam	2DArt/SkillIcons/Support/4k/BriarpatchSupport
 gem	Branching Fissures I	2DArt/SkillIcons/Support/4k/BranchingFissuresSupport
 gem	Branching Fissures II	2DArt/SkillIcons/Support/4k/BranchingFissuresSupport
+gem	Breachlord's Amalgam	2DItems/Gems/New/NewSupport/Lineage/BreachlordsAmalgam
+gem	Breachlord's Rift	2DItems/Gems/New/NewSupport/Lineage/BreachlordsRemorse
 gem	Break Endurance	2DArt/SkillIcons/Support/4k/BreakEndurance
 gem	Break Posture	2DArt/SkillIcons/Support/4k/DazedBreakSupport
 gem	Breaking Pin	2DArt/SkillIcons/Support/4k/BreakingPinSupport
@@ -198,11 +201,13 @@ gem	Cast when Damage Taken	2DArt/SkillIcons/4k/icononfire
 gem	Cast when Stunned	2DArt/SkillIcons/4k/TectonicSlam
 gem	Cast while Channelling	2DArt/SkillIcons/4k/CastWhileChannellingSkill
 gem	Catalysing Elements	2DArt/SkillIcons/Support/4k/CatalysingElementsSupport
+gem	Catha's Brilliance	2DItems/Gems/New/NewSupport/Lineage/CathasBrilliance
 gem	Catharsis	2DArt/SkillIcons/Support/4k/CleanseSupport
 gem	Chain I	2DArt/SkillIcons/Support/4k/ChainSupport
 gem	Chain II	2DArt/SkillIcons/Support/4k/ChainSupport
 gem	Chain III	2DArt/SkillIcons/Support/4k/ChainSupport
 gem	Chain Reaction	2DArt/SkillIcons/Support/4k/ChainReactionSupport
+gem	Chance to Freeze	2DItems/Gems/Support/ChancetoFlee
 gem	Chaos Attunement	2DArt/SkillIcons/Support/4k/AddedChaosDamageSupport
 gem	Chaos Bolt	2DArt/SkillIcons/4k/ChaosBoltWeaponSkill
 gem	Chaos Mastery	2DArt/SkillIcons/Support/4k/ChaosMasterySupport
@@ -244,6 +249,7 @@ gem	Combo Finisher I	2DArt/SkillIcons/Support/4k/ComboFinisherSupport
 gem	Combo Finisher II	2DArt/SkillIcons/Support/4k/ComboFinisherSupport
 gem	Combustion	2DArt/SkillIcons/Support/4k/ImmolationSupport
 gem	Comet	2DArt/SkillIcons/4k/SorceressComet
+gem	Coming Soon	2DItems/Gems/VaalGems/VaalSmite
 gem	Commandment	2DArt/SkillIcons/Support/4k/PureCommandSupport
 gem	Commiserate	2DArt/SkillIcons/Support/4k/CommiserateSupport
 gem	Companion: {0}	2DArt/SkillIcons/4k/HuntressSummonCompanion
@@ -307,6 +313,7 @@ gem	Daresso's Passion	2DArt/SkillIcons/Support/4k/BlankRedSupport
 gem	Dark Effigy	2DArt/SkillIcons/4k/WitchDarkEffigy
 gem	Dark Pact	2DArt/SkillIcons/4k/DeathPactSkill
 gem	Dark Torture	2DArt/SkillIcons/Support/4k/DarkTortureSupport
+gem	Darktongue's Reproach	2DItems/Gems/New/NewSupport/Lineage/DarkTonguesReproach
 gem	Dart Traps	2DArt/SkillIcons/4k/InflitratorReleaseDartsSkill
 gem	Dauntless	2DArt/SkillIcons/Support/4k/UnmovingSupport
 gem	Daze	2DArt/SkillIcons/Support/4k/DazingSupport
@@ -405,6 +412,7 @@ gem	Energy Barrier	2DArt/SkillIcons/Support/4k/EnergyBarrierSupport
 gem	Energy Capacitor	2DArt/SkillIcons/Support/4k/CapacitorSupport
 gem	Energy Retention	2DArt/SkillIcons/Support/4k/EnergyRetentionSupport
 gem	Enervating Nova	2DArt/SkillIcons/4k/EnervatingNovaWeaponSkill
+gem	Enervation	2DItems/Gems/New/NewSupport/EnervationSupportGem
 gem	Enfeeble	2DArt/SkillIcons/4k/enfeeble
 gem	Engage	2DArt/SkillIcons/4k/DuelistEngage
 gem	Engulf in Darkness	2DArt/BuffIcons/4k/EngulfedinDarknessDebuff
@@ -416,6 +424,7 @@ gem	Eroding Sands	2DArt/SkillIcons/Support/4k/SandDisksBreakArmourSupport
 gem	Escalating Poison	2DArt/SkillIcons/Support/4k/MultiplePoisonSupport
 gem	Escalating Totems	2DArt/SkillIcons/Support/4k/TotemPlacementSpeedSupport
 gem	Escape Shot	2DArt/SkillIcons/4k/RangerFrostEscapeShot
+gem	Esh's Prowess	2DItems/Gems/New/NewSupport/Lineage/EshsProwess
 gem	Esh's Radiance	2DArt/SkillIcons/Support/4k/BlankBlueSupport
 gem	Essence Drain	2DArt/SkillIcons/4k/WitchEssenceDrain
 gem	Essence Harvest	2DArt/SkillIcons/Support/4k/EssenceHarvestSupport
@@ -553,6 +562,7 @@ gem	Glorious Carnage	2DArt/SkillIcons/Support/4k/GloryonKillSupport
 gem	Gorge	2DArt/SkillIcons/Support/4k/Mortuary
 gem	Gouge	2DArt/SkillIcons/Support/4k/GougeSupport
 gem	Graven Stakes	2DArt/SkillIcons/4k/Penance
+gem	Greatwolf's Bane	2DItems/Gems/New/NewSupport/Lineage/SevirasWrath
 gem	Greatwood II	2DArt/SkillIcons/Support/4k/GreatwoodSupport
 gem	Grenade	2DArt/SkillIcons/4k/TheRedemption
 gem	Grim Bargain	2DArt/SkillIcons/4k/ShadowGrimBargain
@@ -584,6 +594,7 @@ gem	Heightened Accuracy II	2DArt/SkillIcons/Support/4k/AdditionalAccuracy
 gem	Heightened Charges	2DArt/SkillIcons/Support/4k/PotencySupport
 gem	Heightened Curse	2DArt/SkillIcons/Support/4k/CurseEffectSupport
 gem	Helbrym's Hide	2DArt/SkillIcons/Support/4k/BlankRedSupport
+gem	Her Declaration	2DItems/Gems/New/NewSupport/Lineage/MothersDeclaration
 gem	Herald of Ash	2DArt/SkillIcons/4k/HeraldOfAshSkill
 gem	Herald of Blood	2DArt/SkillIcons/4k/HeraldOfBloodSkill
 gem	Herald of Chayula	2DArt/SkillIcons/4k/HeraldofChayulaSkillIcon
@@ -617,6 +628,7 @@ gem	Hourglass	2DArt/SkillIcons/Support/4k/HourglassSupport
 gem	Hulking Minions	2DArt/SkillIcons/Support/4k/EnormitySupport
 gem	Hydra Familiar	2DArt/SkillIcons/4k/AncestorTotemSkill
 gem	Hypothermia	2DArt/SkillIcons/4k/Frostbite
+gem	Hyrri's Draw	2DItems/Gems/New/NewSupport/Lineage/HyrrisDraw
 gem	Ice Bite I	2DArt/SkillIcons/Support/4k/IceBiteSupport
 gem	Ice Bite II	2DArt/SkillIcons/Support/4k/IceBiteSupport
 gem	Ice Fragments	2DArt/SkillIcons/4k/IceFragmentsSkillIcon
@@ -653,6 +665,7 @@ gem	Infernal Legion II	2DArt/SkillIcons/Support/4k/InfernalLegionSupport
 gem	Infernal Legion III	2DArt/SkillIcons/Support/4k/InfernalLegionSupport
 gem	Infernal Step	2DArt/SkillIcons/4k/OrosSacrifice
 gem	Inferno	2DArt/SkillIcons/Support/4k/InfernoSupport
+gem	Infusion	2DItems/Gems/New/NewSupport/BuffedHeraldSupportGem
 gem	Infusion Inhibitor	2DArt/SkillIcons/Support/4k/InfusionInhibitorAllSupport
 gem	Inner Rage	2DArt/SkillIcons/Support/4k/DeathsFurySupport
 gem	Innervate	2DArt/SkillIcons/Support/4k/Innervate
@@ -661,6 +674,7 @@ gem	Intense Agony	2DArt/SkillIcons/Support/4k/IntenseAgonySupport
 gem	Intimidate	2DArt/SkillIcons/4k/DuelistInsultingCry
 gem	Into The Shadows	2DArt/SkillIcons/4k/AssassinIntoTheShadowsSkill
 gem	Into the Breach	2DArt/SkillIcons/4k/MonkBreachWalk
+gem	Invocation	2DItems/Gems/Support/UnleashSupport
 gem	Iron Ward	2DArt/SkillIcons/4k/WardingSteel
 gem	Ixchel's Torment	2DArt/SkillIcons/Support/4k/RandomisedTriggerSupport
 gem	Izaro's Prototype	2DArt/SkillIcons/4k/InflitratorIzarosPrototypeSkill
@@ -719,6 +733,7 @@ gem	Loyalty	2DArt/SkillIcons/Support/4k/TrustyCompanionSupport
 gem	Lunar Assault	2DArt/SkillIcons/4k/DruidLunarAssault
 gem	Lunar Blessing	2DArt/SkillIcons/4k/DruidLunarBlessing
 gem	Lunar Bombardment	2DArt/SkillIcons/Support/4k/EmpoweredMoonbeamsSupport
+gem	Lundara's Gale	2DItems/Gems/New/NewSupport/Lineage/LundarasGale
 gem	Mace Strike	2DArt/SkillIcons/4k/OneHandMaceDefaultSkill
 gem	Magma Barrier	2DArt/SkillIcons/4k/BruteMagmaBarrier
 gem	Magnetic Remnants	2DArt/SkillIcons/Support/4k/RemnantReachSupport
@@ -751,6 +766,8 @@ gem	Measured Ammo Conservation	2DArt/SkillIcons/Support/4k/ChanceToNotConsumeAmm
 gem	Meat Shield I	2DArt/SkillIcons/Support/4k/MeatShield
 gem	Meat Shield II	2DArt/SkillIcons/Support/4k/MeatShield
 gem	Meditate	2DArt/SkillIcons/4k/MonkInvokerMeditate
+gem	Medved's Felling	2DItems/Gems/New/NewSupport/Lineage/MedvedsFelling
+gem	Meginord's Pride	2DItems/Gems/New/NewSupport/Lineage/MeginordsPride
 gem	Midnight Zenith	2DArt/SkillIcons/4k/NattblomSkillIcon
 gem	Minion Instability	2DArt/SkillIcons/Support/4k/MinionInstabilitySupport
 gem	Minion Mastery	2DArt/SkillIcons/Support/4k/PhysicalMasterySupport
@@ -779,12 +796,14 @@ gem	Murderous Intent	2DArt/SkillIcons/Support/4k/EmpoweredCullSupport
 gem	Muster	2DArt/SkillIcons/Support/4k/VariedTroopsSupport
 gem	Mysticism I	2DArt/SkillIcons/Support/4k/MysticismSupport
 gem	Mysticism II	2DArt/SkillIcons/Support/4k/MysticismSupport
+gem	Mórrigan's Insight	2DItems/Gems/New/NewSupport/Lineage/MorrigansRefuge
 gem	Nadir	2DArt/SkillIcons/Support/4k/NadirSupport
 gem	Navira's Fracturing	2DArt/SkillIcons/Rolldodge
 gem	Navira's Oasis	2DArt/SkillIcons/Rolldodge
 gem	Navira's Well	2DArt/SkillIcons/Rolldodge
 gem	Navira, the Last Mirage	2DArt/SkillIcons/4k/SorceressSummonWaterDjinn
 gem	Neural Overload	2DArt/SkillIcons/Support/4k/NeuralOverloadSupport
+gem	Ngamahu's Fire	2DItems/Gems/New/NewSupport/Lineage/NgamahusFire
 gem	Nightmare	2DArt/SkillIcons/4k/ShadowNightmare
 gem	Nimble Reload	2DArt/SkillIcons/Support/4k/ReloadSpeedSupport
 gem	Nova Projectiles	2DArt/SkillIcons/Support/4k/NovaProjectilesSupport
@@ -793,6 +812,8 @@ gem	Oaksworn Flame	2DArt/SkillIcons/4k/FlameOakswornSkill
 gem	Oil Barrage	2DArt/SkillIcons/4k/DruidElectricSpittle
 gem	Oil Grenade	2DArt/SkillIcons/4k/OilGrenade
 gem	Oisín's Oath	2DItems/Gems/New/NewSupport/Lineage/WalkeroftheWilds
+gem	Olroth's Conviction	2DItems/Gems/New/NewSupport/Lineage/OlrothsConviction
+gem	Olroth's Hubris	2DItems/Gems/New/NewSupport/Lineage/OlrothsHubris
 gem	Open Wound	2DArt/SkillIcons/Support/4k/VulnerablewhileBleedingSupport
 gem	Open Wound II	2DArt/SkillIcons/Support/4k/VulnerablewhileBleedingSupport
 gem	Opening Move	2DArt/SkillIcons/Support/4k/OpeningMoveSupport
@@ -872,6 +893,7 @@ gem	Prolonged Duration I	2DArt/SkillIcons/Support/4k/MoreDurationSupport
 gem	Prolonged Duration II	2DArt/SkillIcons/Support/4k/MoreDurationSupport
 gem	Prolonged Duration III	2DArt/SkillIcons/Support/4k/MoreDurationSupport
 gem	Prolonged Electrocution	2DArt/SkillIcons/Support/4k/ProlongedElectrocutionSupport
+gem	Prototype Seventeen	2DItems/Gems/New/NewSupport/Lineage/PrototypeSeventeen
 gem	Punch	2DArt/SkillIcons/4k/UnarmedDefaultSkill
 gem	Punch Through	2DArt/SkillIcons/Support/4k/PunchThroughSupport
 gem	Puppet Master I	2DArt/SkillIcons/Support/4k/UpwellingSupport
@@ -1004,7 +1026,10 @@ gem	Seismic Cry	2DArt/SkillIcons/4k/BruteSeismicCry
 gem	Seismic Upheaval	2DArt/SkillIcons/Support/4k/UpheavalSupport
 gem	Self Sacrifice	2DArt/SkillIcons/4k/LiguriumTalisman
 gem	Selfless Remnants	2DArt/SkillIcons/Support/4k/FigureheadSupport
+gem	Seraph's Heart	2DItems/Gems/New/NewSupport/Lineage/SeraphsHeart
 gem	Serpent Bearer	2DArt/SkillIcons/4k/SerpentBearerSkill
+gem	Sevira's Devotion	2DItems/Gems/New/NewSupport/Lineage/SevirasDevotion
+gem	Sevira's Malice	2DItems/Gems/New/NewSupport/Lineage/SevirasMalice
 gem	Shadow Assault	2DArt/SkillIcons/4k/ShadowAssault
 gem	Shadow Extraction	2DArt/SkillIcons/4k/ShadowExtraction
 gem	Shadow Illusion	2DArt/SkillIcons/4k/GloomForm
@@ -1039,6 +1064,7 @@ gem	Siege Cascade	2DArt/SkillIcons/4k/SiegeCascadePhysical
 gem	Siege of Sands	2DArt/SkillIcons/4k/WarpedHorizonSkill
 gem	Siege of Time	2DArt/SkillIcons/4k/WarpedHorizonSkill
 gem	Sigil of Power	2DArt/SkillIcons/4k/SigilofPowerWeaponSkill
+gem	Silas' Hunger	2DItems/Gems/New/NewSupport/Lineage/SevirasHunger
 gem	Sin's Lament	2DArt/SkillIcons/Support/4k/FreezeforkSupport
 gem	Sione's Temper	2DArt/SkillIcons/Support/4k/WildshardsSupport
 gem	Siphon Elements	2DArt/SkillIcons/4k/SiphonElements
@@ -1067,6 +1093,7 @@ gem	Snipe	2DArt/SkillIcons/4k/RangerSnipeShotArrow
 gem	Sniper's Mark	2DArt/SkillIcons/4k/projectileweakness
 gem	Soaring Midnight	2DArt/SkillIcons/4k/ShieldNightfall1
 gem	Solar Orb	2DArt/SkillIcons/4k/SorceressSolarOrb
+gem	Solerai's Spite	2DItems/Gems/New/NewSupport/Lineage/SoleraisSpite
 gem	Sorcery Ward	2DArt/SkillIcons/4k/WitchunterSpellAegis
 gem	Soul Crystal: {0}	2DArt/SkillIcons/4k/GraveCommand
 gem	Soul Drain	2DArt/SkillIcons/Support/4k/ManaOnCull
@@ -1097,6 +1124,7 @@ gem	Spirits of Solerai	2DArt/SkillIcons/4k/SpiritsofSolerai
 gem	Splinter Totem I	2DArt/SkillIcons/Support/4k/SplinterTotemSupport
 gem	Splinter Totem II	2DArt/SkillIcons/Support/4k/SplinterTotemSupport
 gem	Splintering Ice	2DArt/SkillIcons/Support/4k/FrozenFragmentsSupport
+gem	Spreading Frost	2DItems/Gems/New/NewSupport/BlankBlueSupportGem
 gem	Staggering Palm	2DArt/SkillIcons/4k/MonkWindPalm
 gem	Stampede	2DArt/SkillIcons/4k/BruteStampede
 gem	Starborn Onslaught	2DArt/SkillIcons/4k/HimindrygrSkillIcon
@@ -1120,6 +1148,9 @@ gem	Strong Hearted	2DArt/SkillIcons/Support/4k/StrongHeartedSupport
 gem	Stun I	2DArt/SkillIcons/Support/4k/OverpowerSupport
 gem	Stun II	2DArt/SkillIcons/Support/4k/OverpowerSupport
 gem	Stunforged	2DArt/SkillIcons/Support/4k/StunforgedSupport
+gem	Styrn's Anthem	2DItems/Gems/New/NewSupport/Lineage/KnightsAnthem
+gem	Styrn's Ferocity	2DItems/Gems/New/NewSupport/Lineage/KnightsFerocity
+gem	Styrn's Mountain	2DItems/Gems/New/NewSupport/Lineage/KnightsLegacy
 gem	Subjugation	2DArt/SkillIcons/Support/4k/TemperedValourSupport
 gem	Sulphite Grenade	2DArt/SkillIcons/4k/ShockGrenade
 gem	Summon Companion	2DArt/SkillIcons/4k/SummonMercCompanion
@@ -1137,6 +1168,7 @@ gem	Sword Slash	2DArt/SkillIcons/4k/OneHandSwordDefaultSkill
 gem	Syzygy	2DArt/SkillIcons/Support/4k/SyzygySupport
 gem	Tacati's Ire	2DArt/SkillIcons/Support/4k/BlankGreenSupport
 gem	Tame Beast	2DArt/SkillIcons/4k/HuntressTameBeast
+gem	Tangmazu's Thurible	2DItems/Gems/New/NewSupport/Lineage/TangmazusThurible
 gem	Tasalio's Charge	2DArt/SkillIcons/4k/Depthcharge
 gem	Tasalio's Rhythm	2DArt/SkillIcons/Support/4k/BlankGreenSupport
 gem	Tawhoa's Tending	2DArt/SkillIcons/Support/4k/MoreTotemLifeSupport
@@ -1173,14 +1205,18 @@ gem	Toxic Pustules	2DArt/SkillIcons/4k/RangerToxicDomain
 gem	Trail of Caltrops	2DArt/SkillIcons/4k/CaltropsOnDodgeSkillIcon
 gem	Transience	2DArt/SkillIcons/4k/TemporalScepterAura
 gem	Tremors	2DArt/SkillIcons/Support/4k/UnstableEarthSupport
+gem	Trickster's Shard	2DItems/Gems/New/NewSupport/Lineage/TrickstersShard
 gem	Trinity	2DArt/SkillIcons/4k/HuntressTrinitySkillIcon
 gem	Triskelion Cascade	2DArt/SkillIcons/4k/ExpeditionTriskelionCascade
+gem	Tul's Avalanche	2DItems/Gems/New/NewSupport/Lineage/TulsProgeny
 gem	Tul's Stillness	2DArt/SkillIcons/Support/4k/BlankBlueSupport
 gem	Tumult	2DArt/SkillIcons/Support/4k/TumultSupport
 gem	Twister	2DArt/SkillIcons/4k/TwisterSkillIcon
 gem	Uhtred's Augury	2DArt/SkillIcons/Support/4k/BlankRedSupport
+gem	Uhtred's Constellation	2DItems/Gems/New/NewSupport/Lineage/UhtredsConstellation
 gem	Uhtred's Exodus	2DArt/SkillIcons/Support/4k/BlankRedSupport
 gem	Uhtred's Omen	2DArt/SkillIcons/Support/4k/BlankRedSupport
+gem	Uhtred's Rite	2DItems/Gems/New/NewSupport/Lineage/UthredsChalice
 gem	Unabating	2DArt/SkillIcons/Support/4k/UnabatingSupport
 gem	Unbending	2DArt/SkillIcons/Support/4k/UnbendingSupport
 gem	Unbound Avatar	2DArt/SkillIcons/4k/MonkInvokerUnboundAvatar
@@ -1215,6 +1251,7 @@ gem	Vilenta's Propulsion	2DArt/SkillIcons/Support/4k/SlowerProjectilesSupport
 gem	Vine Arrow	2DArt/SkillIcons/4k/RangerPoisonVineArrowSkill
 gem	Viper Strike	2DArt/SkillIcons/4k/ShadowVirulentStrike
 gem	Viper's Bite	2DArt/SkillIcons/4k/ShadowVipersBite
+gem	Viridi's Lead	2DItems/Gems/New/NewSupport/Lineage/ViridisLead
 gem	Virtuous Barrier	2DArt/SkillIcons/4k/GemBarrier
 gem	Vitality I	2DArt/SkillIcons/Support/4k/VitalitySupport
 gem	Vitality II	2DArt/SkillIcons/Support/4k/VitalitySupport
@@ -1231,6 +1268,9 @@ gem	Volt	2DArt/SkillIcons/Support/4k/VoltSupport
 gem	Voltaic Barrier	2DArt/SkillIcons/4k/ExpeditionCracklingBarrier
 gem	Voltaic Grenade	2DArt/SkillIcons/4k/ShockGrenade
 gem	Voltaic Mark	2DArt/SkillIcons/4k/ShockingMarkSkill
+gem	Vorana's Siege	2DItems/Gems/New/NewSupport/Lineage/VoranasSiege
+gem	Vruun's Aftermath	2DItems/Gems/New/NewSupport/Lineage/VruunsAftermath
+gem	Vruun's Inevitability	2DItems/Gems/New/NewSupport/Lineage/VruunsSpike
 gem	Vulnerability	2DArt/SkillIcons/4k/vulnerability
 gem	Walking Calamity	2DArt/SkillIcons/4k/DruidWalkingCalamity
 gem	War Banner	2DArt/SkillIcons/4k/WarBannerSkill
@@ -3394,6 +3434,1062 @@ item	Zealot Crown	2DItems/Armours/Helmets/Basetypes/HelmetIntStr03
 item	Zealot Gauntlets	2DItems/Armours/Gloves/Basetypes/GlovesStrDex03
 item	Zealot Greathammer	2DItems/Weapons/TwoHandWeapons/TwoHandMaces/Basetypes/2HMace05
 item	Zenith Vestments	2DItems/Armours/BodyArmours/Basetypes/BodyIntStr13
+other	"O' Eternal"	2DItems/QuestItems/Heist/OEternalPoetryBook
+other	"The Kiss Goodnight"	2DItems/QuestItems/Heist/PoisonVial
+other	"The Nameless Play"	2DItems/QuestItems/Heist/PlayScript
+other	Aberrant Fossil	2DItems/Currency/Delve/AbberantFossil
+other	Abyssal Incubator	2DItems/Currency/Incubation/IncubationAbyss
+other	Adaptive Alloy	2DItems/Currency/Expedition2/ChippedVerisium
+other	Adaptive Catalyst	2DItems/Currency/Breach/BreachCatalystAttribute
+other	Admiral Darnaw	2DItems/QuestItems/Heist/HeistPrize6
+other	Admiral Darnaw's Papers	2DItems/QuestItems/Heist/AdmiralDarnawsPapers
+other	Aetheric Fossil	2DItems/Currency/Delve/AethericFossil
+other	Al-Hezmin's Crest	2DItems/Maps/HunterFragment
+other	Albino Rhoa Feather	2DItems/Currency/CurrencyRhoaFeather
+other	Alchemical Supplies	2DItems/QuestItems/Heist/AlchemicalSupplies
+other	Alchemy Shard	2DItems/Currency/CurrencyUpgradeToRareShard
+other	Aldur's Saga	2DItems/Currency/Expedition2/SpecialExpeditionPage5
+other	Alteration Shard	2DItems/Currency/CurrencyRerollMagicShard
+other	Altered Collarbone	2DItems/Currency/Breach/BreachDesecration
+other	An Audience with the King	2DItems/Currency/Ritual/VoodooKingEffigy
+other	Ancestral Steel	2DItems/QuestItems/AncestralSteel
+other	Ancient Collarbone	2DItems/Currency/Abyss/AncientClavicle
+other	Ancient Concentrated Liquid Fear	2DItems/Currency/DistilledEmotions/TimelostConcentratedDistilledFear
+other	Ancient Concentrated Liquid Isolation	2DItems/Currency/DistilledEmotions/TimelostConcentratedDistilledIsolation
+other	Ancient Concentrated Liquid Suffering	2DItems/Currency/DistilledEmotions/TimelostConcentratedDistilledSuffering
+other	Ancient Crisis Fragment	2DItems/QuestItems/PinnacleKey1
+other	Ancient Diluted Liquid Greed	2DItems/Currency/DistilledEmotions/TimelostDilutedDistilledGreed
+other	Ancient Diluted Liquid Guilt	2DItems/Currency/DistilledEmotions/TimelostDilutedDistilledGuilt
+other	Ancient Diluted Liquid Ire	2DItems/Currency/DistilledEmotions/TimelostDilutedDistilledIre
+other	Ancient Infuser	2DItems/Currency/IncursionCraftingOrbs/IncursionAncientInfusion
+other	Ancient Jawbone	2DItems/Currency/Abyss/AncientJawbone
+other	Ancient Liquid Despair	2DItems/Currency/DistilledEmotions/TimelostDistilledDespair
+other	Ancient Liquid Disgust	2DItems/Currency/DistilledEmotions/TimelostDistilledDisgust
+other	Ancient Liquid Envy	2DItems/Currency/DistilledEmotions/TimelostDistilledEnvy
+other	Ancient Liquid Paranoia	2DItems/Currency/DistilledEmotions/TimelostDistilledParanoia
+other	Ancient Orb	2DItems/Currency/AncientOrb
+other	Ancient Potent Liquid Contempt	2DItems/Currency/DistilledEmotions/TimelessUniqueBeastEmotion
+other	Ancient Potent Liquid Ferocity	2DItems/Currency/DistilledEmotions/TimlessUniqueConstructsEmotion
+other	Ancient Potent Liquid Melancholy	2DItems/Currency/DistilledEmotions/TimelessUniqueHumansEmotion
+other	Ancient Reliquary Key	2DItems/Maps/VaultMap
+other	Ancient Rib	2DItems/Currency/Abyss/AncientRibs
+other	Ancient Shard	2DItems/Currency/AncientShard
+other	Annulment Shard	2DItems/Currency/AnnullShard
+other	Apprentice Cartographer's Seal	2DItems/Currency/SealWhite
+other	Arbiter's Book of Knowledge I	2DItems/QuestItems/Skillbooks/PinnacleAtlasSkillBook
+other	Arbiter's Book of Knowledge II	2DItems/QuestItems/Skillbooks/PinnacleAtlasSkillBook
+other	Arbiter's Book of Knowledge III	2DItems/QuestItems/Skillbooks/PinnacleAtlasSkillBook
+other	Arbiter's Book of Knowledge IV	2DItems/QuestItems/Skillbooks/PinnacleAtlasSkillBook
+other	Arcanist's Etcher	2DItems/Currency/CurrencyWeaponMagicQuality
+other	Architect's Orb	2DItems/Currency/IncursionCraftingOrbs/IncursionGreaterVaalOrb
+other	Archive Reliquary Key	2DItems/Maps/SearingExarchFoil
+other	Armourer's Scrap	2DItems/Currency/CurrencyArmourQuality
+other	Artificer's Orb	2DItems/Currency/CurrencyAddEquipmentSocket
+other	Artificer's Shard	2DItems/Currency/CurrencyAddEquipmentSocketShard
+other	Asinia's Memorial Key Piece	2DItems/QuestItems/GraveyardKeyTop
+other	Atlas Book of Skill	2DItems/QuestItems/AtlasSkillBook
+other	Auric Gold	2DItems/Currency/ConquerorsofWraeclast/RefinedVermilionGold
+other	Awakened Sextant	2DItems/Currency/AtlasRadiusTier3
+other	Awakener's Orb	2DItems/Currency/TransferOrb
+other	Azmeri Reliquary Key	2DItems/Maps/TwilightOrderReliquaryKeyAzmeri
+other	Baffling Blueprints	2DItems/QuestItems/Heist/IslasDesigns
+other	Balbala's Barya	2DItems/Currency/Sanctum/BalbalaCoinVariant
+other	Baran's Crest	2DItems/Maps/CrusaderFragment
+other	Bestiary Orb	2DItems/Currency/BestiaryOrbEmpty
+other	Binding Shard	2DItems/Currency/BindingShard
+other	Black Scythe Artifact	2DItems/Currency/Expedition/Rune6
+other	Blackguard Personnel Files	2DItems/QuestItems/Heist/BlackguardPersonnelFiles
+other	Blacksmith's Whetstone	2DItems/Currency/CurrencyWeaponQuality
+other	Blank Greater Rune	2DItems/Currency/Runes/BlankRune
+other	Blank Rune	2DItems/Currency/Runes/BlankRune
+other	Blank Tattoo of Ngamahu	2DItems/Currency/Tattoos/TattooBlankClay
+other	Blank Tattoo of Tasalio	2DItems/Currency/Tattoos/TattooBlankStraw
+other	Blank Tattoo of Tawhoa	2DItems/Currency/Tattoos/TattooBlankStick
+other	Blazing Flux	2DItems/Currency/Expedition2/ArcaneFluxFire
+other	Blessed Orb	2DItems/Currency/CurrencyImplicitMod
+other	Blessing of Chayula	2DItems/Currency/Breach/BreachUpgraderChaos
+other	Blessing of Esh	2DItems/Currency/Breach/BreachUpgraderLightning
+other	Blessing of Tul	2DItems/Currency/Breach/BreachUpgraderCold
+other	Blessing of Uul-Netol	2DItems/Currency/Breach/BreachUpgraderPhysical
+other	Blessing of Xoph	2DItems/Currency/Breach/BreachUpgraderFire
+other	Blighted Incubator	2DItems/Currency/Incubation/IncubationBlight
+other	Blighted Scouting Report	2DItems/Currency/ScoutingReport
+other	Blood Crucible	2DItems/QuestItems/Hellscape/BloodCrucibleQuestItem
+other	Blood-filled Vessel	2DItems/Currency/Ritual/BloodSoakedEffigy
+other	Bloodstained Fossil	2DItems/Currency/Delve/BloodstainedFossil
+other	Bloodstone of Sevira	2DItems/Currency/ConquerorsofWraeclast/VampireBossBloodVial2
+other	Bloodvial of Eldra	2DItems/Currency/ConquerorsofWraeclast/EzomyteBossBloodVial
+other	Bloodvial of Komaki	2DItems/Currency/ConquerorsofWraeclast/KaruiBossBloodVial
+other	Bloodvial of Rithva	2DItems/Currency/ConquerorsofWraeclast/MarakethBossBloodVial
+other	Bloodvial of Sevira	2DItems/Currency/ConquerorsofWraeclast/VampireBossBloodVial1
+other	Blue Mushroom	2DItems/QuestItems/MushroomBlue
+other	Boat Charter	2DItems/QuestItems/BoatCharterQuestItem
+other	Book of Regression	2DItems/QuestItems/RefundBookBandit
+other	Book of Regrets	2DItems/QuestItems/RefundBookBandit
+other	Book of Skill	2DItems/QuestItems/SkillBook
+other	Book of Specialisation	2DItems/QuestItems/Skillbooks/BileSoakedTome
+other	Book of Unique Knowledge I	2DItems/QuestItems/Skillbooks/UniqueAtlasSkillBook
+other	Book of Unique Knowledge II	2DItems/QuestItems/Skillbooks/UniqueAtlasSkillBook
+other	Book of Unique Knowledge III	2DItems/QuestItems/Skillbooks/UniqueAtlasSkillBook
+other	Book of Unique Knowledge IV	2DItems/QuestItems/Skillbooks/UniqueAtlasSkillBook
+other	Book of Unique Knowledge V	2DItems/QuestItems/Skillbooks/UniqueAtlasSkillBook
+other	Bound Fossil	2DItems/Currency/Delve/ResonatingFossil
+other	Breach Splinter	2DItems/Currency/Breach/BreachstoneSplinter
+other	Breachlord Sac	2DItems/QuestItems/BreachlordSac
+other	Breachstone	2DItems/Currency/Breach/Breachstone
+other	Brittle Arm	2DItems/Currency/Ritual/RitualRightHand
+other	Broken Circle Artifact	2DItems/Currency/Expedition/Rune16
+other	Bronze Key	2DItems/Currency/Sanctum/SanctumKeyBronze
+other	Burning Heart	2DItems/QuestItems/RattlecagesHeart
+other	Call of the Shadows	2DItems/Currency/Ritual/RitualEffigyPieces
+other	Candlemass' Essence	2DItems/QuestItems/MudBurrowerGift
+other	Carapace Catalyst	2DItems/Currency/Breach/BreachCatalystDefences
+other	Cartographer's Chisel	2DItems/Currency/CurrencyMapQuality
+other	Cartographer's Incubator	2DItems/Currency/Incubation/IncubationMaps
+other	Celestial Alloy	2DItems/Currency/Expedition2/Alloy4
+other	Celestial Armoursmith's Incubator	2DItems/Currency/Incubation/IncubationArmour
+other	Celestial Blacksmith's Incubator	2DItems/Currency/Incubation/IncubationWeapons
+other	Celestial Jeweller's Incubator	2DItems/Currency/Incubation/IncubationTrinkets
+other	Census Records	2DItems/QuestItems/Heist/CensusRecords
+other	Chance Shard	2DItems/Currency/CurrencyUpgradeToUniqueShard
+other	Chaos Orb	2DItems/Currency/CurrencyRerollRare
+other	Chaos Shard	2DItems/Currency/ChaosShard
+other	Charged Compass	2DItems/Currency/ChargedCompass
+other	Chayula's Breachstone	2DItems/Currency/Breach/BreachFragmentsChaos
+other	Chayula's Catalyst	2DItems/Currency/Breach/BreachCatalystChaos
+other	Chayula's Charged Breachstone	2DItems/Currency/Breach/ChayulasChargedBreachstone
+other	Chayula's Enriched Breachstone	2DItems/Currency/Breach/ChayulasEnrichedBreachstone
+other	Chayula's Flawless Breachstone	2DItems/Currency/Breach/ChayulasFlawlessBreachstone
+other	Chayula's Pure Breachstone	2DItems/Currency/Breach/ChayulasPureBreachstone
+other	Chilling Flux	2DItems/Currency/Expedition2/ArcaneFluxCold
+other	Chimeral Inscribed Ultimatum	2DItems/QuestItems/UltimatumTrialQuestItem
+other	Chromatic Orb	2DItems/Currency/CurrencyRerollSocketColours
+other	Cold Tattoo of Tasalio	2DItems/Currency/Tattoos/TattooInt01
+other	Comprehensive Scouting Report	2DItems/Currency/ScoutingReport
+other	Concentrated Liquid Fear	2DItems/Currency/DistilledEmotions/ConcentratedDistilledFear
+other	Concentrated Liquid Isolation	2DItems/Currency/DistilledEmotions/ConcentratedDistilledIsolation
+other	Concentrated Liquid Suffering	2DItems/Currency/DistilledEmotions/ConcentratedDistilledSuffering
+other	Confront Nashta	2DItems/QuestItems/Heist/HeistPrize6
+other	Contract: A Matter of Honour	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: A Mundane Sample	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Credit Where Credit's Due	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Disengagement	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Enoch's Remains	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Enoch's Whereabouts	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Finding Opal	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Findings for Fidium	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Flying False Colours	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Follow the Paper Trail	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Grocery List	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Hyrri's Gift	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Isla's Designs	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Isla's Prototypes	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Karst's Revenge	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Opal's Jewels	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Rational Tools	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Slaver's Revenge	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Stolen Lockpicks	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: The Admiral's Records	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: The Book of Jamanra	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: The Finest Costumes	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: The Nameless Play	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: The Negotiation	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: The Rescue	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: The Vinderi Bomb	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: The Wedding Dress	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Contract: Trial Run	2DItems/Currency/Heist/GenericNPCQuestContract
+other	Core Destabiliser	2DItems/Currency/IncursionCraftingOrbs/IncursionCoreDestabliser
+other	Corpse-snake Venom	2DItems/QuestItems/VenomVials
+other	Corroded Fossil	2DItems/Currency/Delve/CorrodedFossil
+other	Corrupt	2DItems/Currency/IncursionItemCorruption
+other	Corrupted Verisium	2DItems/Currency/Expedition2/PerfectVerisium
+other	Cosmic Reliquary Key	2DItems/Maps/ShaperFoil
+other	Count Lachlann's Ring	2DItems/QuestItems/OghamCountRing
+other	Cowardly Fate	2DItems/Currency/SoulCores/TrialmasterKey1
+other	Crackling Flux	2DItems/Currency/Expedition2/ArcaneFluxLightning
+other	Craicic Lure	2DItems/Currency/Bestiary/CurrencyCrabAspect
+other	Crescent Splinter	2DItems/Currency/Atlas/MavenKeyFragment
+other	Crest of the Elderslayers	2DItems/Maps/SirusFragmentComplete
+other	Crimson Copper	2DItems/Currency/ConquerorsofWraeclast/CrimsonCopper
+other	Crimson Iron	2DItems/Currency/ConquerorsofWraeclast/CrimsonIron
+other	Crimson Leather	2DItems/Currency/ConquerorsofWraeclast/CrimsonLeather
+other	Crimson Silver	2DItems/Currency/ConquerorsofWraeclast/CrimsonSilver
+other	Crusader's Exalted Orb	2DItems/Currency/Influence Exalts/CrusaderOrb
+other	Cryptic Key	2DItems/Currency/StrongboxSkeletonKey
+other	Crystalline Core of Knowledge I	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge II	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge III	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge IV	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge V	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge VI	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge VII	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge VIII	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge X	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge XI	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge XIII	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystalline Core of Knowledge XIV	2DItems/QuestItems/Skillbooks/SkillOrb
+other	Crystallised Corruption	2DItems/Currency/IncursionCraftingOrbs/IncursionCrystallisedCorruption
+other	Cyclonic Alloy	2DItems/Currency/Expedition2/ImbuedVerisium
+other	Deadly Fate	2DItems/Currency/SoulCores/TrialmasterKey2
+other	Decaying Reliquary Key	2DItems/Maps/ElderFoil
+other	Dedication to the Goddess	2DItems/Maps/LabyrinthHarvestInfused2
+other	Deft Fossil	2DItems/Currency/Delve/EnchantedFossil
+other	Delirious Scouting Report	2DItems/Currency/ScoutingReport
+other	Dense Fossil	2DItems/Currency/Delve/DenseFossil
+other	Depleted Mana Rune	2DItems/QuestItems/GrandManaRuneEmpty
+other	Deranging Book of Knowledge I	2DItems/QuestItems/Skillbooks/DeliriumAtlasSkillBook
+other	Deranging Book of Knowledge II	2DItems/QuestItems/Skillbooks/DeliriumAtlasSkillBook
+other	Deranging Book of Knowledge III	2DItems/QuestItems/Skillbooks/DeliriumAtlasSkillBook
+other	Deranging Book of Knowledge IV	2DItems/QuestItems/Skillbooks/DeliriumAtlasSkillBook
+other	Deregulation Scroll	2DItems/Currency/Harvest/HarbingerTokenHelm
+other	Dexterity Tattoo of Tawhoa	2DItems/Currency/Tattoos/TattooDex01
+other	Diluted Liquid Greed	2DItems/Currency/DistilledEmotions/DilutedDistilledGreed
+other	Diluted Liquid Guilt	2DItems/Currency/DistilledEmotions/DilutedDistilledGuilt
+other	Diluted Liquid Ire	2DItems/Currency/DistilledEmotions/DilutedDistilledIre
+other	Divine Orb	2DItems/Currency/CurrencyModValues
+other	Divine Vessel	2DItems/Maps/SinFlaskEmpty
+other	Diviner's Incubator	2DItems/Currency/Incubation/IncubationDivinationCards
+other	Draven's Memorial Key Piece	2DItems/QuestItems/GraveyardKeyBottom
+other	Dream Furnace	2DItems/QuestItems/Hellscape/DreamFurnaceQuestItem
+other	Drox's Crest	2DItems/Maps/WarlordFragment
+other	Eber's Key	2DItems/Maps/PaleCourt01
+other	Elder's Orb	2DItems/Currency/SuperShapersOrb
+other	Eldritch Chaos Orb	2DItems/Currency/EldritchChaosOrb
+other	Eldritch Exalted Orb	2DItems/Currency/EldritchExaltedOrb
+other	Eldritch Incubator	2DItems/Currency/Incubation/IncubationMaps
+other	Eldritch Orb of Annulment	2DItems/Currency/EldritchAnnulmentOrb
+other	Electroshock Scroll	2DItems/Currency/Harvest/HarbingerTokenSword
+other	Elegant Idol	2DItems/QuestItems/GoldIdol02
+other	Elevated Sextant	2DItems/Currency/AtlasRadiusTier4
+other	Empty Decanter Djinnus	2DItems/QuestItems/DjinnFlaskEmpty
+other	Enchanted Incubator	2DItems/Currency/Incubation/IncubationLabyrinth
+other	Engineer's Orb	2DItems/Currency/EngineersOrb
+other	Engineer's Shard	2DItems/Currency/EngineersShard
+other	Enkindling Orb	2DItems/Currency/Expedition/FlaskPlate
+other	Enoch's Tags	2DItems/QuestItems/Heist/MilitaryDogTags
+other	Esh's Breachstone	2DItems/Currency/Breach/BreachFragmentsLightning
+other	Esh's Catalyst	2DItems/Currency/Breach/BreachCatalystLightning
+other	Esh's Charged Breachstone	2DItems/Currency/Breach/EshsChargedBreachstone
+other	Esh's Enriched Breachstone	2DItems/Currency/Breach/EshsEnrichedBreachstone
+other	Esh's Flawless Breachstone	2DItems/Currency/Breach/EshsFlawlessBreachstone
+other	Esh's Pure Breachstone	2DItems/Currency/Breach/EshsPureBreachstone
+other	Essence of Abrasion	2DItems/Currency/Essence/PhysicalEssence
+other	Essence of Alacrity	2DItems/Currency/Essence/SpeedCasterEssence
+other	Essence of Battle	2DItems/Currency/Essence/AttackEssence
+other	Essence of Command	2DItems/Currency/Essence/AllyEssence
+other	Essence of Delirium	2DItems/Currency/Essence/CorruptedEssenceDelirium
+other	Essence of Electricity	2DItems/Currency/Essence/LightningEssence
+other	Essence of Enhancement	2DItems/Currency/Essence/DefencesEssence
+other	Essence of Flames	2DItems/Currency/Essence/FireEssence
+other	Essence of Grounding	2DItems/Currency/Essence/LightningResistanceEssence
+other	Essence of Haste	2DItems/Currency/Essence/SpeedEssence
+other	Essence of Horror	2DItems/Currency/Essence/CorruptedEssenceHorror
+other	Essence of Hysteria	2DItems/Currency/Essence/CorruptedEssenceHysteria
+other	Essence of Ice	2DItems/Currency/Essence/ColdEssence
+other	Essence of Insanity	2DItems/Currency/Essence/CorruptedEssenceInsanity
+other	Essence of Insulation	2DItems/Currency/Essence/FireResistanceEssence
+other	Essence of Opulence	2DItems/Currency/Essence/RarityResistanceEssence
+other	Essence of Ruin	2DItems/Currency/Essence/ChaosEssence
+other	Essence of Seeking	2DItems/Currency/Essence/CriticalEssence
+other	Essence of Sorcery	2DItems/Currency/Essence/CasterEssence
+other	Essence of Thawing	2DItems/Currency/Essence/ColdResistanceEssence
+other	Essence of the Abyss	2DItems/Currency/Essence/AbyssalEssence
+other	Essence of the Body	2DItems/Currency/Essence/LifeEssence
+other	Essence of the Breach	2DItems/Currency/Essence/BreachEssence
+other	Essence of the Infinite	2DItems/Currency/Essence/AttributeEssence
+other	Essence of the Mind	2DItems/Currency/Essence/ManaEssence
+other	Eternal Gold	2DItems/Currency/ConquerorsofWraeclast/PerfectVermilionGold
+other	Eternal Orb	2DItems/Currency/CurrencyImprintOrb
+other	Ever-healing Liver	2DItems/QuestItems/RegeneratingLiver
+other	Exalted Orb	2DItems/Currency/CurrencyAddModToRare
+other	Exalted Shard	2DItems/Currency/ExaltedShard
+other	Exceptional Eldritch Ember	2DItems/Currency/CleansingFireOrbRank4
+other	Exceptional Eldritch Ichor	2DItems/Currency/TangleOrbRank4
+other	Exceptional Idol	2DItems/QuestItems/GoldIdol03
+other	Exceptional Verisium	2DItems/Currency/Expedition2/PerfectVerisium
+other	Exotic Coinage	2DItems/Currency/Expedition/BarterRefreshCurrency
+other	Expansive Alloy	2DItems/Currency/Expedition2/StandardVerisium
+other	Expedition Logbook	2DItems/Currency/Expedition2/ExpeditionLogbook5
+other	Explorer's Scouting Report	2DItems/Currency/ScoutingReport
+other	Exquisite Idol	2DItems/QuestItems/GoldIdol01
+other	Faceted Fossil	2DItems/Currency/Delve/FacetedFossil
+other	Facetor's Lens	2DItems/Currency/CurrencyGemExperience
+other	Faded Crisis Fragment	2DItems/QuestItems/PinnacleKey2
+other	Farric Lure	2DItems/Currency/Bestiary/CurrencyCatAspect
+other	Fenumal Lure	2DItems/Currency/Bestiary/CurrencySpiderAspect
+other	Feral Incubator	2DItems/Currency/Incubation/IncubationBestiary
+other	Final Letter	2DItems/QuestItems/MarakethSuicideNote
+other	Fine Incubator	2DItems/Currency/Incubation/IncubationCurrency
+other	Fire Tattoo of Ngamahu	2DItems/Currency/Tattoos/TattooStr01
+other	Fleet Orders	2DItems/QuestItems/Heist/FleetOrders
+other	Flesh Catalyst	2DItems/Currency/Breach/BreachCatalystLife
+other	Flesh Compass	2DItems/QuestItems/FleshCompass
+other	Foreboding Incubator	2DItems/Currency/Incubation/IncubationHarbinger
+other	Forgotten Reliquary Key	2DItems/Maps/VenariusFoil
+other	Fossilised Incubator	2DItems/Currency/Incubation/IncubationFossils
+other	Founders Verisium	2DItems/Currency/Expedition2/PerfectVerisium
+other	Fractured Fossil	2DItems/Currency/Delve/FracturedFossil
+other	Fracturing Orb	2DItems/Currency/FracturingOrb
+other	Fracturing Shard	2DItems/Currency/FracturingOrbShard
+other	Fragment of Constriction	2DItems/Maps/AtlasMapGuardianHoly
+other	Fragment of Emptiness	2DItems/Maps/UberElder02
+other	Fragment of Enslavement	2DItems/Maps/AtlasMapGuardianFire
+other	Fragment of Eradication	2DItems/Maps/AtlasMapGuardianLightning
+other	Fragment of Knowledge	2DItems/Maps/UberElder04
+other	Fragment of Purification	2DItems/Maps/AtlasMapGuardianChaos
+other	Fragment of Shape	2DItems/Maps/UberElder03
+other	Fragment of Terror	2DItems/Maps/UberElder01
+other	Fragment of the Chimera	2DItems/Maps/AtlasMaps/FragmentChimera
+other	Fragment of the Hydra	2DItems/Maps/AtlasMaps/FragmentHydra
+other	Fragment of the Minotaur	2DItems/Maps/AtlasMaps/FragmentMinotaur
+other	Fragment of the Phoenix	2DItems/Maps/AtlasMaps/FragmentPhoenix
+other	Fragmentation Scroll	2DItems/Currency/Harvest/HarbingerTokenQuiver
+other	Fragmented Incubator	2DItems/Currency/Incubation/IncubationFragments
+other	Frayed Cloth	2DItems/Currency/Ritual/RitualLeftHandDecor
+other	Frayed Map Piece	2DItems/QuestItems/TreasureMapFragments3
+other	Frigid Fossil	2DItems/Currency/Delve/AmberFang
+other	Full Decanter Djinnus	2DItems/QuestItems/DjinnFlaskFull
+other	Fumarole Tar	2DItems/QuestItems/Heist/FumaroleTar
+other	Fundamental Fossil	2DItems/Currency/Delve/EncrustedFossil
+other	Gas Filled Bladder	2DItems/QuestItems/RuneSpikes
+other	Gembloom Skull	2DItems/QuestItems/CrystalSkull_Spirit_01a
+other	Gemcrust Skull	2DItems/QuestItems/CrystalSkull_Spirit_02b
+other	Gemcutter's Incubator	2DItems/Currency/Incubation/IncubationGems
+other	Gemcutter's Prism	2DItems/Currency/CurrencyGemQuality
+other	Gemrot Skull	2DItems/QuestItems/CrystalSkull_Spirit_02a
+other	Geomancer's Incubator	2DItems/Currency/Incubation/IncubationArmour
+other	Gift to the Goddess	2DItems/Maps/LabyrinthHarvestInfused1
+other	Gilded Abyss Scarab	2DItems/Currency/Scarabs/GreaterScarabAbyss
+other	Gilded Ambush Scarab	2DItems/Currency/Scarabs/GreaterScarabStrongboxes
+other	Gilded Bestiary Scarab	2DItems/Currency/Scarabs/GreaterScarabBeasts
+other	Gilded Blight Scarab	2DItems/Currency/Scarabs/GreaterScarabBlight
+other	Gilded Breach Scarab	2DItems/Currency/Scarabs/GreaterScarabBreach
+other	Gilded Cartography Scarab	2DItems/Currency/Scarabs/GreaterScarabMaps
+other	Gilded Divination Scarab	2DItems/Currency/Scarabs/GreaterScarabDivination
+other	Gilded Elder Scarab	2DItems/Currency/Scarabs/GreaterScarabElder
+other	Gilded Expedition Scarab	2DItems/Currency/Scarabs/GreaterScarabExpedition
+other	Gilded Fossil	2DItems/Currency/Delve/SanctifiedFossil
+other	Gilded Harbinger Scarab	2DItems/Currency/Scarabs/GreaterScarabHarbingers
+other	Gilded Legion Scarab	2DItems/Currency/Scarabs/GreaterScarabLegion
+other	Gilded Metamorph Scarab	2DItems/Currency/Scarabs/GreaterScarabMetamorph
+other	Gilded Reliquary Scarab	2DItems/Currency/Scarabs/GreaterScarabUnique
+other	Gilded Shaper Scarab	2DItems/Currency/Scarabs/GreaterScarabShaper
+other	Gilded Sulphite Scarab	2DItems/Currency/Scarabs/GreaterScarabSulphite
+other	Gilded Torment Scarab	2DItems/Currency/Scarabs/GreaterScarabTorment
+other	Glassblower's Bauble	2DItems/Currency/CurrencyFlaskQuality
+other	Glorious Idol	2DItems/QuestItems/GoldIdol03
+other	Glyphic Fossil	2DItems/Currency/Delve/GlyphicFossil
+other	Gnawed Collarbone	2DItems/Currency/Abyss/GnawedClavicle
+other	Gnawed Jawbone	2DItems/Currency/Abyss/GnawedJawbone
+other	Gnawed Rib	2DItems/Currency/Abyss/GnawedRibs
+other	Gold	2DItems/Currency/Ruthless/CoinPileTier2
+other	Gold Key	2DItems/Currency/Sanctum/SanctumKeyGold
+other	Golden Emblem	2DItems/QuestItems/DoryaniGoldIdol04
+other	Golden Idol	2DItems/QuestItems/GoldIdol01
+other	Golden Vulture Feather	2DItems/Currency/CurrencyRhoaFeather
+other	Grand Eldritch Ember	2DItems/Currency/CleansingFireOrbRank3
+other	Grand Eldritch Ichor	2DItems/Currency/TangleOrbRank3
+other	Grand Idol	2DItems/QuestItems/GoldIdol02
+other	Greater Chaos Orb	2DItems/Currency/CurrencyRerollRare
+other	Greater Eldritch Ember	2DItems/Currency/CleansingFireOrbRank2
+other	Greater Eldritch Ichor	2DItems/Currency/TangleOrbRank2
+other	Greater Essence of Abrasion	2DItems/Currency/Essence/GreaterPhysicalEssence
+other	Greater Essence of Alacrity	2DItems/Currency/Essence/GreaterSpeedCasterEssence
+other	Greater Essence of Battle	2DItems/Currency/Essence/GreaterAttackEssence
+other	Greater Essence of Command	2DItems/Currency/Essence/GreaterAllyEssence
+other	Greater Essence of Electricity	2DItems/Currency/Essence/GreaterLightningEssence
+other	Greater Essence of Enhancement	2DItems/Currency/Essence/GreaterDefencesEssence
+other	Greater Essence of Flames	2DItems/Currency/Essence/GreaterFireEssence
+other	Greater Essence of Grounding	2DItems/Currency/Essence/GreaterLightningResistanceEssence
+other	Greater Essence of Haste	2DItems/Currency/Essence/GreaterSpeedEssence
+other	Greater Essence of Ice	2DItems/Currency/Essence/GreaterColdEssence
+other	Greater Essence of Insulation	2DItems/Currency/Essence/GreaterFireResistanceEssence
+other	Greater Essence of Opulence	2DItems/Currency/Essence/GreaterRarityResistanceEssence
+other	Greater Essence of Ruin	2DItems/Currency/Essence/GreaterChaosEssence
+other	Greater Essence of Seeking	2DItems/Currency/Essence/GreaterCriticalEssence
+other	Greater Essence of Sorcery	2DItems/Currency/Essence/GreaterCasterEssence
+other	Greater Essence of Thawing	2DItems/Currency/Essence/GreaterColdResistanceEssence
+other	Greater Essence of the Body	2DItems/Currency/Essence/GreaterLifeEssence
+other	Greater Essence of the Infinite	2DItems/Currency/Essence/GreaterAttributeEssence
+other	Greater Essence of the Mind	2DItems/Currency/Essence/GreaterManaEssence
+other	Greater Exalted Orb	2DItems/Currency/CurrencyAddModToRare
+other	Greater Jeweller's Orb	2DItems/Currency/CurrencyRerollSocketNumbers02
+other	Greater Orb of Augmentation	2DItems/Currency/CurrencyAddModToMagic
+other	Greater Orb of Transmutation	2DItems/Currency/CurrencyUpgradeToMagic
+other	Greater Regal Orb	2DItems/Currency/CurrencyUpgradeMagicToRare
+other	Green Mushroom	2DItems/QuestItems/MushroomGreen
+other	Haemocombustion Scroll	2DItems/Currency/Harvest/HarbingerTokenStaff
+other	Half-Digested Sulphite	2DItems/QuestItems/HalfDigestedRock
+other	Hapihapi's Charm	2DItems/QuestItems/Heist/KaruiCharm
+other	Harbinger's Orb	2DItems/Currency/HarbingerOrb
+other	Harbinger's Shard	2DItems/Currency/HarbingerShard
+other	Head of the King	2DItems/QuestItems/KingoftheMistHead
+other	Head of the Winter Wolf	2DItems/QuestItems/CroneWolfHead
+other	Hinekora's Lock	2DItems/Currency/HinekorasLock
+other	Hollow Fossil	2DItems/Currency/Delve/AmberEye
+other	Horizon Shard	2DItems/Currency/HorizonShard
+other	Humming Pearl	2DItems/QuestItems/ClamshellPearlQuestItem
+other	Hunter's Exalted Orb	2DItems/Currency/Influence Exalts/BasiliskOrb
+other	Icy Tusks	2DItems/QuestItems/YetiTusksQuestItem
+other	Idol of Estazunti	2DItems/QuestItems/VaalGoldenFigureKey
+other	Ignagduk's Ghastly Spear	2DItems/QuestItems/CarverBogBroomstick
+other	Imprint	2DItems/Currency/CurrencyImprint
+other	Imprinted Bestiary Orb	2DItems/Currency/BestiaryOrbFull
+other	Incandescent Invitation	2DItems/Currency/CleansingFireOrbRank5
+other	Incurable Hide	2DItems/Currency/ConquerorsofWraeclast/RefinedScarletHide
+other	Influenced Scouting Report	2DItems/Currency/ScoutingReport
+other	Infused Engineer's Orb	2DItems/Currency/InfusedEngineersOrb
+other	Infused Incubator	2DItems/Currency/Incubation/IncubationEssence
+other	Infused Mana Rune	2DItems/QuestItems/GrandManaRuneCharged
+other	Instilling Orb	2DItems/Currency/Expedition/FlaskInjector
+other	Intelligence Tattoo of Tasalio	2DItems/Currency/Tattoos/TattooInt01
+other	Inya's Key	2DItems/Maps/PaleCourt03
+other	Jade Kiwi Feather	2DItems/Currency/CurrencyRhoaFeather
+other	Jagged Fossil	2DItems/Currency/Delve/JaggedFossil
+other	Jamanra, the Legendary Warrior	2DItems/QuestItems/Heist/HeistPrize6
+other	Journey to the East	2DItems/Currency/Expedition2/LoreweaveLogbook
+other	Journeyman Cartographer's Seal	2DItems/Currency/SealYellow
+other	Kabala Clan Relic	2DItems/QuestItems/MedallionSerpentHalf
+other	Kalguuran Incubator	2DItems/Currency/Incubation/IncubationExpedition
+other	Kamasa's Orb of Sacrifice	2DItems/Currency/IncursionCraftingOrbs/IncursionCorruptionOrb3
+other	Kaom's Lesson	2DItems/QuestItems/SharkFinKaomTotem
+other	Karst's Lockpicks	2DItems/QuestItems/Heist/LockpickSet
+other	Key to Decay	2DItems/Maps/ElderComplete
+other	Key to the Crucible	2DItems/Maps/ShaperComplete
+other	Knight's Sword	2DItems/QuestItems/KnightGraveSword
+other	Kopec's Orb of Sacrifice	2DItems/Currency/IncursionCraftingOrbs/IncursionCorruptionOrb2
+other	Krutog's Lip Plate	2DItems/QuestItems/LipDisk
+other	Kulemak's Invitation	2DItems/Currency/KulemaksInvitation
+other	Large Soul Core	2DItems/QuestItems/VaalBossGem
+other	Lesser Eldritch Ember	2DItems/Currency/CleansingFireOrbRank1
+other	Lesser Eldritch Ichor	2DItems/Currency/TangleOrbRank1
+other	Lesser Essence of Abrasion	2DItems/Currency/Essence/PhysicalEssenceLesser
+other	Lesser Essence of Alacrity	2DItems/Currency/Essence/SpeedCasterEssenceLesser
+other	Lesser Essence of Battle	2DItems/Currency/Essence/AttackEssenceLesser
+other	Lesser Essence of Command	2DItems/Currency/Essence/AllyEssenceLesser
+other	Lesser Essence of Electricity	2DItems/Currency/Essence/LightningEssenceLesser
+other	Lesser Essence of Enhancement	2DItems/Currency/Essence/DefencesEssenceLesser
+other	Lesser Essence of Flames	2DItems/Currency/Essence/FireEssenceLesser
+other	Lesser Essence of Grounding	2DItems/Currency/Essence/LightningResistanceEssenceLesser
+other	Lesser Essence of Haste	2DItems/Currency/Essence/SpeedEssenceLesser
+other	Lesser Essence of Ice	2DItems/Currency/Essence/ColdEssenceLesser
+other	Lesser Essence of Insulation	2DItems/Currency/Essence/FireResistanceEssenceLesser
+other	Lesser Essence of Opulence	2DItems/Currency/Essence/RarityResistanceEssenceLesser
+other	Lesser Essence of Ruin	2DItems/Currency/Essence/ChaosEssenceLesser
+other	Lesser Essence of Seeking	2DItems/Currency/Essence/CriticalEssenceLesser
+other	Lesser Essence of Sorcery	2DItems/Currency/Essence/CasterEssenceLesser
+other	Lesser Essence of Thawing	2DItems/Currency/Essence/ColdResistanceEssenceLesser
+other	Lesser Essence of the Body	2DItems/Currency/Essence/LifeEssenceLesser
+other	Lesser Essence of the Infinite	2DItems/Currency/Essence/AttributeEssenceLesser
+other	Lesser Essence of the Mind	2DItems/Currency/Essence/ManaEssenceLesser
+other	Lesser Jeweller's Orb	2DItems/Currency/CurrencyRerollSocketNumbers01
+other	Lightless Book of Knowledge I	2DItems/QuestItems/Skillbooks/AbyssAtlasSkillBook
+other	Lightless Book of Knowledge II	2DItems/QuestItems/Skillbooks/AbyssAtlasSkillBook
+other	Lightless Book of Knowledge III	2DItems/QuestItems/Skillbooks/AbyssAtlasSkillBook
+other	Lightless Book of Knowledge IV	2DItems/QuestItems/Skillbooks/AbyssAtlasSkillBook
+other	Lightning Tattoo of Tawhoa	2DItems/Currency/Tattoos/TattooDex01
+other	Liquid Despair	2DItems/Currency/DistilledEmotions/DistilledDespair
+other	Liquid Disgust	2DItems/Currency/DistilledEmotions/DistilledDisgust
+other	Liquid Envy	2DItems/Currency/DistilledEmotions/DistilledEnvy
+other	Liquid Paranoia	2DItems/Currency/DistilledEmotions/DistilledParanoia
+other	Liquid Verisium	2DItems/Currency/Expedition2/LiquidMetalVerisium
+other	Lucent Fossil	2DItems/Currency/Delve/LucentFossil
+other	Luminous Astrolabe	2DItems/QuestItems/LuminousAstrolabe
+other	Maddening Incubator	2DItems/Currency/Incubation/IncubationDelirium
+other	Maddening Object	2DItems/Maps/UberElderComplete
+other	Maggot Husk	2DItems/QuestItems/HuskOfMaggots
+other	Makoru's Logbook	2DItems/Currency/Expedition2/ExpeditionLogbook3
+other	Mark of Silas	2DItems/Currency/ConquerorsofWraeclast/BloodmoonCurrencyItem
+other	Master Cartographer's Seal	2DItems/Currency/SealRed
+other	Master Key	2DItems/QuestItems/KeyBronze
+other	Mastodon Tusks	2DItems/QuestItems/MastodonTusks
+other	Maven's Invitation: Glennach Cairns	2DItems/Currency/Atlas/ProvingGroundGlennachCairns1
+other	Maven's Invitation: Haewark Hamlet	2DItems/Currency/Atlas/ProvingGroundHaewarkHamlet1
+other	Maven's Invitation: Lex Ejoris	2DItems/Currency/Atlas/ProvingGroundLexEjoras1
+other	Maven's Invitation: Lex Proxima	2DItems/Currency/Atlas/ProvingGroundLexProxima1
+other	Maven's Invitation: Lira Arthain	2DItems/Currency/Atlas/ProvingGroundLiraArthain1
+other	Maven's Invitation: New Vastir	2DItems/Currency/Atlas/ProvingGroundNewVastir1
+other	Maven's Invitation: The Atlas	2DItems/Currency/Atlas/ProvingGroundHaewarkHamlet1
+other	Maven's Invitation: Tirn's End	2DItems/Currency/Atlas/ProvingGroundTirnsEnd1
+other	Maven's Invitation: Valdo's Rest	2DItems/Currency/Atlas/ProvingGroundValdosRest1
+other	Medved's Boon	2DItems/Currency/Expedition2/EndgameQuestRune4
+other	Medved's Crest of the Circle	2DItems/Currency/Expedition2/UhtredCrest
+other	Medved's Saga	2DItems/Currency/Expedition2/SpecialExpeditionPage3
+other	Memory Fragment I	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment II	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment III	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment IV	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment IX	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment V	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment VI	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment VII	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment VIII	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment X	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment XI	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment XII	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment XIII	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment XIV	2DItems/QuestItems/ShaperFragment
+other	Memory Fragment XV	2DItems/QuestItems/ShaperFragment
+other	Merveil's Wedding Dress	2DItems/QuestItems/Heist/MerveilsWeddingDress
+other	Metallic Fossil	2DItems/Currency/Delve/MetallicFossil
+other	Mirror Shard	2DItems/Currency/MirrorShard
+other	Mirror of Kalandra	2DItems/Currency/CurrencyDuplicate
+other	Mist-shrouded Tome	2DItems/QuestItems/Skillbooks/BileSoakedTome
+other	Molten One's Gift	2DItems/QuestItems/CrystalTitan
+other	Morphing Incubator	2DItems/Currency/Incubation/IncubationMetamorph
+other	Mortal Grief	2DItems/Maps/UberVaal04
+other	Mortal Hope	2DItems/Maps/UberVaal02
+other	Mortal Ignorance	2DItems/Maps/UberVaal03
+other	Mortal Rage	2DItems/Maps/UberVaal01
+other	Mortal Set	2DItems/Maps/UberVaalComplete
+other	Mossy Arm	2DItems/Currency/Ritual/RitualLeftHand
+other	Mutated Verisium	2DItems/Currency/Expedition2/PerfectVerisium
+other	Mysterious Incubator	2DItems/Currency/Incubation/IncubationGeneric
+other	Mysterious Vial	2DItems/QuestItems/DjinnFlaskFull
+other	Mystic Alloy	2DItems/Currency/Expedition2/CelestialVerisium
+other	Nashta's War Journal	2DItems/QuestItems/Heist/NashtasWarJournal
+other	Necromancy Net	2DItems/Currency/Necronet
+other	Necrotic Catalyst	2DItems/Currency/Breach/BreachCatalystNecrotic
+other	Negotiate with the Client	2DItems/QuestItems/Heist/HeistPrize6
+other	Neural Catalyst	2DItems/Currency/Breach/BreachCatalystMana
+other	Obscured Incubator	2DItems/Currency/Incubation/IncubationBreach
+other	Offering to the Goddess	2DItems/Maps/Labyrinth
+other	Oil Extractor	2DItems/Currency/Oils/IchorExtractor
+other	Olroth's Boon	2DItems/Currency/Expedition2/EndgameQuestRune1
+other	Olroth's Crest of the Sun	2DItems/Currency/Expedition2/OlrothCrest
+other	Olroth's Logbook	2DItems/Currency/Expedition2/ExpeditionLogbook1
+other	Olroth's Reliquary Key	2DItems/Maps/TwilightOrderReliquaryKeyExpedition
+other	Olroth's Saga	2DItems/Currency/Expedition2/SpecialExpeditionPage1
+other	Omen of Abyssal Echoes	2DItems/Currency/Omens/OmenOnAbyssRerollOptions
+other	Omen of Amelioration	2DItems/Currency/Omens/VoodooOmens3Blue
+other	Omen of Answered Prayers	2DItems/Currency/Omens/VoodooOmens4Blue
+other	Omen of Bartering	2DItems/Currency/Omens/OmenSellVendorRandomise
+other	Omen of Catalysing Exaltation	2DItems/Currency/Omens/OmenOnExaltConsumeQuality
+other	Omen of Chance	2DItems/Currency/Omens/OmenOnChanceNotDestroy
+other	Omen of Chaotic Effectiveness	2DItems/Currency/Omens/OmenOnChaosMapMonsterEffectiveness
+other	Omen of Chaotic Monsters	2DItems/Currency/Omens/OmenOnChaosMapItemQuantity
+other	Omen of Chaotic Quantity	2DItems/Currency/Omens/OmenOnChaosMapPackSize
+other	Omen of Chaotic Rarity	2DItems/Currency/Omens/OmenOnChaosMapItemRarity
+other	Omen of Corruption	2DItems/Currency/Omens/VoodooOmens3Red
+other	Omen of Dextral Alchemy	2DItems/Currency/Omens/VoodooOmens2Green
+other	Omen of Dextral Annulment	2DItems/Currency/Omens/VoodooOmens3Purple
+other	Omen of Dextral Coronation	2DItems/Currency/Omens/VoodooOmens2Red
+other	Omen of Dextral Crystallisation	2DItems/Currency/Omens/OmenOnPerfectEssenceSuffix
+other	Omen of Dextral Erasure	2DItems/Currency/Omens/VoodooOmens3Dark
+other	Omen of Dextral Exaltation	2DItems/Currency/Omens/VoodooOmens3Yellow
+other	Omen of Dextral Necromancy	2DItems/Currency/Omens/OmenOnAbyssAddSuffixes
+other	Omen of Gambling	2DItems/Currency/Omens/OmenGambleNoGoldCost
+other	Omen of Greater Annulment	2DItems/Currency/Omens/VoodooOmens1Purple
+other	Omen of Greater Exaltation	2DItems/Currency/Omens/VoodooOmens1Yellow
+other	Omen of Homogenising Coronation	2DItems/Currency/Omens/OmenOnRegalAddExistingModType
+other	Omen of Homogenising Exaltation	2DItems/Currency/Omens/OmenOnExaltAddExistingModType
+other	Omen of Light	2DItems/Currency/Omens/OmenOnAnnulRemoveAbyssMod
+other	Omen of Putrefaction	2DItems/Currency/Omens/OmenOnAbyssVeilAllAndCorrupt
+other	Omen of Recombination	2DItems/Currency/Omens/OmenSellVendorRandomise
+other	Omen of Refreshment	2DItems/Currency/Omens/VoodooOmens1Blue
+other	Omen of Reinforcements	2DItems/Currency/Omens/VoodooOmens4Purple
+other	Omen of Resurgence	2DItems/Currency/Omens/VoodooOmens2Blue
+other	Omen of Sanctification	2DItems/Currency/Omens/OmenOnDivineSanctify
+other	Omen of Secret Compartments	2DItems/Currency/Omens/VoodooOmens4Dark
+other	Omen of Sinistral Alchemy	2DItems/Currency/Omens/VoodooOmens1Green
+other	Omen of Sinistral Annulment	2DItems/Currency/Omens/VoodooOmens2Purple
+other	Omen of Sinistral Coronation	2DItems/Currency/Omens/VoodooOmens1Red
+other	Omen of Sinistral Crystallisation	2DItems/Currency/Omens/OmenOnPerfectEssencePrefix
+other	Omen of Sinistral Erasure	2DItems/Currency/Omens/VoodooOmens2Dark
+other	Omen of Sinistral Exaltation	2DItems/Currency/Omens/VoodooOmens2Yellow
+other	Omen of Sinistral Necromancy	2DItems/Currency/Omens/OmenOnAbyssAddPrefixes
+other	Omen of Whittling	2DItems/Currency/Omens/VoodooOmens1Dark
+other	Omen of the Ancients	2DItems/Currency/Omens/OmenOnChanceAncientOrb
+other	Omen of the Blackblooded	2DItems/Currency/Omens/OmenOnAbyssGuarenteedLichTypeMod3
+other	Omen of the Blessed	2DItems/Currency/Omens/OmenOnDivineRerollImplicits
+other	Omen of the Hunt	2DItems/Currency/Omens/VoodooOmens4Green
+other	Omen of the Liege	2DItems/Currency/Omens/OmenOnAbyssGuarenteedLichTypeMod2
+other	Omen of the Sovereign	2DItems/Currency/Omens/OmenOnAbyssGuarenteedLichTypeMod1
+other	Operative's Scouting Report	2DItems/Currency/ScoutingReport
+other	Orb of Alchemy	2DItems/Currency/CurrencyUpgradeToRare
+other	Orb of Alteration	2DItems/Currency/CurrencyRerollMagic
+other	Orb of Annulment	2DItems/Currency/AnnullOrb
+other	Orb of Augmentation	2DItems/Currency/CurrencyAddModToMagic
+other	Orb of Binding	2DItems/Currency/BindingOrb
+other	Orb of Chance	2DItems/Currency/CurrencyUpgradeToUnique
+other	Orb of Conflict	2DItems/Currency/ConflictOrbRank1
+other	Orb of Dominance	2DItems/Currency/MavenOrb
+other	Orb of Extraction	2DItems/Currency/IncursionCraftingOrbs/IncursionSocketableExtractorCurrency
+other	Orb of Fusing	2DItems/Currency/CurrencyRerollSocketLinks
+other	Orb of Horizons	2DItems/Currency/HorizonOrb
+other	Orb of Regret	2DItems/Currency/CurrencyPassiveSkillRefund
+other	Orb of Scouring	2DItems/Currency/CurrencyConvertToNormal
+other	Orb of Transmutation	2DItems/Currency/CurrencyUpgradeToMagic
+other	Orb of Unmaking	2DItems/Currency/RegretOrb
+other	Order Artifact	2DItems/Currency/Expedition/Rune13
+other	Origin Core	2DItems/Currency/PrecursorSeedEggCombined
+other	Origin Cradle	2DItems/Currency/PrecursorEgg
+other	Origin Spark	2DItems/Currency/PrecursorSeed
+other	Ornate Incubator	2DItems/Currency/Incubation/IncubationCurrency
+other	Otherworldly Book of Knowledge I	2DItems/QuestItems/Skillbooks/BreachAtlasSkillBook
+other	Otherworldly Book of Knowledge II	2DItems/QuestItems/Skillbooks/BreachAtlasSkillBook
+other	Otherworldly Book of Knowledge III	2DItems/QuestItems/Skillbooks/BreachAtlasSkillBook
+other	Otherworldly Book of Knowledge IV	2DItems/QuestItems/Skillbooks/BreachAtlasSkillBook
+other	Otherworldly Incubator	2DItems/Currency/Incubation/IncubationMaps
+other	Otherworldly Scouting Report	2DItems/Currency/ScoutingReport
+other	Oubliette Reliquary Key	2DItems/Maps/SirusFoil
+other	Pale Court Set	2DItems/Maps/PaleCourtComplete
+other	Perandus Coin	2DItems/Currency/CurrencyCoin
+other	Perfect Chaos Orb	2DItems/Currency/CurrencyRerollRare
+other	Perfect Essence of Abrasion	2DItems/Currency/Essence/PhysicalEssencePerfect
+other	Perfect Essence of Alacrity	2DItems/Currency/Essence/SpeedCasterEssencePerfect
+other	Perfect Essence of Battle	2DItems/Currency/Essence/AttackEssencePerfect
+other	Perfect Essence of Command	2DItems/Currency/Essence/AllyEssencePerfect
+other	Perfect Essence of Electricity	2DItems/Currency/Essence/LightningEssencePerfect
+other	Perfect Essence of Enhancement	2DItems/Currency/Essence/DefencesEssencePerfect
+other	Perfect Essence of Flames	2DItems/Currency/Essence/FireEssencePerfect
+other	Perfect Essence of Grounding	2DItems/Currency/Essence/LightningResistanceEssencePerfect
+other	Perfect Essence of Haste	2DItems/Currency/Essence/SpeedEssencePerfect
+other	Perfect Essence of Ice	2DItems/Currency/Essence/ColdEssencePerfect
+other	Perfect Essence of Insulation	2DItems/Currency/Essence/FireResistanceEssencePerfect
+other	Perfect Essence of Opulence	2DItems/Currency/Essence/RarityResistanceEssencePerfect
+other	Perfect Essence of Ruin	2DItems/Currency/Essence/ChaosEssencePerfect
+other	Perfect Essence of Seeking	2DItems/Currency/Essence/CriticalEssencePerfect
+other	Perfect Essence of Sorcery	2DItems/Currency/Essence/CasterEssencePerfect
+other	Perfect Essence of Thawing	2DItems/Currency/Essence/ColdResistanceEssencePerfect
+other	Perfect Essence of the Body	2DItems/Currency/Essence/LifeEssencePerfect
+other	Perfect Essence of the Infinite	2DItems/Currency/Essence/AttributeEssencePerfect
+other	Perfect Essence of the Mind	2DItems/Currency/Essence/ManaEssencePerfect
+other	Perfect Exalted Orb	2DItems/Currency/CurrencyAddModToRare
+other	Perfect Flux	2DItems/Currency/Expedition2/ExpeditionGemCurrencyPowerful
+other	Perfect Fossil	2DItems/Currency/Delve/PerfectFossil
+other	Perfect Jeweller's Orb	2DItems/Currency/CurrencyRerollSocketNumbers03
+other	Perfect Orb of Augmentation	2DItems/Currency/CurrencyAddModToMagic
+other	Perfect Orb of Transmutation	2DItems/Currency/CurrencyUpgradeToMagic
+other	Perfect Regal Orb	2DItems/Currency/CurrencyUpgradeMagicToRare
+other	Petition Splinter	2DItems/Currency/Ritual/NewRitualSplinter
+other	Pile of Inexplicable Junk	2DItems/QuestItems/Heist/CrateofPrototypes
+other	Plucked Eyeballs	2DItems/QuestItems/ScourgeEyes
+other	Poisoned Lockpick	2DItems/QuestItems/Heist/SingleLockpick
+other	Polaric Invitation	2DItems/Currency/CleansingFireOrbRank0
+other	Polished Abyss Scarab	2DItems/Currency/Scarabs/NormalScarabAbyss
+other	Polished Ambush Scarab	2DItems/Currency/Scarabs/NormalScarabStrongboxes
+other	Polished Bestiary Scarab	2DItems/Currency/Scarabs/NormalScarabBeasts
+other	Polished Blight Scarab	2DItems/Currency/Scarabs/NormalScarabBlight
+other	Polished Breach Scarab	2DItems/Currency/Scarabs/NormalScarabBreach
+other	Polished Cartography Scarab	2DItems/Currency/Scarabs/NormalScarabMaps
+other	Polished Divination Scarab	2DItems/Currency/Scarabs/NormalScarabDivination
+other	Polished Elder Scarab	2DItems/Currency/Scarabs/NormalScarabElder
+other	Polished Expedition Scarab	2DItems/Currency/Scarabs/NormalScarabExpedition
+other	Polished Harbinger Scarab	2DItems/Currency/Scarabs/NormalScarabHarbingers
+other	Polished Legion Scarab	2DItems/Currency/Scarabs/NormalScarabLegion
+other	Polished Metamorph Scarab	2DItems/Currency/Scarabs/NormalScarabMetamorph
+other	Polished Reliquary Scarab	2DItems/Currency/Scarabs/NormalScarabUnique
+other	Polished Shaper Scarab	2DItems/Currency/Scarabs/NormalScarabShaper
+other	Polished Sulphite Scarab	2DItems/Currency/Scarabs/NormalScarabSulphite
+other	Polished Torment Scarab	2DItems/Currency/Scarabs/NormalScarabTorment
+other	Portal Scroll	2DItems/Currency/CurrencyPortal
+other	Potent Liquid Contempt	2DItems/Currency/DistilledEmotions/UniqueBeastEmotion
+other	Potent Liquid Ferocity	2DItems/Currency/DistilledEmotions/UniqueConstructsEmotion
+other	Potent Liquid Melancholy	2DItems/Currency/DistilledEmotions/UniqueHumansEmotion
+other	Preserved Collarbone	2DItems/Currency/Abyss/PreservedCalvicle
+other	Preserved Cranium	2DItems/Currency/Abyss/PreservedCranium
+other	Preserved Jawbone	2DItems/Currency/Abyss/PreservedJawbone
+other	Preserved Rib	2DItems/Currency/Abyss/PreservedRibs
+other	Preserved Vertebrae	2DItems/Currency/Abyss/PreservedSpine
+other	Primal Crystallised Lifeforce	2DItems/Currency/Harvest/PrimalLifeforce
+other	Primal Incubator	2DItems/Currency/Incubation/IncubationTalismans
+other	Primary Calamity Fragment	2DItems/QuestItems/UberPinnacleKey1
+other	Prime Regrading Lens	2DItems/Currency/AlternateSkillGemCurrency
+other	Prime Sextant	2DItems/Currency/AtlasRadiusTier2
+other	Prismatic Alloy	2DItems/Currency/Expedition2/SovereignVerisium
+other	Prismatic Fossil	2DItems/Currency/Delve/PrismaticFossil
+other	Pristine Fossil	2DItems/Currency/Delve/PristineFossil
+other	Prophecy	2DItems/Currency/ProphecyOrbRed
+other	Protective Alloy	2DItems/Currency/Expedition2/ImpureVerisium
+other	Ragged Cloth	2DItems/Currency/Ritual/RitualRightHandDecor
+other	Ragged Map Piece	2DItems/QuestItems/TreasureMapFragments4
+other	Rainbow Toucan Feather	2DItems/Currency/CurrencyRhoaFeather
+other	Rakiata's Lesson	2DItems/QuestItems/SharkFinRakiataTotem
+other	Rangeen's Barya	2DItems/Currency/Sanctum/BalbalaCoinVariant
+other	Raven's Reflection	2DItems/Maps/TangamazuKey
+other	Raw Bloodstone	2DItems/Currency/ConquerorsofWraeclast/RawBloodstone
+other	Reaver Catalyst	2DItems/Currency/Breach/BreachCatalystAttack
+other	Red Mushroom	2DItems/QuestItems/MushroomRed
+other	Red Packet	2DItems/Currency/TencentFirstAnniversary
+other	Redeemer's Exalted Orb	2DItems/Currency/Influence Exalts/EyrieOrb
+other	Refined Adaptive Catalyst	2DItems/Currency/Breach/JewelCatalystAttribute
+other	Refined Carapace Catalyst	2DItems/Currency/Breach/JewelCatalystDefences
+other	Refined Chayula's Catalyst	2DItems/Currency/Breach/JewelCatalystChaos
+other	Refined Esh's Catalyst	2DItems/Currency/Breach/JewelCatalystLightning
+other	Refined Flesh Catalyst	2DItems/Currency/Breach/JewelCatalystLife
+other	Refined Necrotic Catalyst	2DItems/Currency/Breach/JewelCatalystNecrotic
+other	Refined Neural Catalyst	2DItems/Currency/Breach/JewelCatalystMana
+other	Refined Reaver Catalyst	2DItems/Currency/Breach/JewelCatalystAttack
+other	Refined Sibilant Catalyst	2DItems/Currency/Breach/JewelCatalystCaster
+other	Refined Skittering Catalyst	2DItems/Currency/Breach/JewelCatalystSpeed
+other	Refined Tul's Catalyst	2DItems/Currency/Breach/JewelCatalystCold
+other	Refined Uul-Netol's Catalyst	2DItems/Currency/Breach/JewelCatalystPhysical
+other	Refined Xoph's Catalyst	2DItems/Currency/Breach/JewelCatalystFire
+other	Reforging Hammer	2DItems/QuestItems/ReforgingHammer
+other	Regal Orb	2DItems/Currency/CurrencyUpgradeMagicToRare
+other	Regal Shard	2DItems/Currency/CurrencyUpgradeMagicToRareShard
+other	Reinforced Iron Net	2DItems/Currency/BestiaryTrap5
+other	Reinforced Rope Net	2DItems/Currency/BestiaryTrap2
+other	Reinforced Steel Net	2DItems/Currency/BestiaryTrap8
+other	Rescue Hana	2DItems/QuestItems/Heist/HeistPrize6
+other	Revered Starlit Ore	2DItems/Crafting/Verisium/VerisiumOre_Starlit_2x4_Armour
+other	Ripped Map Piece	2DItems/QuestItems/TreasureMapFragments2
+other	Ritual Splinter	2DItems/Currency/Ritual/NewRitualSplinter
+other	Ritual Vessel	2DItems/Currency/Ritual/Effigy
+other	Ritualistic Book of Knowledge I	2DItems/QuestItems/Skillbooks/RitualAtlasSkillBook
+other	Ritualistic Book of Knowledge II	2DItems/QuestItems/Skillbooks/RitualAtlasSkillBook
+other	Ritualistic Book of Knowledge III	2DItems/QuestItems/Skillbooks/RitualAtlasSkillBook
+other	Ritualistic Book of Knowledge IV	2DItems/QuestItems/Skillbooks/RitualAtlasSkillBook
+other	Ritualistic Reliquary Key	2DItems/Maps/TwilightOrderReliquaryKeyRitual
+other	Rogue's Marker	2DItems/Currency/Heist/HeistCoinCurrency
+other	Runed Girdle	2DItems/QuestItems/IronRune1
+other	Runed Guard	2DItems/QuestItems/IronRune2
+other	Runed Skull Cap	2DItems/QuestItems/IronRune3
+other	Runed Spikes	2DItems/QuestItems/RuneSpikes
+other	Runic Alloy	2DItems/Currency/Expedition2/ScrapVerisium
+other	Runic Book of Knowledge I	2DItems/QuestItems/Skillbooks/ExpeditionAtlasSkillBook
+other	Runic Book of Knowledge II	2DItems/QuestItems/Skillbooks/ExpeditionAtlasSkillBook
+other	Runic Book of Knowledge III	2DItems/QuestItems/Skillbooks/ExpeditionAtlasSkillBook
+other	Runic Book of Knowledge IV	2DItems/QuestItems/Skillbooks/ExpeditionAtlasSkillBook
+other	Runic Splinter	2DItems/Currency/Expedition/ExpeditionSplinter
+other	Rusted Abyss Scarab	2DItems/Currency/Scarabs/LesserScarabAbyss
+other	Rusted Ambush Scarab	2DItems/Currency/Scarabs/LesserScarabStrongboxes
+other	Rusted Bestiary Scarab	2DItems/Currency/Scarabs/LesserScarabBeasts
+other	Rusted Blight Scarab	2DItems/Currency/Scarabs/LesserScarabBlight
+other	Rusted Breach Scarab	2DItems/Currency/Scarabs/LesserScarabBreach
+other	Rusted Cartography Scarab	2DItems/Currency/Scarabs/LesserScarabMaps
+other	Rusted Divination Scarab	2DItems/Currency/Scarabs/LesserScarabDivination
+other	Rusted Elder Scarab	2DItems/Currency/Scarabs/LesserScarabElder
+other	Rusted Expedition Scarab	2DItems/Currency/Scarabs/LesserScarabExpedition
+other	Rusted Harbinger Scarab	2DItems/Currency/Scarabs/LesserScarabHarbingers
+other	Rusted Legion Scarab	2DItems/Currency/Scarabs/LesserScarabLegion
+other	Rusted Metamorph Scarab	2DItems/Currency/Scarabs/LesserScarabMetamorph
+other	Rusted Reliquary Scarab	2DItems/Currency/Scarabs/LesserScarabUnique
+other	Rusted Shaper Scarab	2DItems/Currency/Scarabs/LesserScarabShaper
+other	Rusted Sulphite Scarab	2DItems/Currency/Scarabs/LesserScarabSulphite
+other	Rusted Torment Scarab	2DItems/Currency/Scarabs/LesserScarabTorment
+other	Sacred Bloom	2DItems/Currency/Harvest/SacredLifeforce
+other	Sacred Blossom	2DItems/Maps/OshabiMap
+other	Sacred Crystallised Lifeforce	2DItems/Currency/Harvest/SacredLifeforce
+other	Sacred Orb	2DItems/Currency/SacredOrb
+other	Sacrifice Set	2DItems/Maps/VaalComplete
+other	Sacrifice at Dawn	2DItems/Maps/Vaal02
+other	Sacrifice at Dusk	2DItems/Maps/Vaal04
+other	Sacrifice at Midnight	2DItems/Maps/Vaal01
+other	Sacrifice at Noon	2DItems/Maps/Vaal03
+other	Sacrificial Dagger	2DItems/QuestItems/SacrificialDagger
+other	Sacrificial Heart	2DItems/QuestItems/SacrificialHeart
+other	Sanctified Fossil	2DItems/Currency/Delve/GildedFossil
+other	Sanguine Iron	2DItems/Currency/ConquerorsofWraeclast/RefinedCrimsonIron
+other	Saqawine Lure	2DItems/Currency/Bestiary/CurrencySnakeAspect
+other	Scarlet Hide	2DItems/Currency/ConquerorsofWraeclast/ScarletHide
+other	Scorched Fossil	2DItems/Currency/Delve/AmberFireFly
+other	Screaming Invitation	2DItems/Currency/TangleOrbRank5
+other	Scroll Fragment	2DItems/Currency/CurrencyIdentificationFragment
+other	Scroll of Wisdom	2DItems/Currency/CurrencyIdentification
+other	Secondary Calamity Fragment	2DItems/QuestItems/UberPinnacleKey2
+other	Secondary Regrading Lens	2DItems/Currency/AlternateSupportGemCurrency
+other	Serrated Fossil	2DItems/Currency/Delve/SerratedFossil
+other	Severed Talon	2DItems/QuestItems/ScourgeTalon
+other	Sevira's First Signet	2DItems/Currency/ConquerorsofWraeclast/SevirasFirstSignet
+other	Sevira's Second Signet	2DItems/Currency/ConquerorsofWraeclast/SevirasSecondSignet
+other	Sevira's Third Signet	2DItems/Currency/ConquerorsofWraeclast/SevirasThirdSignet
+other	Shaper's Orb (Tier 1)	2DItems/Currency/UpgradeMapToYellow
+other	Shaper's Orb (Tier 10)	2DItems/Currency/UpgradeMapToYellow
+other	Shaper's Orb (Tier 2)	2DItems/Currency/UpgradeMapToYellow
+other	Shaper's Orb (Tier 3)	2DItems/Currency/UpgradeMapToYellow
+other	Shaper's Orb (Tier 4)	2DItems/Currency/UpgradeMapToYellow
+other	Shaper's Orb (Tier 5)	2DItems/Currency/UpgradeMapToYellow
+other	Shaper's Orb (Tier 6)	2DItems/Currency/UpgradeMapToYellow
+other	Shaper's Orb (Tier 7)	2DItems/Currency/UpgradeMapToYellow
+other	Shaper's Orb (Tier 8)	2DItems/Currency/UpgradeMapToYellow
+other	Shaper's Orb (Tier 9)	2DItems/Currency/UpgradeMapToYellow
+other	Shark Fin	2DItems/QuestItems/SharkFinQuestItem
+other	Shattered Triskelion	2DItems/QuestItems/DamagedKalguuranTriskellion
+other	Shiny Reliquary Key	2DItems/Maps/MavenFoil
+other	Shuddering Fossil	2DItems/Currency/Delve/ShudderingFossil
+other	Sibilant Catalyst	2DItems/Currency/Breach/BreachCatalystCaster
+other	Sigil of the Third Pact	2DItems/QuestItems/MedallionCombined
+other	Silver Coin	2DItems/Currency/Tattoos/NavaliSilverCoin
+other	Silver Key	2DItems/Currency/Sanctum/SanctumKeySilver
+other	Simple Iron Net	2DItems/Currency/BestiaryTrap4
+other	Simple Rope Net	2DItems/Currency/BestiaryTrap1
+other	Simple Sextant	2DItems/Currency/AtlasRadiusTier1
+other	Simple Steel Net	2DItems/Currency/BestiaryTrap7
+other	Simulacrum	2DItems/Maps/DeliriumFragment
+other	Simulacrum Splinter	2DItems/Maps/DeliriumSplinter
+other	Singular Incubator	2DItems/Currency/Incubation/IncubationUniques
+other	Singular Scouting Report	2DItems/Currency/ScoutingReport
+other	Skittering Catalyst	2DItems/Currency/Breach/BreachCatalystSpeed
+other	Skittering Incubator	2DItems/Currency/Incubation/IncubationScarabs
+other	Slaver's Records	2DItems/QuestItems/Heist/SlaverRecords
+other	Smithing Tools	2DItems/QuestItems/RenlysTools
+other	Solerai's Spear	2DItems/QuestItems/Heist/SoleraisSpear
+other	Sovereign Alloy	2DItems/Currency/Expedition2/Alloy1
+other	Sovereign Iron	2DItems/Currency/ConquerorsofWraeclast/PerfectCrimsonIron
+other	Specularity Scroll	2DItems/Currency/Harvest/HarbingerTokenShield
+other	Splinter of Chayula	2DItems/Currency/Breach/BreachShardChaos
+other	Splinter of Esh	2DItems/Currency/Breach/BreachShardLightning
+other	Splinter of Tul	2DItems/Currency/Breach/BreachShardCold
+other	Splinter of Uul-Netol	2DItems/Currency/Breach/BreachShardPhysical
+other	Splinter of Xoph	2DItems/Currency/Breach/BreachShardFire
+other	Starlit Ore	2DItems/Crafting/Verisium/VerisiumOre_Starlit_2x2
+other	Stitched Bladder	2DItems/QuestItems/RuneSpikes
+other	Strength Tattoo of Ngamahu	2DItems/Currency/Tattoos/TattooStr01
+other	Strong Iron Net	2DItems/Currency/BestiaryTrap6
+other	Strong Rope Net	2DItems/Currency/BestiaryTrap3
+other	Strong Steel Net	2DItems/Currency/BestiaryTrap9
+other	Stygian Peacock Feather	2DItems/Currency/CurrencyRhoaFeather
+other	Sulphite Potion	2DItems/QuestItems/VoltaxicPotion
+other	Sun Artifact	2DItems/Currency/Expedition/Rune17
+other	Sun Clan Relic	2DItems/QuestItems/MedallionHyenaHalf
+other	Surveyor's Compass	2DItems/Currency/SurveyorsCompass
+other	Swift Alloy	2DItems/Currency/Expedition2/PureVerisium
+other	Tailoring Orb	2DItems/Currency/DivineEnchantWeaponCurrency
+other	Tainted Armourer's Scrap	2DItems/Currency/Hellscape/HellscapeArmourersScrap
+other	Tainted Blacksmith's Whetstone	2DItems/Currency/Hellscape/HellscapeBlacksmithWhetstone
+other	Tainted Chaos Orb	2DItems/Currency/Hellscape/HellscapeChaosOrb
+other	Tainted Chromatic Orb	2DItems/Currency/Hellscape/HellscapeChromaticOrb
+other	Tainted Divine Teardrop	2DItems/Currency/Hellscape/HellscapeTeardropOrb
+other	Tainted Exalted Orb	2DItems/Currency/Hellscape/HellscapeExaltedOrb
+other	Tainted Jeweller's Orb	2DItems/Currency/Hellscape/HellscapeJewellersOrb
+other	Tainted Mythic Orb	2DItems/Currency/Hellscape/HellscapeMythicOrb
+other	Tainted Orb of Fusing	2DItems/Currency/Hellscape/HellscapeOrbOfFusing
+other	Tangled Fossil	2DItems/Currency/Delve/TangledFossil
+other	Tangled Torso	2DItems/Currency/Ritual/RitualMidriff
+other	Tangmazu's Reliquary Key	2DItems/Maps/TwilightOrderReliquaryKeyDelirium
+other	Tattoo of Hinekora	2DItems/Currency/Tattoos/TattooNoteable01
+other	Tempering Orb	2DItems/Currency/DivineEnchantBodyArmourCurrency
+other	Templar Uniforms	2DItems/QuestItems/Heist/TemplarUniform
+other	Temple Door Idol	2DItems/QuestItems/ZigguratKey
+other	Tertiary Calamity Fragment	2DItems/QuestItems/UberPinnacleKey3
+other	Thaumaturge's Incubator	2DItems/Currency/Incubation/IncubationGems
+other	Thaumaturgic Flux (Level 1)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 10)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 11)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 12)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 13)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 14)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 15)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 16)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 17)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 18)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 19)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 2)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 20)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 3)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 4)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 5)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 6)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 7)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 8)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgic Flux (Level 9)	2DItems/Currency/Expedition2/ExpeditionGemCurrency
+other	Thaumaturgical Net	2DItems/Currency/BestiaryTrap10
+other	The Arbiter's Reliquary Key	2DItems/Maps/TwilightOrderReliquaryKeyPinnacle
+other	The Blood Idol	2DItems/QuestItems/Heist/HeistPrize6
+other	The Book of Jamanra	2DItems/QuestItems/Heist/BookOfJamanra
+other	The Essence of Water	2DItems/QuestItems/CrystalGoddess
+other	The Flame Core	2DItems/QuestItems/SoulCore
+other	The Flame Ruby	2DItems/QuestItems/CrystalTitan
+other	The Hammer of Kamasa	2DItems/QuestItems/Crafting_VaalHammer
+other	The Head of Vruun	2DItems/QuestItems/Chayula/HeadBreachBodyPartQuestItem2x1
+other	The Horn of the Vastiri	2DItems/QuestItems/HornOfKeth
+other	The Maven's Beacon	2DItems/Currency/MavenOrb
+other	The Maven's Writ	2DItems/Currency/Atlas/MavenKey
+other	The Runebinder's Alloy	2DItems/Currency/Expedition2/Alloy2
+other	The Runefather's Alloy	2DItems/Currency/Expedition2/Alloy3
+other	The Shaper's Key	2DItems/QuestItems/ShaperKey
+other	The Siren's Head	2DItems/QuestItems/PetrifiedSirenHead
+other	The Siren's Vocal Cords	2DItems/QuestItems/SirensVocalCords
+other	The Thought Extractor	2DItems/QuestItems/Heist/ThoughtExtractor
+other	The Trialmaster's Reliquary Key	2DItems/Maps/TwilightOrderReliquaryKeyUltimatum
+other	The Triskelion Reforged	2DItems/QuestItems/KalguuranTriskellion
+other	The Unbreakable	2DItems/QuestItems/Heist/HeistPrize6
+other	The Vox Twins	2DItems/QuestItems/Heist/HeistPrize6
+other	Tibbs' Wealth	2DItems/QuestItems/Heist/PileOfWealth
+other	Time-Lost Incubator	2DItems/Currency/Incubation/IncubationUniques
+other	Time-light Scroll	2DItems/Currency/Harvest/HarbingerTokenBelt
+other	Timeless Eternal Emblem	2DItems/Maps/EternalEmpireFragment
+other	Timeless Eternal Empire Splinter	2DItems/Maps/EternalEmpireShard
+other	Timeless Karui Emblem	2DItems/Maps/KaruiFragment
+other	Timeless Karui Splinter	2DItems/Maps/KaruiShard
+other	Timeless Maraketh Emblem	2DItems/Maps/MarakethFragment
+other	Timeless Maraketh Splinter	2DItems/Maps/MarakethShard
+other	Timeless Templar Emblem	2DItems/Maps/TemplarFragment
+other	Timeless Templar Splinter	2DItems/Maps/TemplarShard
+other	Timeless Vaal Emblem	2DItems/Maps/VaalFragment
+other	Timeless Vaal Splinter	2DItems/Maps/VaalShard
+other	Timeworn Reliquary Key	2DItems/Maps/VaultMap3
+other	Torn Map Piece	2DItems/QuestItems/TreasureMapFragments1
+other	Transcendent Alloy	2DItems/Currency/Expedition2/Alloy5
+other	Transmutation Shard	2DItems/Currency/CurrencyUpgradeToMagicShard
+other	Tribute to the Goddess	2DItems/Maps/LabyrinthHarvest
+other	Tul's Breachstone	2DItems/Currency/Breach/BreachFragmentsCold
+other	Tul's Catalyst	2DItems/Currency/Breach/BreachCatalystCold
+other	Tul's Charged Breachstone	2DItems/Currency/Breach/TulsChargedBreachstone
+other	Tul's Enriched Breachstone	2DItems/Currency/Breach/TulsEnrichedBreachstone
+other	Tul's Flawless Breachstone	2DItems/Currency/Breach/TulsFlawlessBreachstone
+other	Tul's Pure Breachstone	2DItems/Currency/Breach/TulsPureBreachstone
+other	Tullina's Engagement Ring	2DItems/QuestItems/Heist/EngagementRing
+other	Twilight Doctrine	2DItems/QuestItems/EXPScroll
+other	Twilight Reliquary Key	2DItems/Maps/TwilightOrderReliquaryKeyWorld
+other	Uhtred's Boon	2DItems/Currency/Expedition2/EndgameQuestRune3
+other	Uhtred's Crest of the Chalice	2DItems/Currency/Expedition2/MedvedCrest
+other	Uhtred's Logbook	2DItems/Currency/Expedition2/ExpeditionLogbook4
+other	Uhtred's Saga	2DItems/Currency/Expedition2/SpecialExpeditionPage4
+other	Una's Lute	2DItems/QuestItems/Lute
+other	Uncarved Gemstone	2DItems/Jewels/RedCorrupt4
+other	Uncut Skill Gem	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 1)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 10)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 11)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 12)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 13)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 14)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 15)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 16)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 17)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 18)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 19)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 2)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 20)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 3)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 4)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 5)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 6)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 7)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 8)	2DItems/Gems/UncutSkillGem
+other	Uncut Skill Gem (Level 9)	2DItems/Gems/UncutSkillGem
+other	Uncut Spirit Gem	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 10)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 11)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 12)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 13)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 14)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 15)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 16)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 17)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 18)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 19)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 20)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 4)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 5)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 6)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 7)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 8)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Spirit Gem (Level 9)	2DItems/Gems/UncutSkillGemBuff
+other	Uncut Support Gem	2DItems/Gems/UncutSupportGem
+other	Uncut Support Gem (Level 1)	2DItems/Gems/UncutSupportGem
+other	Uncut Support Gem (Level 2)	2DItems/Gems/UncutSupportGem
+other	Uncut Support Gem (Level 3)	2DItems/Gems/UncutSupportGem
+other	Uncut Support Gem (Level 4)	2DItems/Gems/UncutSupportGem
+other	Uncut Support Gem (Level 5)	2DItems/Gems/UncutSupportGem
+other	Undying Hide	2DItems/Currency/ConquerorsofWraeclast/PerfectScarletHide
+other	Unrelenting Timeless Eternal Emblem	2DItems/Maps/TimelessConflictKarui
+other	Unrelenting Timeless Karui Emblem	2DItems/Maps/TimelessConflictEternal
+other	Unrelenting Timeless Maraketh Emblem	2DItems/Maps/TimelessConflictMaraketh
+other	Unrelenting Timeless Templar Emblem	2DItems/Maps/TimelessConflictTemplar
+other	Unrelenting Timeless Vaal Emblem	2DItems/Maps/TimelessConflictVaal
+other	Unshaping Orb	2DItems/Currency/AtlasDowngrade
+other	Uul-Netol's Breachstone	2DItems/Currency/Breach/BreachFragmentsPhysical
+other	Uul-Netol's Catalyst	2DItems/Currency/Breach/BreachCatalystPhysical
+other	Uul-Netol's Charged Breachstone	2DItems/Currency/Breach/UulNetolsChargedBreachstone
+other	Uul-Netol's Enriched Breachstone	2DItems/Currency/Breach/UulNetolsEnrichedBreachstone
+other	Uul-Netol's Flawless Breachstone	2DItems/Currency/Breach/UulNetolsFlawlessBreachstone
+other	Uul-Netol's Pure Breachstone	2DItems/Currency/Breach/UulNetolsPureBreachstone
+other	Vaal Arcanist's Infuser	2DItems/Currency/IncursionCraftingOrbs/VaalArcanistsEtcher
+other	Vaal Armourer's Infuser	2DItems/Currency/IncursionCraftingOrbs/VaakArmourersScrap
+other	Vaal Blacksmith's Infuser	2DItems/Currency/IncursionCraftingOrbs/VaalBlacksmithsWhetstone
+other	Vaal Catalysing Infuser	2DItems/Currency/IncursionCraftingOrbs/VaalCatalyst
+other	Vaal Cultivation Orb	2DItems/Currency/IncursionCraftingOrbs/IncursionHistoricVaalOrb
+other	Vaal Orb	2DItems/Currency/CurrencyVaal
+other	Vaal Reliquary Key	2DItems/Maps/VaultMap4
+other	Vaal Scouting Report	2DItems/Currency/ScoutingReport
+other	Vaal Siphoner	2DItems/Currency/IncursionCraftingOrbs/IncursionVaalSiphoner
+other	Vagrant's Brew	2DItems/QuestItems/FinnsPotion
+other	Vanquisher's Book of Knowledge I	2DItems/QuestItems/Skillbooks/MapBossAtlasSkillBook
+other	Vanquisher's Book of Knowledge II	2DItems/QuestItems/Skillbooks/MapBossAtlasSkillBook
+other	Vanquisher's Book of Knowledge III	2DItems/QuestItems/Skillbooks/MapBossAtlasSkillBook
+other	Vanquisher's Book of Knowledge IV	2DItems/QuestItems/Skillbooks/MapBossAtlasSkillBook
+other	Vanquisher's Book of Knowledge V	2DItems/QuestItems/Skillbooks/MapBossAtlasSkillBook
+other	Vault Key	2DItems/QuestItems/ReliquaryVaultKey
+other	Venerable Starlit Ore	2DItems/Crafting/Verisium/VerisiumOre_Starlit_2x3
+other	Venom Draught of Clarity	2DItems/QuestItems/SnakeLadyPotionBlue
+other	Venom Draught of Stone	2DItems/QuestItems/SnakeLadyPotionRed
+other	Venom Draught of the Lost	2DItems/QuestItems/SnakeLadyPotionRed
+other	Venom Draught of the Marshes	2DItems/QuestItems/SnakeLadyPotionBlue
+other	Venom Draught of the Sky	2DItems/QuestItems/SnakeLadyPotion
+other	Venom Draught of the Veil	2DItems/QuestItems/SnakeLadyPotion
+other	Veridical Starlit Ore	2DItems/Crafting/Verisium/VerisiumOre_Starlit_1x1
+other	Verisium	2DItems/Currency/Expedition2/RefinedVerisium
+other	Verisium Ingots	2DItems/QuestItems/VerisiumIngot
+other	Verisium Spikes	2DItems/QuestItems/RuneSpikex5
+other	Veritania's Crest	2DItems/Maps/RedeemerFragment
+other	Vermilion Gold	2DItems/Currency/ConquerorsofWraeclast/VermilionGold
+other	Veronica	2DItems/QuestItems/SeveredSacramentDagger
+other	Vial of Awakening	2DItems/Currency/VialSlumber
+other	Vial of Consequence	2DItems/Currency/VialCowardsChains
+other	Vial of Dominance	2DItems/Currency/VialArchitectsHand
+other	Vial of Fate	2DItems/Currency/VialStoryVaal
+other	Vial of Sacred Water	2DItems/QuestItems/SacredWaterVialQuestItem
+other	Vial of Sacrifice	2DItems/Currency/VialSacrificialHeart
+other	Vial of Summoning	2DItems/Currency/VialSpiritDrinker
+other	Vial of Transcendence	2DItems/Currency/VialTemperedFlesh
+other	Vial of the Ghost	2DItems/Currency/VialSoulCatcher
+other	Vial of the Ritual	2DItems/Currency/VialDanceOffered
+other	Victorious Fate	2DItems/Currency/SoulCores/TrialmasterKey3
+other	Viridi's Finger	2DItems/QuestItems/Heist/ViridisFinger
+other	Viscera Cauldron	2DItems/QuestItems/Hellscape/VisceraCauldronQuestItem
+other	Visceral Reliquary Key	2DItems/Maps/EaterOfWorldsFoil
+other	Vivid Crystallised Lifeforce	2DItems/Currency/Harvest/VividLifeforce
+other	Void Flux	2DItems/Currency/Expedition2/ArcaneFlux
+other	Voidborn Reliquary Key	2DItems/Maps/CosmicCoreSupporterVaultKey
+other	Volkuur's Key	2DItems/Maps/PaleCourt04
+other	Vorana's Boon	2DItems/Currency/Expedition2/EndgameQuestRune2
+other	Vorana's Crest of the Scythe	2DItems/Currency/Expedition2/VoranaCrest
+other	Vorana's Logbook	2DItems/Currency/Expedition2/ExpeditionLogbook2
+other	Vorana's Saga	2DItems/Currency/Expedition2/SpecialExpeditionPage2
+other	Warden's Ledger	2DItems/QuestItems/Skillbooks/BileSoakedTome
+other	Warding Starlit Ore	2DItems/Crafting/Verisium/VerisiumOre_Starlit_2x4_Weapon
+other	Warlord's Exalted Orb	2DItems/Currency/Influence Exalts/ConquerorOrb
+other	Weathered Crisis Fragment	2DItems/QuestItems/PinnacleKey3
+other	Whispering Incubator	2DItems/Currency/Incubation/IncubationEssence
+other	Wild Crystallised Lifeforce	2DItems/Currency/Harvest/WildLifeforce
+other	Winged Abyss Scarab	2DItems/Currency/Scarabs/Tier4ScarabAbyss
+other	Winged Ambush Scarab	2DItems/Currency/Scarabs/Tier4ScarabStrongboxes
+other	Winged Bestiary Scarab	2DItems/Currency/Scarabs/Tier4ScarabBeasts
+other	Winged Blight Scarab	2DItems/Currency/Scarabs/Tier4ScarabBlight
+other	Winged Breach Scarab	2DItems/Currency/Scarabs/Tier4ScarabBreach
+other	Winged Cartography Scarab	2DItems/Currency/Scarabs/Tier4ScarabMaps
+other	Winged Divination Scarab	2DItems/Currency/Scarabs/Tier4ScarabDivination
+other	Winged Elder Scarab	2DItems/Currency/Scarabs/Tier4ScarabElder
+other	Winged Expedition Scarab	2DItems/Currency/Scarabs/Tier4ScarabExpedition
+other	Winged Harbinger Scarab	2DItems/Currency/Scarabs/Tier4ScarabHarbingers
+other	Winged Legion Scarab	2DItems/Currency/Scarabs/Tier4ScarabLegion
+other	Winged Metamorph Scarab	2DItems/Currency/Scarabs/Tier4ScarabMetamorph
+other	Winged Reliquary Scarab	2DItems/Currency/Scarabs/Tier4ScarabUnique
+other	Winged Shaper Scarab	2DItems/Currency/Scarabs/Tier4ScarabShaper
+other	Winged Sulphite Scarab	2DItems/Currency/Scarabs/Tier4ScarabSulphite
+other	Winged Torment Scarab	2DItems/Currency/Scarabs/Tier4ScarabTorment
+other	Writhing Invitation	2DItems/Currency/TangleOrbRank0
+other	Xesht's Reliquary Key	2DItems/Maps/TwilightOrderReliquaryKeyBreach
+other	Xoph's Breachstone	2DItems/Currency/Breach/BreachFragmentsFire
+other	Xoph's Catalyst	2DItems/Currency/Breach/BreachCatalystFire
+other	Xoph's Charged Breachstone	2DItems/Currency/Breach/XophsChargedBreachstone
+other	Xoph's Enriched Breachstone	2DItems/Currency/Breach/XophsEnrichedBreachstone
+other	Xoph's Flawless Breachstone	2DItems/Currency/Breach/XophsFlawlessBreachstone
+other	Xoph's Pure Breachstone	2DItems/Currency/Breach/XophsPureBreachstone
+other	Yaomac's Orb of Sacrifice	2DItems/Currency/IncursionCraftingOrbs/IncursionCorruptionOrb1
+other	Yoon's Barya	2DItems/Currency/Sanctum/BalbalaCoinVariant
+other	Yriel's Key	2DItems/Maps/PaleCourt02
+other	Yugul's Orb of Sacrifice	2DItems/Currency/IncursionCraftingOrbs/IncursionCorruptionOrb4
+other	Zarokh's Reliquary Key	2DItems/Maps/TwilightOrderReliquaryKeySanctum1
+other	Zarokh's Reliquary Key: Against the Darkness	2DItems/Maps/TwilightOrderReliquaryKeySanctum2
+other	Zarokh's Reliquary Key: Blessed Bonds	2DItems/Maps/TwilightOrderReliquaryKeySanctum4
+other	Zarokh's Reliquary Key: Sandstorm Visage	2DItems/Maps/TwilightOrderReliquaryKeySanctum3
+other	Zarokh's Reliquary Key: Sekhema's Resolve	2DItems/Maps/TwilightOrderReliquaryKeySanctum5
+other	Zarokh's Reliquary Key: Temporalis	2DItems/Maps/TwilightOrderReliquaryKeySanctum6
 unique	Ab Aeterno	2DItems/Armours/Boots/Uniques/AbAeterno
 unique	Abyssus	2DItems/Armours/Helmets/Uniques/Abyssus
 unique	Adonia's Ego	2DItems/Weapons/OneHandWeapons/Wands/Uniques/CourtlyDiscord

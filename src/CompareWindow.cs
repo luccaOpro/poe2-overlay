@@ -72,23 +72,25 @@ namespace PobOverlay
         }
 
         /// <summary>Muestra algo que PoB no mide (moneda, runas...): el nombre y unas líneas.</summary>
-        public void Info(Native.POINT at, string title, List<string> list)
+        public void Info(Native.POINT at, string title, List<string> list, FrameworkElement icon = null, bool place = true)
         {
             lines = null;
             frame.Res(Border.BackgroundProperty, "Bg").Res(Border.BorderBrushProperty, "Line");
             body.Children.Clear();
-            body.Children.Add(Ui.Text(title, "Text", 13.5, true));
-            for (int i = 0; i < list.Count; i++) body.Children.Add(Ui.Text(list[i], i == 0 ? "Text" : "Soft", i == 0 ? 13.5 : 12));
-            Place(at);
+            var s = new StackPanel();
+            s.Children.Add(Ui.Text(title, "Text", 13.5, true));
+            for (int i = 0; i < list.Count; i++) s.Children.Add(Ui.Text(list[i], i == 0 ? "Text" : "Soft", i == 0 ? 13.5 : 12));
+            body.Children.Add(Ui.Beside(icon, s, 10));
+            if (place) Place(at); else Show();
         }
 
         /// <summary>Suma el precio a una comparación que ya se muestra.</summary>
-        public void SetPrice(string text)
+        public void SetPrice(string text, bool place = true)
         {
             if (lines == null || !IsVisible) return;
             price = text;
             Build();
-            Place(origin);
+            if (place) Place(origin);
         }
 
         void Build()
@@ -99,6 +101,7 @@ namespace PobOverlay
             int head = firstSep < 0 ? lines.Count : firstSep;
             var rule = PobText.First(lines[0].Text ?? "");
             body.Children.Add(Header(lines.Take(head), rule));
+            if (price != null) body.Children.Add(PobText.Line("^xE3D27A" + price, 16, true));
             // Lo de antes del primer "Equipping" va arriba, a lo ancho; los lugares después.
             var top = lines.Skip(head).Where(l => l.Block <= 1).ToList();
             var places = lines.Skip(head).Where(l => l.Block > 1).GroupBy(l => l.Block).ToList();
@@ -121,11 +124,6 @@ namespace PobOverlay
             {
                 body.Children.Add(Rule(rule));
                 body.Children.Add(PobText.Line("^8" + note, 14));
-            }
-            if (price != null)
-            {
-                if (note == null) body.Children.Add(Rule(rule));
-                body.Children.Add(PobText.Line("^xE3D27A" + price, 14));
             }
         }
 
