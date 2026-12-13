@@ -77,6 +77,39 @@ async function actTests(s){
 }
 
 // Filtros de la tienda.
+// Item específico, propiedades obligatorias y prohibidas, y la carga con todo lo elegido en un paso.
+async function exactTests(s){
+ const Q=async(c,a)=>JSON.parse((await call(c,a)).query),group=(q,k)=>q.stats.find(g=>g.type===k);
+ const {mods}=await call("tradeMods",{slot:"Boots"}),speed=mods.find(m=>m.text==="#% increased Movement Speed"&&m.kind==="explicit");
+ assert(speed,"las botas ofrecen velocidad de movimiento");assert.equal(new Set(mods.map(m=>m.id)).size,mods.length,"sin repetidas");
+ assert(mods.every(m=>["explicit","implicit","corrupted","pseudo"].includes(m.kind)&&m.text));
+ const arma=await call("tradeBases",{slot:"Weapon 1"}),anillo=await call("tradeBases",{slot:"Ring 1"});
+ assert(arma.bases.some(b=>b.name==="Rattling Sceptre"&&b.type==="Sceptre")&&anillo.bases.some(b=>b.name==="Ruby Ring"));
+ assert(anillo.bases.every(b=>b.type==="Ring")&&anillo.uniques.length>0);
+ assert((await call("tradeBases",{slot:"Weapon 2"})).bases.some(b=>b.type==="Shield"));
+ const req=[{id:speed.id,min:20}],blk=[{id:mods[0].id}];
+ const a=await Q("tradeSearch",{slot:"Weapon 1",type:"Rattling Sceptre",category:true,mirrored:false,priceMax:5});
+ assert.equal(a.type,"Rattling Sceptre");assert.equal(a.filters.type_filters.filters.category.option,"weapon.sceptre");assert.equal(a.filters.misc_filters.filters.mirrored.option,"false");
+ assert.equal((await Q("tradeSearch",{slot:"Amulet",name:"Astramentis"})).name,"Astramentis");
+ const b=await Q("tradeSearch",{slot:"Boots",type:arma.bases[0].name&&(await call("tradeBases",{slot:"Boots"})).bases[0].name,required:req,blocked:blk});
+ assert.deepEqual(group(b,"and").filters,[{id:speed.id,value:{min:20}}]);assert.deepEqual(group(b,"not").filters,[{id:mods[0].id}]);
+ const u=await Q("tradeUpgrades",{slot:"Weapon 1",type:"Rattling Sceptre",required:req,blocked:blk,priceMax:3});
+ assert.equal(u.type,"Rattling Sceptre");assert.equal(u.filters.type_filters.filters.category.option,"weapon.sceptre");assert(group(u,"weight").filters.length>0&&group(u,"and").filters.length===1&&group(u,"not").filters.length===1);
+ const five=await Q("tradeUpgrades",{slot:"Ring 1",required:Array(5).fill({id:"explicit.stat_3299347043"}),blocked:Array(5).fill({id:"explicit.stat_3299347043"}),priceMax:3});
+ const filters=five.stats.reduce((n,g)=>n+g.filters.length,0);assert(62+4*filters+3<=200,"no pasa el límite de la tienda: "+filters);
+ await assert.rejects(call("tradeUpgrades",{slot:"Ring 1",type:"No Existe"}),/base/);await assert.rejects(call("tradeBases",{slot:"Nada"}),/Lugar/);
+ const again=await call("tradeUpgrades",{slot:"Ring 1"}),twice=await call("tradeUpgrades",{slot:"Ring 1"});assert.equal(again.query,twice.query);assert(twice.ms<60,"la segunda sale de lo guardado: "+twice.ms);
+ same(await call("state"),s,"buscar no cambia el personaje");
+ const labels=s.skills.map(k=>k.label),load=o=>isJson?call("loadCharacter",{json:xml,...o}):call("load",{xml,name:s.name,...o});
+ if(labels.length>1){
+  const one=await load({act:3,mainSkill:labels[1],fullDps:labels.slice(0,2)});
+  await load({});await call("setMainSkill",{index:labels.indexOf(labels[1])+1});await call("setFullDps",{indexes:one.skills.filter(k=>k.inFullDps).map(k=>k.index)});const steps=await call("setAct",{act:3});
+  assert.equal(one.act.value,steps.act.value);assert.equal(one.mainSkill,steps.mainSkill);near(one.summary.dps,steps.summary.dps,1e-6,"cargar en un paso da lo mismo");
+  console.log("carga en un paso",Math.round(one.ms),"ms");
+ }
+ same({...await load({mainSkill:"no existe",fullDps:["nada"]}),league:0},{...s,league:0},"lo que no existe se ignora");
+}
+
 async function tradeTests(s){
  const f=await call("tradeFilters",{text:ring2});
  assert.equal(f.category.id,"accessory.ring");assert.equal(f.item.rarity,"RARE");assert.equal(f.item.ilvl,60);
@@ -317,6 +350,7 @@ function siteTexts(){
 async function extra(s){
  await fullDps(s);
  await actTests(s);
+ await exactTests(s);
  await tradeTests(s);
  await guideTests(s,process.argv[3]);
  await weightTests(s);

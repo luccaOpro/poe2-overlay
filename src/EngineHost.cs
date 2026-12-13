@@ -84,6 +84,8 @@ namespace PobOverlay
                         return 3;
                     }
                     output.WriteLine(Top(s));
+                    lua_getfield(s, Globals, "idle");
+                    lua_pcall(s, 0, 0, 0);
                 }
                 return 0;
             }

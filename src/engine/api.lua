@@ -17,7 +17,9 @@ local function checkPrompt()
 		error(msg, 0)
 	end
 end
+local revision = 0 -- cambia con cada recálculo: lo guardado de antes ya no vale
 local function recalc()
+	revision = revision + 1
 	build.buildFlag = true
 	runCallback("OnFrame")
 	checkPrompt()
@@ -84,17 +86,46 @@ end
 local actAuto = false
 local function actControl() return build.configTab.varControls["resistancePenalty"] end
 
+-- Lo que el jugador ya había elegido para este personaje, todo en un solo recálculo:
+-- mainSkill y fullDps van por nombre; lo que ya no existe se ignora.
+local function applyChoices(p, act)
+	local list, dirty = build.skillsTab.socketGroupList, false
+	if act and act ~= actControl().selIndex then actControl():SetSel(act) dirty = true end
+	local want, first, count, main = {}, nil, 0, nil
+	for _, label in ipairs(p.fullDps or {}) do want[label] = true end
+	for i, g in ipairs(list) do
+		local label = clean(g.displayLabel or g.label)
+		if p.mainSkill and label == p.mainSkill then main = main or i end
+		if label and want[label] then first = first or i count = count + 1 end
+	end
+	if main and main ~= build.mainSocketGroup then build.mainSocketGroup = main dirty = true end
+	if count > 1 then
+		local current = list[build.mainSocketGroup]
+		for _, g in ipairs(list) do g.includeInFullDPS = want[clean(g.displayLabel or g.label) or ""] or false end
+		if not (current and current.includeInFullDPS) then build.mainSocketGroup = first end
+		dirty = true
+	end
+	if dirty then recalc() end
+end
+
+local function checkAct(act)
+	if act ~= nil and (type(act) ~= "number" or act < 1 or act > #actControl().list or act % 1 ~= 0) then build = nil error("Acto inválido", 0) end
+end
+
 function api.ping() return { version = launch.versionNumber } end
 
 function api.load(p)
 	actAuto = false
 	build = nil
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
+	revision = revision + 1
 	main:SetMode("BUILD", false, p.name or "build", p.xml)
 	runCallback("OnFrame")
 	checkPrompt()
 	build = main.modes.BUILD
 	if not build.calcsTab or not build.calcsTab.mainOutput then build = nil error("PoB no pudo abrir la build", 0) end
+	checkAct(p.act)
+	applyChoices(p, p.act)
 	return api.state()
 end
 
@@ -105,6 +136,7 @@ function api.loadCharacter(p)
 	if type(data) ~= "table" or not data.equipment or not data.passives then error("No es un personaje importado", 0) end
 	build = nil
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
+	revision = revision + 1
 	main:SetMode("BUILD", false, data.name or "Personaje")
 	runCallback("OnFrame")
 	checkPrompt()
@@ -116,16 +148,14 @@ function api.loadCharacter(p)
 	end)
 	if not ok then build = nil error(err, 0) end
 	-- PoB deja siempre el último acto (-60) porque no entiende su propia estimación ("Act 3" es texto, no número).
-	local act = p.act
-	local count = #actControl().list
-	if act ~= nil and (type(act) ~= "number" or act < 1 or act > count or act % 1 ~= 0) then build = nil error("Acto inválido", 0) end
+	checkAct(p.act)
+	local act, count = p.act, #actControl().list
 	actAuto = act == nil
 	if actAuto then
 		local n = tostring(build.Act or ""):match("^Act (%d+)$")
 		act = n and math.min(tonumber(n), count) or count
 	end
-	actControl():SetSel(act)
-	recalc()
+	applyChoices(p, act)
 	local s = api.state()
 	s.league = data.league
 	return s
@@ -320,6 +350,12 @@ end
 
 -- El item copiado, el que está puesto en el lugar pedido o el que describe la guía.
 local function tradeItem(p)
+	if p.type or p.name then -- un item específico: alcanza con su base o su nombre
+		if not p.text and not p.guide then
+			local g = { slot = p.slot, base = p.type, unique = p.name }
+			return tradeModule().guideItem(g), tradeModule().guideSlot(g)
+		end
+	end
 	if p.guide then return tradeModule().guideItem(p.guide), tradeModule().guideSlot(p.guide) end
 	local item
 	if p.text then item = parseItem(p.text) else
@@ -375,7 +411,26 @@ end
 
 function api.tradeUpgrades(p)
 	need()
-	return { query = json.encode(tradeModule().upgrades(build, p.slot, p)) }
+	return { query = json.encode(tradeModule().upgrades(build, p.slot, p, revision)) }
+end
+
+-- Propiedades que se pueden exigir o prohibir en un lugar, como los desplegables de PoB.
+function api.tradeMods(p)
+	need()
+	return { mods = tradeModule().modList(build, p.slot, p.type) }
+end
+
+-- Bases y únicos que entran en un lugar.
+function api.tradeBases(p)
+	need()
+	return tradeModule().baseList(build, p.slot)
+end
+
+-- Lo llama el host después de contestar: nadie espera por la limpieza.
+collectgarbage("setpause", 120)
+local live = 0
+function idle()
+	if collectgarbage("count") > live * 1.15 then collectgarbage() live = collectgarbage("count") end
 end
 
 function handle(line)
@@ -385,7 +440,6 @@ function handle(line)
 	local fn = api[req.cmd]
 	local ok, res
 	if fn then ok, res = pcall(fn, req) else ok, res = false, "orden desconocida: " .. tostring(req.cmd) end
-	if collectgarbage("count") > 400 * 1024 then collectgarbage() end
 	local reply = { id = req.id, ms = GetTime() - started }
 	if ok then reply.result = res else reply.error = tostring(res) end
 	return (json.encode(reply):gsub("[\r\n]", " "))
