@@ -42,7 +42,26 @@ function M.extras(query, p)
 	if p.ilvlMin then group(query, "misc_filters").ilvl = { min = p.ilvlMin } end
 	if p.qualityMin then group(query, "misc_filters").quality = { min = p.qualityMin } end
 	if type(p.corrupted) == "boolean" then group(query, "misc_filters").corrupted = { option = tostring(p.corrupted) } end
+	if p.mirrored == false then group(query, "misc_filters").mirrored = { option = "false" } end
 	if p.sockets and p.sockets > 0 then group(query, "equipment_filters").rune_sockets = { min = p.sockets } end
+end
+
+-- Item exacto y propiedades que tiene que tener o no puede tener. Valen para todas las búsquedas.
+local function choices(query, p)
+	if p.type then query.type = p.type end
+	if p.name then query.name = p.name end
+	local function statGroup(kind, list)
+		if not list or #list == 0 then return end
+		local found
+		for _, g in ipairs(query.stats) do if g.type == kind then found = g break end end
+		if not found then
+			found = { type = kind, filters = {} }
+			query.stats[#query.stats + 1] = found
+		end
+		for _, m in ipairs(list) do table.insert(found.filters, { id = m.id, value = range(m.min, m.max) }) end
+	end
+	statGroup("and", p.required)
+	statGroup("not", p.blocked)
 end
 
 local function prune(query)
@@ -192,6 +211,8 @@ function M.search(item, slotName, p)
 	else
 		query.stats[1].filters = singles
 	end
+	choices(query, p)
+	if p.name then group(query, "type_filters").rarity = nil end
 	M.extras(query, p)
 	prune(query)
 	return query
@@ -232,26 +253,50 @@ function M.similar(item, slotName, ratio)
 	return query, used, skipped
 end
 
--- Mejoras para un lugar: el generador de PoB pesa cada propiedad según cuánto mejora a este personaje.
-function M.upgrades(build, slotName, p)
-	local statWeights = M.weights(p.weights)
-	local tab = build.itemsTab
+local generator
+local function newGenerator(tab)
+	generator = generator or new("TradeQueryGenerator"):TradeQueryGenerator(tab.tradeQuery)
+	return generator
+end
+
+-- Lo que el generador mira como item puesto: el real, o uno vacío de la base pedida.
+local function wornAs(tab, slotName, baseName)
 	local slot = tab.slots[slotName]
 	if not slot then error("Lugar desconocido: " .. tostring(slotName), 0) end
-	local gen = new("TradeQueryGenerator"):TradeQueryGenerator(tab.tradeQuery)
+	if not baseName then return tab.items[slot.selItemId], tab end
+	if not data.itemBasesByName[baseName] then error("No conocemos la base " .. tostring(baseName), 0) end
+	local item = new("Item"):Item("Rarity: RARE\nBase\n" .. baseName)
+	return item, setmetatable({ items = { [slot.selItemId] = item } }, { __index = tab })
+end
+
+-- El peso de cada propiedad según cuánto mejora a este personaje. Es lo lento: se guarda la última lista.
+local lastWeights = {}
+local function weighted(build, slotName, p, revision)
+	local statWeights = M.weights(p.weights)
+	local key = { tostring(revision), slotName, p.type or "", tostring(p.corrupted), tostring(p.runes) }
+	for _, w in ipairs(statWeights) do key[#key + 1] = w.stat .. "=" .. w.weightMult end
+	key = table.concat(key, "|")
+	if revision and lastWeights.key == key then return copyTable(lastWeights.query) end
+
+	local tab = build.itemsTab
+	local _, seen = wornAs(tab, slotName, p.type)
+	local slot = tab.slots[slotName]
+	local gen = newGenerator(tab)
 	gen.tradeTypeIndex = 1
 	local query, message
 	gen.requesterCallback = function(_, q, err) query, message = q, err end
 	local openPopup, closePopup = main.OpenPopup, main.ClosePopup
 	main.OpenPopup, main.ClosePopup = function() return {} end, function() end
 	local ok, err = pcall(function()
+		gen.itemsTab = seen
+		gen.calcContext = {}
 		gen:StartQuery(slot, {
 			statWeights = statWeights,
-			includeMirrored = true, includeCorrupted = p.corrupted ~= false, includeRunes = false,
-			maxPrice = p.maxPrice, maxPriceType = p.currency, maxLevel = p.maxLevel, jewelType = "Base",
-			requiredMods = {}, blockedMods = {},
+			includeMirrored = true, includeCorrupted = p.corrupted ~= false, includeRunes = p.runes == true,
+			jewelType = "Base", requiredMods = {}, blockedMods = {},
 		})
-		local co = gen.calcContext and gen.calcContext.co
+		gen.itemsTab = tab -- el mínimo de la búsqueda sale de lo que llevás puesto
+		local co = gen.calcContext.co
 		if not co then error("La tienda no permite buscar mejoras para ese lugar", 0) end
 		while coroutine.status(co) ~= "dead" do
 			local fine, why = coroutine.resume(co, gen)
@@ -260,18 +305,28 @@ function M.upgrades(build, slotName, p)
 		gen.calcContext.co = nil
 		gen:FinishQuery()
 	end)
+	gen.itemsTab, gen.queryTab, gen.calcContext = nil, nil, {} -- que no retenga el personaje anterior
 	main.OpenPopup, main.ClosePopup = openPopup, closePopup
 	if not ok then error(err, 0) end
 	-- el generador avisa en inglés cuando ninguna propiedad mejora lo elegido
 	if message then error(message:find("no mods") and "Ninguna propiedad de este lugar mejora lo que elegiste. Probá con otras estadísticas." or message, 0) end
+	lastWeights = { key = key, query = copyTable(query) }
+	return query
+end
+
+-- Mejoras para un lugar: el generador de PoB pesa cada propiedad según cuánto mejora a este personaje.
+function M.upgrades(build, slotName, p, revision)
+	local query = weighted(build, slotName, p, revision)
+	if p.name then group(query, "type_filters").rarity = nil end
+	choices(query, p)
 	M.extras(query, p)
 	for _, m in ipairs(p.requiredMods or {}) do
 		local ids = m.ids or { m.id }
 		local value = m.min and { min = m.min } or nil
 		if #ids == 1 then
-			for _, group in ipairs(query.stats) do
-				if group.type == "and" then
-					table.insert(group.filters, { id = ids[1], value = value })
+			for _, g in ipairs(query.stats) do
+				if g.type == "and" then
+					table.insert(g.filters, { id = ids[1], value = value })
 					break
 				end
 			end
@@ -282,7 +337,88 @@ function M.upgrades(build, slotName, p)
 			table.insert(query.stats, any)
 		end
 	end
+	-- La tienda acepta hasta 200 puntos por búsqueda (cuentas de PoB: 62 fijos, 4 por propiedad, 3 por filtro).
+	-- Si lo que se exige no entra, salen las propiedades que menos pesan.
+	local weights, cost = nil, 62
+	for _, g in ipairs(query.stats) do
+		if g.type == "weight" then weights = g.filters else cost = cost + 4 * #g.filters + (g.type == "count" and 4 or 0) end
+	end
+	for name, g in pairs(query.filters or {}) do
+		if name ~= "type_filters" then for _ in pairs(g.filters) do cost = cost + 3 end end
+	end
+	if query.type then cost = cost + 2 end
+	if query.name then cost = cost + 2 end
+	for i = #weights, math.max(1, math.floor((196 - cost) / 4)) + 1, -1 do weights[i] = nil end
 	return query
+end
+
+-- Propiedades que existen para un lugar (o una base), como las ofrece PoB en "Required Stats".
+local ignoredPseudo = { "lake", "pseudo_lake", "pseudo_logbook", "pseudo_temple", "pseudo_map", "pseudo_ritual" }
+function M.modList(build, slotName, baseName)
+	local item = wornAs(build.itemsTab, slotName, baseName)
+	local _, category = tradeHelpers.getTradeCategory(slotName, item)
+	if category == "Jewel" then category = "BaseJewel" end
+	local out, seen = arr {}, {}
+	if category then
+		local modData = newGenerator(build.itemsTab).modData
+		for _, kind in ipairs { "Explicit", "Implicit", "Corrupted" } do
+			for _, m in pairs(modData[kind]) do
+				local id = m.tradeMod.id
+				if m[category] ~= nil and not seen[id] then
+					seen[id] = true
+					out[#out + 1] = { id = id, text = clean(m.tradeMod.text), kind = kind:lower() }
+				end
+			end
+		end
+	end
+	for id, text in pairs(pseudoText) do
+		local skip = false
+		for _, prefix in ipairs(ignoredPseudo) do skip = skip or id:sub(8, 7 + #prefix) == prefix end
+		if not skip then out[#out + 1] = { id = id, text = clean(text), kind = "pseudo" } end
+	end
+	local order = { explicit = 1, implicit = 2, corrupted = 3, pseudo = 4 }
+	table.sort(out, function(a, b)
+		if a.kind ~= b.kind then return order[a.kind] < order[b.kind] end
+		if a.text ~= b.text then return a.text < b.text end
+		return a.id < b.id
+	end)
+	return out
+end
+
+-- Lo que entra en un lugar según PoB. En la mano secundaria se suman escudos, focos y aljabas aunque el arma de ahora no los permita.
+local offhand = { Shield = true, Focus = true, Quiver = true, Buckler = true }
+function M.baseList(build, slotName)
+	local tab = build.itemsTab
+	if not tab.slots[slotName or ""] then error("Lugar desconocido: " .. tostring(slotName), 0) end
+	local function fits(name, base, rarity)
+		return slotName:find("^Weapon 2") and offhand[base.type] or tab:IsItemValidForSlot({ type = base.type, base = base, baseName = name, rarity = rarity }, slotName)
+	end
+	local bases, uniques, seen = arr {}, arr {}, {}
+	for name, list in pairs(data.itemBasesByName) do
+		local base = list[1] -- hay bases distintas con el mismo nombre
+		if not base.hidden and not itemLib.getRuneforgedPrefix(name) and fits(name, base, "RARE") then
+			bases[#bases + 1] = { name = name, type = base.type, level = base.req and base.req.level or 1 }
+		end
+	end
+	for _, list in pairs(data.uniques) do
+		for _, text in ipairs(type(list) == "table" and list or {}) do
+			local title, baseName = tostring(text):match("^%s*([^\r\n]+)\r?\n%s*([^\r\n]+)")
+			baseName = baseName and baseName:gsub("%s+$", "")
+			local list = baseName and data.itemBasesByName[baseName]
+			local base = list and list[1]
+			if base and not seen[title] and fits(baseName, base, "UNIQUE") then
+				seen[title] = true
+				uniques[#uniques + 1] = { name = title, base = baseName, level = base.req and base.req.level or 1 }
+			end
+		end
+	end
+	table.sort(bases, function(a, b)
+		if a.type ~= b.type then return a.type < b.type end
+		if a.level ~= b.level then return a.level < b.level end
+		return a.name < b.name
+	end)
+	table.sort(uniques, function(a, b) return a.name < b.name end)
+	return { bases = bases, uniques = uniques }
 end
 
 -- Lo que ofrece PoB para pesar mejoras: la misma lista que su ventana de "Stat Weight Multipliers", en su orden.
