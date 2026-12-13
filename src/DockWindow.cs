@@ -43,7 +43,7 @@ namespace PobOverlay
             stack.Children.Add(mark);
             stack.Children.Add(nv);
             stack.Children.Add(level);
-            frame = Ui.Frame(stack);
+            frame = Ui.Frame(stack).Res(Border.BackgroundProperty, "Raised"); // más firme que el panel: es chica y siempre se ve
             frame.Cursor = Cursors.Hand;
             frame.ToolTip = "Clic para abrir o cerrar. Mantené apretado para moverla.";
             Content = frame;
@@ -96,7 +96,6 @@ namespace PobOverlay
         void Corners()
         {
             frame.CornerRadius = left ? new CornerRadius(0, 6, 6, 0) : new CornerRadius(6, 0, 0, 6);
-            frame.BorderThickness = left ? new Thickness(0, 1, 1, 1) : new Thickness(1, 1, 0, 1); // sin borde del lado pegado a la pantalla
             frame.BorderThickness = left ? new Thickness(0, 1, 1, 1) : new Thickness(1, 1, 0, 1); // sin borde del lado pegado a la pantalla
             // La flecha apunta hacia donde se abre el panel, y al revés cuando ya está abierto.
             bool pointsLeft = left ? open : !open;

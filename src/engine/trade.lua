@@ -49,7 +49,7 @@ end
 -- Item exacto y propiedades que tiene que tener o no puede tener. Valen para todas las búsquedas.
 local function choices(query, p)
 	if p.type then query.type = p.type end
-	if p.name then query.name = p.name end
+	if p.name then query.name = p.name:gsub("^Foulborn%s+", "") end
 	local function statGroup(kind, list)
 		if not list or #list == 0 then return end
 		local found

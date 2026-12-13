@@ -91,6 +91,11 @@ async function exactTests(s){
  const a=await Q("tradeSearch",{slot:"Weapon 1",type:"Rattling Sceptre",category:true,mirrored:false,priceMax:5});
  assert.equal(a.type,"Rattling Sceptre");assert.equal(a.filters.type_filters.filters.category.option,"weapon.sceptre");assert.equal(a.filters.misc_filters.filters.mirrored.option,"false");
  assert.equal((await Q("tradeSearch",{slot:"Amulet",name:"Astramentis"})).name,"Astramentis");
+ // los pedidos tal como los arma la pestaña Tienda
+ const g={slot:"Amulet",base:"Stellar Amulet",unique:"Astramentis"},ui={status:"securable",category:true,base:false,mods:[],defences:[]};
+ const conUnico=await Q("tradeSearch",{...ui,slot:"Amulet",guide:g,rarity:"unique",name:"Astramentis",type:"Stellar Amulet"});assert.equal(conUnico.name,"Astramentis");assert.equal(conUnico.type,"Stellar Amulet");
+ const quitado=await Q("tradeSearch",{...ui,slot:"Amulet",guide:g,rarity:"unique",name:false});assert(!quitado.name&&!quitado.type,"quitar el único lo saca de la búsqueda");
+ const runas=await Q("tradeUpgrades",{slot:"Boots",runes:true,mirrored:false,status:"securable"});assert(runas.stats[0].filters.length>0);
  const b=await Q("tradeSearch",{slot:"Boots",type:arma.bases[0].name&&(await call("tradeBases",{slot:"Boots"})).bases[0].name,required:req,blocked:blk});
  assert.deepEqual(group(b,"and").filters,[{id:speed.id,value:{min:20}}]);assert.deepEqual(group(b,"not").filters,[{id:mods[0].id}]);
  const u=await Q("tradeUpgrades",{slot:"Weapon 1",type:"Rattling Sceptre",required:req,blocked:blk,priceMax:3});

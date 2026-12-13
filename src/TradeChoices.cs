@@ -47,7 +47,8 @@ namespace PobOverlay
         /// <summary>Suma lo elegido a los argumentos de una búsqueda.</summary>
         public void Apply(Dictionary<string, object> a)
         {
-            if (Chosen != null) a[Chosen.Unique ? "name" : "type"] = Chosen.Name;
+            if (Chosen != null && Chosen.Unique) a["name"] = Chosen.Name;
+            if (Chosen != null && ModsType != "") a["type"] = ModsType;
             object Entry(Prop p)
             {
                 var d = new Dictionary<string, object> { ["id"] = p.Id };
@@ -157,7 +158,7 @@ namespace PobOverlay
                         list.Children.Add(t);
                     }
                     var name = b["name"].Text;
-                    list.Children.Add(Option(Icons.Item(null, name, "NORMAL", 24), name, b["level"].Int > 0 ? "nivel " + b["level"].Int : "", () => Choose(new Pick { Name = name })));
+                    list.Children.Add(Option(Icons.Item(null, name, "NORMAL", 32), name, b["level"].Int > 0 ? "nivel " + b["level"].Int : "", () => Choose(new Pick { Name = name })));
                 }
                 if (uniques.Count > 0)
                 {
@@ -168,7 +169,7 @@ namespace PobOverlay
                 foreach (var u in uniques.Take(MaxRows - Math.Min(25, bases.Count)))
                 {
                     string name = u["name"].Text, bt = u["base"].Text;
-                    list.Children.Add(Option(Icons.Item(name, bt, "UNIQUE", 24), name, bt, () => Choose(new Pick { Name = name, BaseType = bt, Unique = true })));
+                    list.Children.Add(Option(Icons.Item(name, bt, "UNIQUE", 32), name, bt, () => Choose(new Pick { Name = name, BaseType = bt, Unique = true })));
                 }
                 if (bases.Count + uniques.Count == 0) list.Children.Add(Ui.Text("No hay nada con ese nombre.", "Soft", 12));
                 else if (bases.Count > 25 || bases.Count + uniques.Count > MaxRows) list.Children.Add(Ui.Text("Seguí escribiendo para ver más.", "Soft", 12));

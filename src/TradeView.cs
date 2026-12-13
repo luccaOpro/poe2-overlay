@@ -155,12 +155,13 @@ namespace PobOverlay
             slot = slot ?? "";
         }
 
-        /// <summary>Lo que ya viene elegido: lo que pide la guía, o la base de un único.</summary>
+        /// <summary>Lo que ya viene elegido: lo que pide la guía, o el único del que se parte.</summary>
         TradeChoices.Pick Preset(Node d, bool unique)
         {
             var baseName = d["item"]["base"].Text;
             if (guide != null && guide["unique"] is string u && u != "") return new TradeChoices.Pick { Name = u, BaseType = baseName, Unique = true };
-            return (guide != null || unique) && baseName != "" ? new TradeChoices.Pick { Name = baseName } : null;
+            if (unique) return new TradeChoices.Pick { Name = d["item"]["name"].Text, BaseType = baseName, Unique = true };
+            return guide != null && baseName != "" ? new TradeChoices.Pick { Name = baseName } : null;
         }
 
         static string Prefill(double? v, double ratio) => v == null ? "" : Fmt(v.Value >= 10 ? Math.Floor(v.Value * ratio) : Math.Floor(v.Value * ratio * 10) / 10);
@@ -632,7 +633,8 @@ namespace PobOverlay
                 if (text != null) a["text"] = text;
                 if (guide != null) a["guide"] = guide;
                 a["category"] = true;
-                a["base"] = false; // la base exacta se elige en "Item específico"
+                a["base"] = false; // la base y el nombre exactos se eligen en "Item específico"
+                if (choices.Chosen?.Unique != true) a["name"] = false;
                 a["rarity"] = rarity;
                 Put(a, "qualityMin", quality, true);
                 var chosen = mods.Where(m => m.On).ToList();
