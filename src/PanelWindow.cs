@@ -200,7 +200,19 @@ namespace PobOverlay
         }
 
         /// <summary>Solo para las capturas de desarrollo.</summary>
-        public void OpenItem(string slot) { openSlot = slot; }
+        public void OpenItem(string slot, string tip = null) { openSlot = slot; tipSlot = tip == null ? null : slot; tipKind = tip; }
+
+        /// <summary>Solo para las capturas de desarrollo.</summary>
+        public void OpenSupports(int index) { supportsOpen = new HashSet<int> { index }; }
+
+        /// <summary>Solo para las capturas de desarrollo.</summary>
+        public bool Calculating => advice.Busy;
+
+        /// <summary>Solo para las capturas de desarrollo.</summary>
+        public void ScrollEnd() { scroll.UpdateLayout(); scroll.ScrollToBottom(); }
+
+        /// <summary>Solo para las capturas de desarrollo: arma el filtro de loot en otra ruta, sin tocar la carpeta del juego.</summary>
+        public Task<FilterResult> MakeFilter(string file) => guide.MakeFilter(file, null);
 
         void Draw()
         {
@@ -396,7 +408,9 @@ namespace PobOverlay
                         }
                     if (!any) card.Children.Add(Ui.Text("Sin propiedades.", "Soft"));
                     var w = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-                    w.Children.Add(Ui.Button("Buscar en la tienda", () => OpenTrade(slot, null)));
+                    var shop = Ui.Button("Buscar en la tienda", () => OpenTrade(slot, null));
+                    shop.Margin = new Thickness(0, 0, 8, 4);
+                    w.Children.Add(shop);
                     if (AdviceView.HasRunes(slot)) w.Children.Add(Tip(slot, "Runas que convienen", "runes"));
                     w.Children.Add(Tip(slot, "Propiedades que más suman", "mods"));
                     card.Children.Add(w);
@@ -409,8 +423,7 @@ namespace PobOverlay
         Button Tip(string slot, string label, string kind)
         {
             bool on = tipSlot == slot && tipKind == kind;
-            var b = Ui.Button(label, () => { tipSlot = on ? null : slot; tipKind = on ? null : kind; Draw(); }, !on);
-            b.Margin = new Thickness(8, 0, 0, 0);
+            var b = Ui.Chip(label, on, () => { tipSlot = on ? null : slot; tipKind = on ? null : kind; Draw(); });
             return b;
         }
 

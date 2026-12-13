@@ -29,6 +29,8 @@ namespace PobOverlay
             this.app = app; this.redraw = redraw; this.weights = weights; this.search = search;
         }
 
+        public bool Busy => cache.Values.Any(e => e.Busy);
+
         public static bool HasRunes(string slot) => slot == "Weapon 1" || slot == "Weapon 2" || slot == "Helmet" || slot == "Body Armour" || slot == "Gloves" || slot == "Boots";
 
         Entry Get(string cmd, string arg, Dictionary<string, object> args, bool weighted)

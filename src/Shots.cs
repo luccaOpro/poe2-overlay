@@ -40,6 +40,10 @@ namespace PobOverlay
             var filters = await app.Engine.Call("tradeFilters", new Dictionary<string, object> { ["text"] = text, ["slot"] = r["results"].First()["slot"].Text });
             var guides = Directory.Exists(GuideView.Folder) ? Directory.GetFiles(GuideView.Folder, "*level 22*.build") : new string[0];
             var guide = guides.Length == 0 ? null : await app.Engine.Call("guide", new Dictionary<string, object> { ["json"] = File.ReadAllText(guides[0]) });
+            // Precios de verdad (poe.ninja), para ver la pestaña y los precios dentro de los consejos.
+            await app.Prices.Ensure(Prices.TypesOf("Moneda").Concat(Prices.TypesOf("Runas")).Concat(Prices.TypesOf("Soul Cores")).Concat(Prices.TypesOf("Únicos")).Concat(Prices.TypesOf("Gemas")));
+            var gearSlot = (app.State["items"].FirstOrDefault(i => i["slot"].Text == "Weapon 1") ?? app.State["items"].First())["slot"].Text;
+            var firstSkill = app.State["skills"].First(k => k["enabled"].True)["index"].Int;
             panel.Left = panel.Top = -10000;
             panel.ShowActivated = false;
             panel.Show();
@@ -49,22 +53,38 @@ namespace PobOverlay
             foreach (var theme in new[] { "dark", "light" })
             {
                 Ui.Apply(theme, app.Settings.Opacity);
-                foreach (var tab in new[] { "Personaje", "Items", "Habilidades", "Comparados", "Tienda", "Guía", "Ajustes" })
+                foreach (var tab in new[] { "Personaje", "Items", "Habilidades", "Comparados", "Tienda", "Guía", "Precios", "Ajustes" })
                 {
-                    if (tab == "Items") panel.OpenItem(app.State["items"].Skip(2).First()["slot"].Text);
+                    if (tab == "Items") panel.OpenItem(gearSlot, "runes");
+                    if (tab == "Habilidades") panel.OpenSupports(firstSkill);
                     if (tab == "Tienda") panel.Sample(tab, filters);
                     else if (tab == "Guía" && guide != null) panel.Sample(tab, guide);
                     else panel.Select(tab);
-                    await Settled(app);
+                    await Settled(app, panel);
+                    if (tab == "Guía" && guide != null) { panel.ScrollEnd(); await Settled(app, panel); }
                     Save(panel, Path.Combine(folder, theme + "-" + tab + ".png"));
+                    panel.Select("Personaje");
                 }
                 if (theme == "dark")
                     foreach (var (name, mode, open) in new[] { ("mejoras", "upgrades", "none"), ("especifico", "specific", "none"), ("especifico-buscador", "specific", "item"), ("propiedades-buscador", "specific", "must") })
                     {
                         await panel.SampleTrade("Weapon 1", mode, open);
-                        await Settled(app);
+                        await Settled(app, panel);
                         Save(panel, Path.Combine(folder, "dark-Tienda-" + name + ".png"));
                     }
+                if (theme == "dark")
+                {
+                    panel.OpenItem(gearSlot, "mods");
+                    panel.Select("Items");
+                    await Settled(app, panel);
+                    Save(panel, Path.Combine(folder, "dark-Items-propiedades.png"));
+                    panel.OpenItem("");
+                    if (guide != null)
+                    {
+                        var made = await panel.MakeFilter(Path.Combine(folder, "PoB Overlay.filter"));
+                        File.WriteAllText(Path.Combine(folder, "filtro-resumen.txt"), made.Bases + " bases, " + made.Uniques + " únicos, " + made.Valuable + " valiosos. Sin reconocer: " + string.Join(", ", made.Skipped) + "\n");
+                    }
+                }
                 panel.Select("Personaje");
                 Ui.Apply(theme, 55);
                 await Idle(app);
@@ -96,10 +116,10 @@ namespace PobOverlay
         }
 
         /// <summary>Espera a que se dibuje todo, incluidos los iconos que se están bajando.</summary>
-        static async Task Settled(App app)
+        static async Task Settled(App app, PanelWindow panel = null)
         {
             await Idle(app);
-            for (int i = 0; i < 150 && Icons.Busy; i++) await Task.Delay(200);
+            for (int i = 0; i < 150 && (Icons.Busy || (panel != null && panel.Calculating) || app.Prices.Loading(Prices.Kinds.Select(k => k.Type))); i++) await Task.Delay(200);
             await Task.Delay(300);
             await Idle(app);
         }
