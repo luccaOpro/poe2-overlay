@@ -33,6 +33,12 @@ namespace PobOverlay
         public bool Icons { get; set; } = true;
         /// <summary>Precios de poe.ninja: la pestaña y los pedidos de red.</summary>
         public bool Prices { get; set; } = true;
+        // Filtro de loot: la base (ruta, "none" o vacío para el más nuevo) y qué reglas se suman.
+        public string FilterBase { get; set; } = "";
+        public bool FilterBases { get; set; } = true;
+        public bool FilterUniques { get; set; } = true;
+        public bool FilterValuable { get; set; } = true;
+        public double FilterMin { get; set; } = 10;
         public string GuideFile { get; set; } = "";
         // Últimos valores usados en la tienda.
         public string TradeStatus { get; set; } = "securable";
@@ -66,7 +72,7 @@ namespace PobOverlay
         {
             Directory.CreateDirectory(Folder);
             var tmp = File_ + ".tmp";
-            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, Prices, GuideFile, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
+            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, Prices, FilterBase, FilterBases, FilterUniques, FilterValuable, FilterMin, GuideFile, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
             if (File.Exists(File_)) File.Replace(tmp, File_, null); else File.Move(tmp, File_);
         }
 

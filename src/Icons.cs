@@ -72,6 +72,9 @@ namespace PobOverlay
             return route == null ? null : Box(route, size);
         }
 
+        /// <summary>El juego conoce esta base (está en la tabla de items). Para no escribir en un filtro un nombre que lo haría rechazar.</summary>
+        public static bool KnownBase(string name) { Load(); return items.ContainsKey(name); }
+
         public static FrameworkElement Gem(string name, double size)
         {
             if (!On) return null;

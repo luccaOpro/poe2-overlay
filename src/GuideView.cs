@@ -15,13 +15,14 @@ namespace PobOverlay
         readonly App app;
         readonly Action redraw;
         readonly Func<Dictionary<string, object>, bool, Task> trade;
+        readonly LootView loot;
         Node result;
         string error;
         bool loading, stale = true, choosing;
 
         public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Path of Exile 2", "BuildPlanner");
 
-        public GuideView(App app, Action redraw, Func<Dictionary<string, object>, bool, Task> trade) { this.app = app; this.redraw = redraw; this.trade = trade; }
+        public GuideView(App app, Action redraw, Func<Dictionary<string, object>, bool, Task> trade) { this.app = app; this.redraw = redraw; this.trade = trade; loot = new LootView(app, redraw, () => result); }
 
         // Niveles que cubre cada archivo: del primero al último que nombra. Se lee una vez por archivo y fecha.
         static readonly Dictionary<string, (DateTime When, int From, int To)> ranges = new Dictionary<string, (DateTime, int, int)>();
@@ -52,6 +53,7 @@ namespace PobOverlay
 
         /// <summary>Carga un resultado ya calculado. Lo usan las capturas de desarrollo.</summary>
         public void Show(Node r) { result = r; stale = false; }
+        public Task<FilterResult> MakeFilter(string file, string basePath) => loot.Create(file, basePath);
 
         async void Fetch()
         {
@@ -261,6 +263,7 @@ namespace PobOverlay
                 }
                 body.Children.Add(Ui.Card(ic));
             }
+            body.Children.Add(loot.Card());
         }
 
         /// <summary>Un icono con su nombre a la izquierda y un dato a la derecha, todo centrado en vertical.</summary>
