@@ -42,13 +42,15 @@ namespace PobOverlay
         public Settings Settings { get; } = Settings.Load();
         public Engine Engine { get; }
         public Node State { get; internal set; }
+        /// <summary>Sube cada vez que se carga un personaje: las vistas que dependen de él se enteran.</summary>
+        public int StateVersion { get; private set; }
         string stateLeague = "";
         public string Problem { get; private set; }
         public bool Quitting { get; private set; }
         public List<Compared> History { get; } = new List<Compared>();
 
         readonly bool anyWindow;
-        readonly DispatcherTimer reloadSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        readonly DispatcherTimer reloadSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         readonly DispatcherTimer gameCheck = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(30) };
         CompareWindow compare;
         PanelWindow panel;
@@ -311,52 +313,52 @@ namespace PobOverlay
             Problem = null;
             StateChanged();
             try { await LoadBuild(); }
-            catch (Exception e) { Log.Write("cargar: " + e.Message); Problem = e.Message; }
+            catch (Exception e) { Log.Write("cargar: " + e.Message); Problem = e.Message; panel.Status(e.Message); }
             StateChanged();
         }
 
         public async Task LoadBuild()
         {
             int id = ++loadId;
+            panel.Status("Actualizando tu personaje…");
             Node s;
             string key, text, note;
+            var args = new Dictionary<string, object>();
             if (Settings.Source != "" && File.Exists(Settings.Source))
             {
                 var file = key = Settings.Source;
                 using (var f = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))) text = await f.ReadToEndAsync();
                 var name = Path.GetFileNameWithoutExtension(file);
                 note = $"Build guardada: {name}, {File.GetLastWriteTime(file):d/M/yyyy HH:mm}";
-                s = await Engine.Call("load", new Dictionary<string, object> { ["xml"] = text, ["name"] = name });
+                args["xml"] = text; args["name"] = name;
+                Remembered(key, args);
+                s = await Engine.Call("load", args);
             }
             else
             {
                 text = Settings.ReadCharacter(out var when) ?? throw new Exception("Todavía no hay un personaje importado. En Path of Building, entrá a Import/Export e importá tu personaje. No hace falta guardarlo.");
-                s = await Engine.Call("loadCharacter", new Dictionary<string, object> { ["json"] = text });
-                key = s["name"].Text;
+                key = Json.Read(text)["character"]["name"].Text;
                 note = $"{key}, importado en PoB el {when:d/M} a las {when:HH:mm}";
+                args["json"] = text;
+                Remembered(key, args);
+                s = await Engine.Call("loadCharacter", args);
             }
             if (id != loadId) return;
             State = s;
+            StateVersion++;
             stateLeague = s["league"].Text;
             owner = key;
-            if (Settings.MainSkills.TryGetValue(key, out var label))
-            {
-                var k = s["skills"].FirstOrDefault(x => x["label"].Text == label);
-                if (k != null && k["index"].Int != s["mainSkill"].Int) await SetSkill(k["index"].Int);
-            }
-            if (Settings.FullDpsSkills.TryGetValue(key, out var labels) && labels.Count > 1)
-            {
-                var idx = s["skills"].Where(k => labels.Contains(k["label"].Text)).Select(k => (object)k["index"].Int).ToList();
-                if (idx.Count > 1)
-                    try { State = await Engine.Call("setFullDps", new Dictionary<string, object> { ["indexes"] = idx, ["league"] = stateLeague }); }
-                    catch (Exception e) { Log.Write("sumar daño: " + e.Message); }
-            }
-            if (Settings.Acts.TryGetValue(key, out var act) && act != State["act"]["index"].Int)
-                try { State = await Engine.Call("setAct", new Dictionary<string, object> { ["act"] = act, ["league"] = stateLeague }); }
-                catch (Exception e) { Log.Write("acto: " + e.Message); }
             if (loaded != text) { History.Clear(); loaded = text; } // se midieron contra otro equipo
             Problem = null;
             panel.Status(note);
+        }
+
+        /// <summary>Lo que el jugador eligió para este personaje viaja con la carga: el motor calcula una sola vez.</summary>
+        void Remembered(string key, Dictionary<string, object> args)
+        {
+            if (Settings.MainSkills.TryGetValue(key, out var label)) args["mainSkill"] = label;
+            if (Settings.FullDpsSkills.TryGetValue(key, out var labels) && labels.Count > 1) args["fullDps"] = labels.Cast<object>().ToList();
+            if (Settings.Acts.TryGetValue(key, out var act)) args["act"] = act;
         }
 
         /// <summary>Acto para la penalidad de resistencias. 0: el que estima el motor.</summary>

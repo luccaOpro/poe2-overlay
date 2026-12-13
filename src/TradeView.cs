@@ -38,7 +38,8 @@ namespace PobOverlay
         readonly Action<string> go;
         Node data;
         string slot, text, error, mode = "upgrades";
-        bool loading;
+        bool loading, refreshing;
+        int seenState;
         // Lo que pide la guía para el lugar (lugar, base y único). Sin guía, la búsqueda sale de un item.
         Dictionary<string, object> guide;
         bool requireGuide;
@@ -58,19 +59,22 @@ namespace PobOverlay
         public TradeView(App app, Action redraw, Action<string> go) { this.app = app; this.redraw = redraw; this.go = go; }
 
         /// <summary>Filtros de un item copiado o del que está puesto en el lugar.</summary>
-        public async Task Load(string slot, string text)
+        public async Task Load(string slot, string text, bool refresh = false)
         {
             this.slot = slot; this.text = text; guide = null;
-            error = null; data = null; loading = true;
+            error = null; loading = true; seenState = app.StateVersion;
+            if (!refresh) data = null;
+            refreshing = refresh;
             try
             {
                 var a = new Dictionary<string, object> { ["slot"] = slot };
                 if (text != null) a["text"] = text;
+                var keep = mode;
                 Show(await app.Engine.Call("tradeFilters", a));
-                mode = "similar";
+                mode = refresh ? keep : "similar";
             }
             catch (Exception e) { error = e.Message; Log.Write("filtros: " + e.Message); }
-            loading = false;
+            loading = false; refreshing = false;
             redraw();
         }
 
@@ -144,7 +148,9 @@ namespace PobOverlay
 
         public void Draw(StackPanel body)
         {
-            if (loading) { body.Children.Add(Ui.Text("Armando los filtros…", "Soft")); return; }
+            // El item puesto en el lugar viene del personaje: si se cargó otro, se piden de nuevo los filtros sin borrar lo que se ve.
+            if (!loading && data != null && text == null && guide == null && !string.IsNullOrEmpty(slot) && seenState != app.StateVersion) { var _ = Load(slot, null, true); }
+            if (loading && !refreshing) { body.Children.Add(Ui.Text("Armando los filtros…", "Soft")); return; }
             if (error != null)
             {
                 body.Children.Add(Ui.Text(error, "Bad"));
