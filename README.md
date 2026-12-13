@@ -26,9 +26,9 @@ Windows puede avisar que no conoce el programa, porque no está firmado. El jueg
 
 ## Qué hace y qué no con el juego
 
-Lee el portapapeles cuando el jugador aprieta Ctrl+C con el juego adelante. No manda teclas, no lee la memoria del juego y no modifica sus archivos.
+Lee el portapapeles cuando el jugador aprieta Ctrl+C con el juego adelante. No manda teclas, no lee la memoria del juego y no modifica archivos que ya existan: lo único que crea, si lo pedís, es `PoB Overlay.filter` en la carpeta de filtros.
 
-A la red sale solo para buscar versiones nuevas en GitHub y bajar los iconos. Las búsquedas de la tienda se abren en el navegador.
+A la red sale para buscar versiones nuevas en GitHub, bajar los iconos y consultar precios en poe.ninja. No manda datos tuyos. Las búsquedas de la tienda se abren en el navegador.
 
 ## Compilar
 
