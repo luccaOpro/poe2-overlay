@@ -38,6 +38,9 @@ namespace PobOverlay
         readonly TradeView trade;
         readonly GuideView guide;
         readonly PricesView prices;
+        readonly AdviceView advice;
+        HashSet<int> supportsOpen = new HashSet<int>();
+        string tipSlot, tipKind;
         string tab = "Personaje", openSlot;
         Dictionary<int, Node> damage;
         HashSet<int> picked;
@@ -52,6 +55,8 @@ namespace PobOverlay
             trade = new TradeView(app, () => Draw(), Select);
             guide = new GuideView(app, () => Draw(), OpenTradeGuide);
             prices = new PricesView(app, () => Draw());
+            advice = new AdviceView(app, () => Draw(), trade.WeightArgs, (slot, m) => OpenTradeWith(slot, m));
+            app.Prices.Changed += () => { if (tab == "Items" || tab == "Habilidades") Redraw(); };
 
             var head = new DockPanel { Margin = new Thickness(14, 8, 8, 4) };
             var close = Ui.Button("Ocultar", app.HidePanel, true);
@@ -168,6 +173,16 @@ namespace PobOverlay
             tab = "Tienda";
             scroll.ScrollToTop();
             trade.OpenSlot(slot);
+        }
+
+        /// <summary>La tienda en mejoras para un lugar, con una propiedad ya obligatoria.</summary>
+        void OpenTradeWith(string slot, Node mod)
+        {
+            tab = "Tienda";
+            scroll.ScrollToTop();
+            trade.OpenSlot(slot);
+            trade.Require(mod["id"].Text, mod["text"].Text, mod["kind"].Text);
+            Draw();
         }
 
         /// <summary>Solo para las capturas de desarrollo.</summary>
@@ -382,10 +397,21 @@ namespace PobOverlay
                     if (!any) card.Children.Add(Ui.Text("Sin propiedades.", "Soft"));
                     var w = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
                     w.Children.Add(Ui.Button("Buscar en la tienda", () => OpenTrade(slot, null)));
+                    if (AdviceView.HasRunes(slot)) w.Children.Add(Tip(slot, "Runas que convienen", "runes"));
+                    w.Children.Add(Tip(slot, "Propiedades que más suman", "mods"));
                     card.Children.Add(w);
+                    if (tipSlot == slot) card.Children.Add(tipKind == "runes" ? advice.Runes(slot) : advice.Mods(slot));
                 }
                 body.Children.Add(Ui.Card(card, 6));
             }
+        }
+
+        Button Tip(string slot, string label, string kind)
+        {
+            bool on = tipSlot == slot && tipKind == kind;
+            var b = Ui.Button(label, () => { tipSlot = on ? null : slot; tipKind = on ? null : kind; Draw(); }, !on);
+            b.Margin = new Thickness(8, 0, 0, 0);
+            return b;
         }
 
         // ---------------------------------------------------------------- Habilidades
@@ -439,6 +465,11 @@ namespace PobOverlay
                     ((FrameworkElement)t).Margin = new Thickness(24, 1, 0, 1);
                     p.Children.Add(t);
                 }
+                bool sup = supportsOpen.Contains(index);
+                var more = Ui.Button(sup ? "Ocultar soportes" : "Mejores soportes", () => { if (sup) supportsOpen.Remove(index); else supportsOpen.Add(index); Draw(); }, true);
+                more.HorizontalAlignment = HorizontalAlignment.Left; more.Margin = new Thickness(18, 2, 0, 0);
+                p.Children.Add(more);
+                if (sup) { var sw = advice.Supports(index); ((FrameworkElement)sw).Margin = new Thickness(24, 4, 0, 0); p.Children.Add(sw); }
                 var note = main && DpsKind(s["summary"]) != "total" ? "En uso para calcular" : k["inFullDps"].True ? "Suma al total" : "";
                 if (note != "") { var n = Ui.Text(note, "Soft", 12); n.Margin = new Thickness(24, 2, 0, 0); p.Children.Add(n); }
                 body.Children.Add(Ui.Card(p, 6));

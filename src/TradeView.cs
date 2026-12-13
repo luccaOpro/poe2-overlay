@@ -343,6 +343,12 @@ namespace PobOverlay
             return weights;
         }
 
+        /// <summary>Los pesos del personaje como los pide el motor.</summary>
+        public List<object> WeightArgs() => Weights().Where(x => x.Value > 0).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
+
+        /// <summary>Pone una propiedad en "Tiene que tener" de la búsqueda de mejoras que se acaba de abrir.</summary>
+        public void Require(string id, string text, string kind) => choices.Require(id, text, kind);
+
         void SaveWeights()
         {
             app.Settings.TradeWeights[app.Owner] = new Dictionary<string, double>(Weights());

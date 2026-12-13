@@ -44,6 +44,15 @@ namespace PobOverlay
 
         string ModsType => Chosen == null ? "" : Chosen.Unique ? Chosen.BaseType ?? "" : Chosen.Name;
 
+        public void Require(string id, string text, string kind)
+        {
+            var list = Of(required);
+            Of(blocked).RemoveAll(x => x.Id == id);
+            if (list.Any(x => x.Id == id)) return;
+            if (list.Count >= MaxProps) list.RemoveAt(0);
+            list.Add(new Prop { Id = id, Text = text, Kind = kind });
+        }
+
         /// <summary>Suma lo elegido a los argumentos de una búsqueda.</summary>
         public void Apply(Dictionary<string, object> a)
         {
