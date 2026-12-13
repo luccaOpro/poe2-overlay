@@ -145,6 +145,20 @@ namespace PobOverlay
         /// <summary>Botón plano: responde al mouse y al teclado.</summary>
         public static Button Button(string label, Action click, bool quiet = false) => Make(label, click, quiet ? "Soft" : "Text", quiet ? "Bg" : "Raised", quiet, "Line");
 
+        /// <summary>Botón de un solo icono (Segoe MDL2 Assets, viene con Windows 10). Siempre con ToolTip.</summary>
+        public static Button Icon(string glyph, string tip, Action click)
+        {
+            var b = Make(glyph, click, "Soft", "Bg", true, "Line");
+            b.FontFamily = new FontFamily("Segoe MDL2 Assets");
+            b.FontSize = 14;
+            b.MinWidth = b.MinHeight = 28;
+            b.Padding = new Thickness(4);
+            b.HorizontalContentAlignment = HorizontalAlignment.Center;
+            b.ToolTip = tip;
+            System.Windows.Automation.AutomationProperties.SetName(b, tip);
+            return b;
+        }
+
         /// <summary>La acción principal de una vista.</summary>
         public static Button Primary(string label, Action click) { var b = Make(label, click, "Ink", "Text", false, "Soft"); b.FontWeight = FontWeights.SemiBold; return b; }
 

@@ -26,7 +26,8 @@ namespace PobOverlay
 
     class PanelWindow : Window
     {
-        static readonly string[] tabs = { "Personaje", "Items", "Habilidades", "Comparados", "Tienda", "Guía", "Ajustes" };
+        static readonly string[] allTabs = { "Personaje", "Items", "Habilidades", "Comparados", "Tienda", "Guía", "Precios", "Ajustes" };
+        string[] tabs => app.Settings.Prices ? allTabs : allTabs.Where(t => t != "Precios").ToArray();
         public const double PanelWidth = 460, PanelHeight = 660;
         readonly App app;
         readonly StackPanel body = new StackPanel { Margin = new Thickness(14, 10, 14, 14) };
@@ -36,7 +37,11 @@ namespace PobOverlay
         readonly ScrollViewer scroll;
         readonly TradeView trade;
         readonly GuideView guide;
-        string tab = tabs[0], openSlot;
+        readonly PricesView prices;
+        readonly AdviceView advice;
+        HashSet<int> supportsOpen = new HashSet<int>();
+        string tipSlot, tipKind;
+        string tab = "Personaje", openSlot;
         Dictionary<int, Node> damage;
         HashSet<int> picked;
 
@@ -48,13 +53,17 @@ namespace PobOverlay
             Title = "PoB Overlay";
             Width = PanelWidth; Height = PanelHeight;
             trade = new TradeView(app, () => Draw(), Select);
-            guide = new GuideView(app, () => Draw(), OpenTradeGuide);
+            guide = new GuideView(app, () => Redraw(), OpenTradeGuide);
+            guide.Loaded += () => GuideChanged?.Invoke();
+            prices = new PricesView(app, () => Draw());
+            advice = new AdviceView(app, () => Draw(), trade.WeightArgs, (slot, m) => OpenTradeWith(slot, m));
+            app.Prices.Changed += () => { if (tab == "Items" || tab == "Habilidades") Redraw(); };
 
             var head = new DockPanel { Margin = new Thickness(14, 8, 8, 4) };
-            var close = Ui.Button("Ocultar", app.HidePanel, true);
+            var close = Ui.Icon("\uE711", "Ocultar", app.HidePanel);
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
-            reattach = Ui.Button("Volver a pegar", app.Reattach, true);
+            reattach = Ui.Icon("\uE718", "Volver a pegar", app.Reattach);
             reattach.Visibility = Visibility.Collapsed;
             DockPanel.SetDock(reattach, Dock.Right);
             head.Children.Add(reattach);
@@ -134,7 +143,10 @@ namespace PobOverlay
             if (!IsVisible) { Show(); Draw(); }
         }
 
-        public void Changed() { damage = null; picked = null; guide.Stale(); if (IsVisible) Draw(); }
+        public event Action GuideChanged;
+        public void Changed() { damage = null; picked = null; guide.Stale(); if (IsVisible) Draw(); guide.Warm(); }
+        public List<(string Name, bool Support, int From)> GuideNext() => guide.Next();
+        public void Redraw() { if (IsVisible) Draw(); }
         public void Status(string s) => status.Text = s;
         public void Select(string name) { tab = name; scroll.ScrollToTop(); Draw(); }
 
@@ -166,6 +178,16 @@ namespace PobOverlay
             trade.OpenSlot(slot);
         }
 
+        /// <summary>La tienda en mejoras para un lugar, con una propiedad ya obligatoria.</summary>
+        void OpenTradeWith(string slot, Node mod)
+        {
+            tab = "Tienda";
+            scroll.ScrollToTop();
+            trade.OpenSlot(slot);
+            trade.Require(mod["id"].Text, mod["text"].Text, mod["kind"].Text);
+            Draw();
+        }
+
         /// <summary>Solo para las capturas de desarrollo.</summary>
         public void Sample(string tabName, Node data)
         {
@@ -181,15 +203,28 @@ namespace PobOverlay
         }
 
         /// <summary>Solo para las capturas de desarrollo.</summary>
-        public void OpenItem(string slot) { openSlot = slot; }
+        public void OpenItem(string slot, string tip = null) { openSlot = slot; tipSlot = tip == null ? null : slot; tipKind = tip; }
+
+        /// <summary>Solo para las capturas de desarrollo.</summary>
+        public void OpenSupports(int index) { supportsOpen = new HashSet<int> { index }; }
+
+        /// <summary>Solo para las capturas de desarrollo.</summary>
+        public bool Calculating => advice.Busy;
+
+        /// <summary>Solo para las capturas de desarrollo.</summary>
+        public void ScrollEnd() { scroll.UpdateLayout(); scroll.ScrollToBottom(); }
+
+        /// <summary>Solo para las capturas de desarrollo: arma el filtro de loot en otra ruta, sin tocar la carpeta del juego.</summary>
+        public Task<FilterResult> MakeFilter(string file) => guide.MakeFilter(file, null);
 
         void Draw()
         {
             Icons.Scale = Dpi;
             nav.Children.Clear();
-            for (int i = 0; i < tabs.Length; i++)
+            var shown = tabs;
+            for (int i = 0; i < shown.Length; i++)
             {
-                var name = tabs[i];
+                var name = shown[i];
                 var b = Ui.Button(name, () => Select(name), true);
                 b.Padding = new Thickness(4, 5, 4, 5);
                 b.Margin = new Thickness(1);
@@ -199,6 +234,9 @@ namespace PobOverlay
             }
             body.Children.Clear();
             DrawUpdate();
+            if (tab != "Precios") prices.Leave();
+            if (tab == "Precios" && !app.Settings.Prices) tab = "Personaje";
+            if (tab == "Precios") { prices.Draw(body); return; }
             if (tab == "Ajustes") { DrawSettings(); return; }
             if (tab == "Comparados") { DrawHistory(); return; }
             if (tab == "Guía") { guide.Draw(body); return; }
@@ -251,7 +289,7 @@ namespace PobOverlay
             figures.Children.Add(Figure(dpsLabel, N(sum["dps"].Number), 0));
             figures.Children.Add(Figure("Vida efectiva", N(sum["ehp"].Number), 1));
             body.Children.Add(figures);
-            if ((sum["dps"].Number ?? 0) == 0) body.Children.Add(Ui.Text("Esa habilidad no hace daño por sí sola. Elegí otra en Habilidades.", "Soft"));
+            if ((sum["dps"].Number ?? 0) == 0) body.Children.Add(Ui.Text("No hace daño por sí sola. Elegí otra en Habilidades.", "Soft"));
 
             var cells = new UniformGrid { Columns = 4, Margin = new Thickness(-3, 0, -3, 5) };
             for (int i = 0; i < 4; i++) cells.Children.Add(ResistCell(resistNames[i], resistKeys[i], sum[resists[i]].Number));
@@ -373,11 +411,23 @@ namespace PobOverlay
                         }
                     if (!any) card.Children.Add(Ui.Text("Sin propiedades.", "Soft"));
                     var w = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-                    w.Children.Add(Ui.Button("Buscar en la tienda", () => OpenTrade(slot, null)));
+                    var shop = Ui.Button("Buscar en la tienda", () => OpenTrade(slot, null));
+                    shop.Margin = new Thickness(0, 0, 8, 4);
+                    w.Children.Add(shop);
+                    if (AdviceView.HasRunes(slot)) w.Children.Add(Tip(slot, "Runas que convienen", "runes"));
+                    w.Children.Add(Tip(slot, "Propiedades que más suman", "mods"));
                     card.Children.Add(w);
+                    if (tipSlot == slot) card.Children.Add(tipKind == "runes" ? advice.Runes(slot) : advice.Mods(slot));
                 }
                 body.Children.Add(Ui.Card(card, 6));
             }
+        }
+
+        Button Tip(string slot, string label, string kind)
+        {
+            bool on = tipSlot == slot && tipKind == kind;
+            var b = Ui.Chip(label, on, () => { tipSlot = on ? null : slot; tipKind = on ? null : kind; Draw(); });
+            return b;
         }
 
         // ---------------------------------------------------------------- Habilidades
@@ -391,8 +441,8 @@ namespace PobOverlay
                 picked = new HashSet<int>(s["skills"].Where(k => k["inFullDps"].True).Select(k => k["index"].Int));
                 if (picked.Count == 0) picked.Add(s["mainSkill"].Int);
             }
-            body.Children.Add(Ui.Text("Tildá las habilidades que querés sumar y apretá Aplicar: el daño del personaje pasa a ser el total de las elegidas.", "Soft"));
-            Actions(("Aplicar", () => app.ApplyFullDps(picked.OrderBy(x => x).ToList())), (damage == null ? "Calcular daño de cada una" : "Volver a calcular", LoadDamage));
+            Actions(("Aplicar", () => app.ApplyFullDps(picked.OrderBy(x => x).ToList())), (damage == null ? "Calcular daño" : "Recalcular", LoadDamage));
+            ((Button)((WrapPanel)body.Children[body.Children.Count - 1]).Children[0]).ToolTip = "Suma el daño de las habilidades tildadas";
             if (DpsKind(s["summary"]) == "total" && FullDps.Count > 0)
             {
                 var p = new StackPanel();
@@ -431,6 +481,11 @@ namespace PobOverlay
                     ((FrameworkElement)t).Margin = new Thickness(24, 1, 0, 1);
                     p.Children.Add(t);
                 }
+                bool sup = supportsOpen.Contains(index);
+                var more = Ui.Button(sup ? "Ocultar soportes" : "Mejores soportes", () => { if (sup) supportsOpen.Remove(index); else supportsOpen.Add(index); Draw(); }, true);
+                more.HorizontalAlignment = HorizontalAlignment.Left; more.Margin = new Thickness(18, 2, 0, 0);
+                p.Children.Add(more);
+                if (sup) { var sw = advice.Supports(index); ((FrameworkElement)sw).Margin = new Thickness(24, 4, 0, 0); p.Children.Add(sw); }
                 var note = main && DpsKind(s["summary"]) != "total" ? "En uso para calcular" : k["inFullDps"].True ? "Suma al total" : "";
                 if (note != "") { var n = Ui.Text(note, "Soft", 12); n.Margin = new Thickness(24, 2, 0, 0); p.Children.Add(n); }
                 body.Children.Add(Ui.Card(p, 6));
@@ -448,9 +503,7 @@ namespace PobOverlay
 
         void DrawHistory()
         {
-            if (app.History.Count == 0) { body.Children.Add(Ui.Text("Todavía no comparaste nada. En el juego, poné el mouse sobre un item y apretá Ctrl+C.", "Soft")); return; }
-            body.Children.Add(Ui.Text("Ordenados por mejora: daño más la mitad de la vida efectiva.", "Soft"));
-            body.Children.Add(new Border { Height = 8 });
+            if (app.History.Count == 0) { body.Children.Add(Ui.Text("Nada comparado. En el juego: mouse sobre un item y Ctrl+C.", "Soft")); return; }
             foreach (var h in app.History.OrderByDescending(x => x.Score).ToList())
             {
                 var p = new StackPanel();
@@ -480,7 +533,7 @@ namespace PobOverlay
             var u = app.Updater;
             if (!u.Ready && u.Message == "") return;
             var p = new StackPanel();
-            if (u.Ready) p.Children.Add(Ui.Text("Versión " + u.Pending.Version + " lista. Se instala sola al cerrar la app.", "Text"));
+            if (u.Ready) p.Children.Add(Ui.Text("Versión " + u.Pending.Version + " lista.", "Text"));
             if (u.Message != "") p.Children.Add(Ui.Text(u.Message, "Soft", 12));
             if (u.Ready) { var b = Ui.Button("Actualizar ahora", app.InstallUpdate); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 6, 0, 0); p.Children.Add(b); }
             body.Children.Add(Ui.Card(p));
@@ -495,7 +548,7 @@ namespace PobOverlay
         void DrawSettings()
         {
             var c = app.Settings;
-            Label("Personaje", "Se actualiza solo cada vez que importás en Path of Building. No hace falta guardar.");
+            Label("Personaje", null);
             var builds = Settings.Builds();
             int current = Array.FindIndex(builds, f => f.FullName == c.Source);
             Choice("Mi personaje importado", current < 0, () => PickBuild(""));
@@ -504,28 +557,34 @@ namespace PobOverlay
                 var f = builds[i];
                 Choice("Build guardada: " + Path.GetFileNameWithoutExtension(f.Name), i == current, () => PickBuild(f.FullName));
             }
-            Label("Liga para la tienda", "Vacío usa la de tu personaje: " + app.League + ".");
+            Label("Liga para la tienda", "Vacío: la de tu personaje (" + app.League + ").");
             Input(c.TradeLeague, v => { c.TradeLeague = v.Trim(); c.Save(); Status("Liga guardada: " + app.League + "."); });
-            Label("Tecla para mostrar u ocultar el panel", "Funciona con el juego o el panel adelante. Ejemplo: Alt+B.");
+            Label("Tecla del panel", null);
             Input(c.PanelKey, v =>
             {
                 if (!Hotkey.TryParse(v, out _, out _)) { Status("No entendimos esa tecla."); return; }
                 c.PanelKey = v.Trim(); c.Save(); Status("Tecla guardada."); app.RefreshHotkey();
             });
 
-            Label("Solapa", "También podés arrastrarla por el borde de la pantalla.");
+            Label("Solapa", null);
             var side = new WrapPanel();
             side.Children.Add(Ui.Chip("Derecha", c.DockSide != "left", () => SetSide("right")));
             side.Children.Add(Ui.Chip("Izquierda", c.DockSide == "left", () => SetSide("left")));
             body.Children.Add(side);
 
-            Label("Iconos", "Se bajan una sola vez de RePoE (repoe-fork.github.io).");
+            Label("Iconos", null, "Se bajan una sola vez de RePoE (repoe-fork.github.io).");
             var icons = new WrapPanel();
             icons.Children.Add(Ui.Chip("Sí", c.Icons, () => SetIcons(true)));
             icons.Children.Add(Ui.Chip("No", !c.Icons, () => SetIcons(false)));
             body.Children.Add(icons);
 
-            Label("Transparencia", "Cuánto se ve el juego detrás de las ventanas. El texto no cambia.");
+            Label("Precios", null, "Se bajan de poe.ninja y se guardan una hora.");
+            var money = new WrapPanel();
+            money.Children.Add(Ui.Chip("Sí", c.Prices, () => SetPrices(true)));
+            money.Children.Add(Ui.Chip("No", !c.Prices, () => SetPrices(false)));
+            body.Children.Add(money);
+
+            Label("Transparencia", null);
             var step = new StackPanel { Orientation = Orientation.Horizontal };
             var value = Ui.Text(c.Opacity + "%", "Text", 14, true);
             value.Width = 56; value.TextAlignment = TextAlignment.Center; value.VerticalAlignment = VerticalAlignment.Center;
@@ -535,7 +594,7 @@ namespace PobOverlay
             body.Children.Add(step);
 
 
-            Label("Inicio con Windows", "La ventana queda en reposo hasta que abrís el juego.");
+            Label("Inicio con Windows", null);
             bool auto = Autostart.IsEnabled();
             Choice("Abrir con Windows", auto, () => SetAutostart(true));
             Choice("Abrir a mano", !auto, () => SetAutostart(false));
@@ -546,12 +605,21 @@ namespace PobOverlay
             body.Children.Add(Ui.Rule(14));
             body.Children.Add(Ui.Text("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.", "Soft", 12));
             body.Children.Add(Ui.Text("Cálculos de Path of Building Community (licencia MIT).", "Soft", 12));
-            body.Children.Add(Ui.Text("PoB Overlay " + typeof(App).Assembly.GetName().Version.ToString(3), "Soft", 12));
+            var ver = new WrapPanel();
+            var vt = Ui.Text("PoB Overlay " + typeof(App).Assembly.GetName().Version.ToString(3), "Soft", 12);
+            vt.VerticalAlignment = VerticalAlignment.Center; vt.Margin = new Thickness(0, 0, 10, 0);
+            ver.Children.Add(vt);
+            var look = Ui.Button("Buscar actualizaciones", () => app.LookForUpdate(true));
+            look.IsEnabled = !app.Checking;
+            ver.Children.Add(look);
+            body.Children.Add(ver);
+            if (app.UpdateNote != "") body.Children.Add(Ui.Text(app.UpdateNote, "Soft", 12));
             Actions(("Cerrar la app", app.Quit));
         }
 
         void PickBuild(string file) { app.Settings.Source = file; app.Settings.Save(); app.Reload(); Draw(); }
         void SetIcons(bool on) { app.Settings.Icons = Icons.On = on; app.Settings.Save(); Draw(); }
+        void SetPrices(bool on) { app.Settings.Prices = on; app.Settings.Save(); Draw(); }
         void SetTheme(string t) { app.Settings.Theme = t; app.Settings.Save(); Ui.Apply(t, app.Settings.Opacity); Draw(); }
         void SetSide(string side) { app.Settings.DockSide = side; app.Settings.Save(); app.Arrange(); Draw(); }
 
@@ -577,10 +645,11 @@ namespace PobOverlay
             body.Children.Add(b);
         }
 
-        void Label(string title, string help)
+        void Label(string title, string help, string tip = null)
         {
             var t = Ui.Text(title, "Text", 13, true);
             t.Margin = new Thickness(0, body.Children.Count == 0 ? 0 : 16, 0, 3);
+            if (tip != null) t.ToolTip = tip;
             body.Children.Add(t);
             if (help == null) return;
             var h = Ui.Text(help, "Soft", 12);

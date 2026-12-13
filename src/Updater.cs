@@ -38,6 +38,8 @@ namespace PobOverlay
         /// <summary>Hay una versión bajada y verificada, lista para aplicar.</summary>
         public bool Ready { get; private set; }
         public UpdateInfo Pending { get; private set; }
+        /// <summary>La última consulta no pudo completarse (sin red, HTTP con error, respuesta rota): Check devolvió null por eso y no por falta de novedades.</summary>
+        public bool Failed { get; private set; }
 
         public Updater() : this(
             "https://api.github.com/repos/" + Owner + "/" + Repo + "/releases/latest",
@@ -59,17 +61,18 @@ namespace PobOverlay
         /// <summary>Devuelve la versión nueva o null si no hay nada, no hay red o el repo no existe.</summary>
         public async Task<UpdateInfo> Check()
         {
+            Failed = false;
             try
             {
                 using (var r = await Get(new Uri(api), 20000))
                 {
-                    if ((int)r.StatusCode >= 400) { Log.Write("update: la consulta devolvió HTTP " + (int)r.StatusCode); return null; }
+                    if ((int)r.StatusCode >= 400) { Log.Write("update: la consulta devolvió HTTP " + (int)r.StatusCode); Failed = true; return null; }
                     string body;
                     using (var sr = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) body = await sr.ReadToEndAsync();
                     var j = Json.Read(body);
                     if (j["draft"].True || j["prerelease"].True) return null;
                     var tag = j["tag_name"].Text;
-                    if (!Version.TryParse(tag.TrimStart('v', 'V'), out var v)) { Log.Write("update: tag no válido " + tag); return null; }
+                    if (!Version.TryParse(tag.TrimStart('v', 'V'), out var v)) { Log.Write("update: tag no válido " + tag); Failed = true; return null; }
                     if (Norm(v) <= Norm(current)) return null;
                     var name = "PobOverlay-" + Norm(v) + ".zip";
                     foreach (var a in j["assets"])
@@ -87,7 +90,7 @@ namespace PobOverlay
                     return null;
                 }
             }
-            catch (Exception e) { Log.Write("update: no se pudo consultar: " + e.Message); return null; }
+            catch (Exception e) { Log.Write("update: no se pudo consultar: " + e.Message); Failed = true; return null; }
         }
 
         /// <summary>Baja, verifica y descomprime en la carpeta de trabajo. Deja Ready en true si salió bien.</summary>

@@ -15,13 +15,14 @@ namespace PobOverlay
         readonly App app;
         readonly Action redraw;
         readonly Func<Dictionary<string, object>, bool, Task> trade;
+        readonly LootView loot;
         Node result;
         string error;
         bool loading, stale = true, choosing;
 
         public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Path of Exile 2", "BuildPlanner");
 
-        public GuideView(App app, Action redraw, Func<Dictionary<string, object>, bool, Task> trade) { this.app = app; this.redraw = redraw; this.trade = trade; }
+        public GuideView(App app, Action redraw, Func<Dictionary<string, object>, bool, Task> trade) { this.app = app; this.redraw = redraw; this.trade = trade; loot = new LootView(app, redraw, () => result); }
 
         // Niveles que cubre cada archivo: del primero al último que nombra. Se lee una vez por archivo y fecha.
         static readonly Dictionary<string, (DateTime When, int From, int To)> ranges = new Dictionary<string, (DateTime, int, int)>();
@@ -48,16 +49,43 @@ namespace PobOverlay
         }
 
         /// <summary>El personaje cambió: hay que volver a medir contra la guía.</summary>
-        public void Stale() => stale = true;
+        public void Stale() { if (seen != app.StateVersion) stale = true; }
+        int seen = -1;
 
         /// <summary>Carga un resultado ya calculado. Lo usan las capturas de desarrollo.</summary>
         public void Show(Node r) { result = r; stale = false; }
+        public Task<FilterResult> MakeFilter(string file, string basePath) => loot.Create(file, basePath);
+
+        /// <summary>Llegó el resultado de medir contra la guía (o se quedó sin guía).</summary>
+        public event Action Loaded;
+
+        /// <summary>Mide contra la guía sin que la pestaña esté abierta: lo necesita la solapa.</summary>
+        public void Warm()
+        {
+            if (stale && !loading && app.State != null && app.Settings.GuideFile != "") Fetch();
+            else if (app.Settings.GuideFile == "") Loaded?.Invoke();
+        }
+
+        /// <summary>Lo próximo que la guía pide en habilidades y que el personaje todavía no tiene: el escalón más cercano, hasta 3.</summary>
+        public List<(string Name, bool Support, int From)> Next()
+        {
+            var list = new List<(string Name, bool Support, int From)>();
+            if (result == null) return list;
+            foreach (var k in result["skills"])
+            {
+                if (!k["have"].True) list.Add((k["name"].Text, false, k["from"].Int));
+                foreach (var s in k["supports"].Where(s => !s["have"].True)) list.Add((s["name"].Text, true, s["from"].Int));
+            }
+            if (list.Count == 0) return list;
+            int first = list.Min(x => x.From);
+            return list.Where(x => x.From == first).GroupBy(x => x.Name).Select(g => g.First()).Take(3).ToList();
+        }
 
         async void Fetch()
         {
             var file = app.Settings.GuideFile;
-            stale = false; error = null;
-            if (file == "" || !File.Exists(file)) { result = null; return; }
+            stale = false; error = null; seen = app.StateVersion;
+            if (file == "" || !File.Exists(file)) { result = null; Loaded?.Invoke(); return; }
             loading = true;
             try
             {
@@ -68,6 +96,7 @@ namespace PobOverlay
             catch (Exception e) { error = e.Message; Log.Write("guía: " + e.Message); result = null; }
             loading = false;
             redraw();
+            Loaded?.Invoke();
         }
 
         static FileInfo[] Files()
@@ -81,6 +110,7 @@ namespace PobOverlay
             app.Settings.GuideFile = file; app.Settings.Save();
             choosing = false; stale = true; result = null;
             redraw();
+            Warm();
         }
 
         public void Draw(StackPanel body)
@@ -93,7 +123,6 @@ namespace PobOverlay
             if (error != null)
             {
                 body.Children.Add(Ui.Text(error, "Bad"));
-                body.Children.Add(Ui.Text("Si dice que el comando no existe, falta actualizar el motor.", "Soft"));
                 body.Children.Add(Ui.Button("Elegir otra guía", () => { choosing = true; redraw(); }));
                 return;
             }
@@ -104,7 +133,7 @@ namespace PobOverlay
         void DrawPicker(StackPanel body)
         {
             var files = Files();
-            body.Children.Add(Ui.Text("Elegí una guía del planificador de builds del juego. Solo leemos el archivo que elijas.", "Soft"));
+            body.Children.Add(Ui.Text("Elegí una guía.", "Soft"));
             if (files.Length == 0) { body.Children.Add(Ui.Text("No hay guías en " + Folder + ".", "Soft")); return; }
             body.Children.Add(new Border { Height = 8 });
             foreach (var f in files)
@@ -142,10 +171,10 @@ namespace PobOverlay
             var p = new StackPanel();
             p.Children.Add(Ui.Text("Esta guía es para el nivel " + from + " al " + to + " y tu personaje es nivel " + level + ".", "Bad", 12.5, true));
             var fit = Files().Where(f => f.FullName != file).Select(f => (File: f, Range: LevelRange(f))).Where(x => level >= x.Range.From && level <= x.Range.To).OrderByDescending(x => x.Range.From).ToList();
-            if (fit.Count == 0) p.Children.Add(Ui.Text("Ninguna guía de la carpeta cubre tu nivel.", "Soft", 12));
+            if (fit.Count == 0) p.Children.Add(Ui.Text("Ninguna guía cubre tu nivel.", "Soft", 12));
             else
             {
-                p.Children.Add(Ui.Text("Guías de la carpeta para tu nivel:", "Soft", 12));
+                p.Children.Add(Ui.Text("Para tu nivel:", "Soft", 12));
                 foreach (var x in fit)
                 {
                     var full = x.File.FullName;
@@ -169,7 +198,7 @@ namespace PobOverlay
             var change = Ui.Button("Cambiar de guía", () => { choosing = true; redraw(); });
             change.Margin = new Thickness(0, 0, 8, 0);
             buttons.Children.Add(change);
-            buttons.Children.Add(Ui.Button("Volver a medir", () => { stale = true; redraw(); }, true));
+            buttons.Children.Add(Ui.Icon("\uE72C", "Volver a medir", () => { stale = true; redraw(); }));
             head.Children.Add(buttons);
             body.Children.Add(Ui.Card(head));
 
@@ -261,6 +290,7 @@ namespace PobOverlay
                 }
                 body.Children.Add(Ui.Card(ic));
             }
+            body.Children.Add(loot.Card());
         }
 
         /// <summary>Un icono con su nombre a la izquierda y un dato a la derecha, todo centrado en vertical.</summary>

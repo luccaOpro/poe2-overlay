@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -14,6 +15,7 @@ namespace PobOverlay
         readonly TextBlock level = Ui.Text("–", "Text", 17, true);
         readonly Path mark = new Path { Data = Geometry.Parse("M7,2 L2,8 L7,14"), StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 10, Height = 16, Stretch = Stretch.None, HorizontalAlignment = HorizontalAlignment.Center, RenderTransformOrigin = new Point(0.5, 0.5) };
         readonly Border frame;
+        readonly StackPanel next = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
         bool left, open;
 
         /// <summary>Menos que esto (en píxeles físicos) es un clic y no un arrastre.</summary>
@@ -43,6 +45,7 @@ namespace PobOverlay
             stack.Children.Add(mark);
             stack.Children.Add(nv);
             stack.Children.Add(level);
+            stack.Children.Add(next);
             frame = Ui.Frame(stack).Res(Border.BackgroundProperty, "Raised"); // más firme que el panel: es chica y siempre se ve
             frame.Cursor = Cursors.Hand;
             frame.ToolTip = "Clic para abrir o cerrar. Mantené apretado para moverla.";
@@ -83,6 +86,26 @@ namespace PobOverlay
         }
 
         public double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;
+
+        const double IconSize = 22, IconStep = 26;
+        /// <summary>Alto que pide la solapa: más alta si muestra iconos de lo próximo que pide la guía.</summary>
+        public double WantedHeight { get; private set; } = Ui.DockHeight;
+
+        /// <summary>Iconos de lo próximo de la guía, debajo del nivel. Los que no tienen dibujo no se muestran.</summary>
+        public void SetNext(List<(string Name, bool Support, int From)> list)
+        {
+            next.Children.Clear();
+            foreach (var x in list)
+            {
+                var icon = Icons.Gem(x.Name, IconSize);
+                if (icon == null) continue;
+                // El Border transparente recibe el mouse (para el ToolTip); el clic y el arrastre suben a la solapa.
+                var cell = new Border { Child = icon, Background = Brushes.Transparent, Margin = new Thickness(0, 2, 0, 2), ToolTip = x.Name + (x.Support ? " (soporte)" : "") + ", nivel " + x.From };
+                next.Children.Add(cell);
+            }
+            WantedHeight = Ui.DockHeight + next.Children.Count * IconStep;
+            Height = WantedHeight;
+        }
 
         public void SetLevel(int n) => level.Text = n > 0 ? n.ToString() : "–";
 
