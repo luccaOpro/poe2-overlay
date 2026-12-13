@@ -59,6 +59,24 @@ namespace PobOverlay
             if (Of(blocked).Count > 0) a["blocked"] = Of(blocked).Select(Entry).ToList();
         }
 
+        /// <summary>Solo para las capturas de desarrollo: elige un item, agrega propiedades y deja abierto un buscador ("item" o "must").</summary>
+        public async System.Threading.Tasks.Task Sample(string open)
+        {
+            var d = baseLists[slot] = await app.Engine.Call("tradeBases", new Dictionary<string, object> { ["slot"] = slot });
+            var u = d["uniques"].FirstOrDefault();
+            Chosen = u != null ? new Pick { Name = u["name"].Text, BaseType = u["base"].Text, Unique = true } : new Pick { Name = d["bases"].First()["name"].Text };
+            var type = ModsType;
+            var a = new Dictionary<string, object> { ["slot"] = slot };
+            if (type != "") a["type"] = type;
+            var all = modLists[slot + "|" + type] = (await app.Engine.Call("tradeMods", a))["mods"].Select(m => new Prop { Id = m["id"].Text, Text = m["text"].Text, Kind = m["kind"].Text }).ToList();
+            Of(required).Clear(); Of(blocked).Clear();
+            foreach (var m in all.Where(m => m.Kind == "explicit").Take(2)) Of(required).Add(new Prop { Id = m.Id, Text = m.Text, Kind = m.Kind, Min = "10" });
+            foreach (var m in all.Where(m => m.Kind == "implicit" || m.Kind == "pseudo").Take(1)) Of(blocked).Add(new Prop { Id = m.Id, Text = m.Text, Kind = m.Kind });
+            choosingItem = open == "item";
+            adding = open == "must" ? "required" : null;
+            filter = "";
+        }
+
         // ---------------------------------------------------------------- Item específico
 
         public UIElement ItemCard(string quickBase)

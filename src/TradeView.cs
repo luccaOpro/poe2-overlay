@@ -117,6 +117,14 @@ namespace PobOverlay
             requireGuide = picking = false;
         }
 
+        /// <summary>Solo para las capturas de desarrollo.</summary>
+        public async Task Sample(string mode, string open)
+        {
+            this.mode = mode;
+            await choices.Sample(open);
+            redraw();
+        }
+
         /// <summary>Carga los filtros ya calculados. También lo usan las capturas de desarrollo.</summary>
         public void Show(Node d)
         {

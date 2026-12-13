@@ -174,6 +174,13 @@ namespace PobOverlay
         }
 
         /// <summary>Solo para las capturas de desarrollo.</summary>
+        public Task SampleTrade(string slot, string mode, string open)
+        {
+            OpenTradeSlot(slot);
+            return trade.Sample(mode, open);
+        }
+
+        /// <summary>Solo para las capturas de desarrollo.</summary>
         public void OpenItem(string slot) { openSlot = slot; }
 
         void Draw()

@@ -37,6 +37,9 @@ namespace PobOverlay
         static readonly HashSet<string> failed = new HashSet<string>();
         static readonly SemaphoreSlim slots = new SemaphoreSlim(3);
 
+        /// <summary>Hay descargas en curso (para las capturas de desarrollo).</summary>
+        public static bool Busy => waiting.Count > 0;
+
         static void Load()
         {
             if (items != null) return;

@@ -55,9 +55,16 @@ namespace PobOverlay
                     if (tab == "Tienda") panel.Sample(tab, filters);
                     else if (tab == "Guía" && guide != null) panel.Sample(tab, guide);
                     else panel.Select(tab);
-                    await Idle(app);
+                    await Settled(app);
                     Save(panel, Path.Combine(folder, theme + "-" + tab + ".png"));
                 }
+                if (theme == "dark")
+                    foreach (var (name, mode, open) in new[] { ("mejoras", "upgrades", "none"), ("especifico", "specific", "none"), ("especifico-buscador", "specific", "item"), ("propiedades-buscador", "specific", "must") })
+                    {
+                        await panel.SampleTrade("Weapon 1", mode, open);
+                        await Settled(app);
+                        Save(panel, Path.Combine(folder, "dark-Tienda-" + name + ".png"));
+                    }
                 panel.Select("Personaje");
                 Ui.Apply(theme, 55);
                 await Idle(app);
@@ -86,6 +93,15 @@ namespace PobOverlay
             }
             foreach (var p in Process.GetProcessesByName("PobOverlay"))
                 using (p) File.AppendAllText(Path.Combine(folder, "consumo.txt"), $"proceso {p.Id}: {p.PrivateMemorySize64 >> 20} MB privada\n");
+        }
+
+        /// <summary>Espera a que se dibuje todo, incluidos los iconos que se están bajando.</summary>
+        static async Task Settled(App app)
+        {
+            await Idle(app);
+            for (int i = 0; i < 150 && Icons.Busy; i++) await Task.Delay(200);
+            await Task.Delay(300);
+            await Idle(app);
         }
 
         static Task Idle(App app) => app.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle).Task;
