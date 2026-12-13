@@ -26,7 +26,8 @@ namespace PobOverlay
 
     class PanelWindow : Window
     {
-        static readonly string[] tabs = { "Personaje", "Items", "Habilidades", "Comparados", "Tienda", "Guía", "Ajustes" };
+        static readonly string[] allTabs = { "Personaje", "Items", "Habilidades", "Comparados", "Tienda", "Guía", "Precios", "Ajustes" };
+        string[] tabs => app.Settings.Prices ? allTabs : allTabs.Where(t => t != "Precios").ToArray();
         public const double PanelWidth = 460, PanelHeight = 660;
         readonly App app;
         readonly StackPanel body = new StackPanel { Margin = new Thickness(14, 10, 14, 14) };
@@ -36,7 +37,8 @@ namespace PobOverlay
         readonly ScrollViewer scroll;
         readonly TradeView trade;
         readonly GuideView guide;
-        string tab = tabs[0], openSlot;
+        readonly PricesView prices;
+        string tab = "Personaje", openSlot;
         Dictionary<int, Node> damage;
         HashSet<int> picked;
 
@@ -49,6 +51,7 @@ namespace PobOverlay
             Width = PanelWidth; Height = PanelHeight;
             trade = new TradeView(app, () => Draw(), Select);
             guide = new GuideView(app, () => Draw(), OpenTradeGuide);
+            prices = new PricesView(app, () => Draw());
 
             var head = new DockPanel { Margin = new Thickness(14, 8, 8, 4) };
             var close = Ui.Button("Ocultar", app.HidePanel, true);
@@ -188,9 +191,10 @@ namespace PobOverlay
         {
             Icons.Scale = Dpi;
             nav.Children.Clear();
-            for (int i = 0; i < tabs.Length; i++)
+            var shown = tabs;
+            for (int i = 0; i < shown.Length; i++)
             {
-                var name = tabs[i];
+                var name = shown[i];
                 var b = Ui.Button(name, () => Select(name), true);
                 b.Padding = new Thickness(4, 5, 4, 5);
                 b.Margin = new Thickness(1);
@@ -200,6 +204,9 @@ namespace PobOverlay
             }
             body.Children.Clear();
             DrawUpdate();
+            if (tab != "Precios") prices.Leave();
+            if (tab == "Precios" && !app.Settings.Prices) tab = "Personaje";
+            if (tab == "Precios") { prices.Draw(body); return; }
             if (tab == "Ajustes") { DrawSettings(); return; }
             if (tab == "Comparados") { DrawHistory(); return; }
             if (tab == "Guía") { guide.Draw(body); return; }
@@ -526,6 +533,12 @@ namespace PobOverlay
             icons.Children.Add(Ui.Chip("No", !c.Icons, () => SetIcons(false)));
             body.Children.Add(icons);
 
+            Label("Precios", "Se bajan de poe.ninja y se guardan una hora.");
+            var money = new WrapPanel();
+            money.Children.Add(Ui.Chip("Sí", c.Prices, () => SetPrices(true)));
+            money.Children.Add(Ui.Chip("No", !c.Prices, () => SetPrices(false)));
+            body.Children.Add(money);
+
             Label("Transparencia", "Cuánto se ve el juego detrás de las ventanas. El texto no cambia.");
             var step = new StackPanel { Orientation = Orientation.Horizontal };
             var value = Ui.Text(c.Opacity + "%", "Text", 14, true);
@@ -561,6 +574,7 @@ namespace PobOverlay
 
         void PickBuild(string file) { app.Settings.Source = file; app.Settings.Save(); app.Reload(); Draw(); }
         void SetIcons(bool on) { app.Settings.Icons = Icons.On = on; app.Settings.Save(); Draw(); }
+        void SetPrices(bool on) { app.Settings.Prices = on; app.Settings.Save(); Draw(); }
         void SetTheme(string t) { app.Settings.Theme = t; app.Settings.Save(); Ui.Apply(t, app.Settings.Opacity); Draw(); }
         void SetSide(string side) { app.Settings.DockSide = side; app.Settings.Save(); app.Arrange(); Draw(); }
 

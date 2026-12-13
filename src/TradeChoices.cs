@@ -169,7 +169,8 @@ namespace PobOverlay
                 foreach (var u in uniques.Take(MaxRows - Math.Min(25, bases.Count)))
                 {
                     string name = u["name"].Text, bt = u["base"].Text;
-                    list.Children.Add(Option(Icons.Item(name, bt, "UNIQUE", 32), name, bt, () => Choose(new Pick { Name = name, BaseType = bt, Unique = true })));
+                    var price = app.Prices.Peek(name, new[] { "UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueJewels", "UniqueCharms" });
+                    list.Children.Add(Option(Icons.Item(name, bt, "UNIQUE", 32), name, price == null ? bt : bt + "  " + price.Text, () => Choose(new Pick { Name = name, BaseType = bt, Unique = true })));
                 }
                 if (bases.Count + uniques.Count == 0) list.Children.Add(Ui.Text("No hay nada con ese nombre.", "Soft", 12));
                 else if (bases.Count > 25 || bases.Count + uniques.Count > MaxRows) list.Children.Add(Ui.Text("Seguí escribiendo para ver más.", "Soft", 12));

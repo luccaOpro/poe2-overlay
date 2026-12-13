@@ -65,6 +65,7 @@ namespace PobOverlay
         public string Owner => owner;
         public string League => Settings.TradeLeague != "" ? Settings.TradeLeague : stateLeague != "" ? stateLeague : "Standard";
         public readonly Updater Updater = new Updater();
+        public Prices Prices { get; }
         Native.WinEventProc onForeground;
         IntPtr hook;
         bool hotkeyOn;
@@ -77,6 +78,7 @@ namespace PobOverlay
             this.anyWindow = anyWindow;
             this.shots = shots;
             Engine = new Engine(Settings.FindPob);
+            Prices = new Prices(() => League, () => Settings.Prices);
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
         }
 
@@ -299,11 +301,45 @@ namespace PobOverlay
                 if (State == null) { compare.Message(at, "Cargando tu personaje…"); await LoadBuild(); if (id != compareId) return; }
                 var r = await Engine.Call("compare", new Dictionary<string, object> { ["text"] = text });
                 if (id != compareId) return;
-                if (!r["recognized"].True) { compare.Message(at, "Path of Building no reconoce este item."); return; }
+                if (!r["recognized"].True) { await ShowPrice(text, at, id); return; }
                 Remember(text, r);
                 compare.Result(at, r);
+                if (r["item"]["rarity"].Text == "UNIQUE") UniquePrice(text, id);
             }
             catch (Exception e) { Log.Write("comparar: " + e.Message); if (id == compareId) compare.Message(at, e.Message); }
+        }
+
+        /// <summary>PoB no reconoce el item: si es moneda, runa, gema o algo con precio en poe.ninja, se muestra el precio.</summary>
+        async Task ShowPrice(string text, Native.POINT at, int id)
+        {
+            const string unknown = "Path of Building no reconoce este item.";
+            var item = ItemText.Parse(text);
+            if (!Settings.Prices || item.Name == "") { compare.Message(at, unknown); return; }
+            var found = Prices.Peek(item.Name);
+            if (found == null)
+            {
+                compare.Message(at, "Buscando el precio…");
+                found = await Prices.Find(item.Name, item.Class);
+                if (id != compareId) return;
+            }
+            if (found == null) { compare.Message(at, unknown); return; }
+            var lines = new List<string> { found.Text };
+            if (item.Stack > 1) lines.Add("Las " + item.Stack + ": " + found.Times(item.Stack));
+            if (found.Week != null && Math.Abs(found.Week.Value) >= 0.05) lines.Add(Prices.Percent(found.Week.Value) + " en la semana");
+            compare.Info(at, found.Name, lines);
+        }
+
+        /// <summary>El precio del único, sin demorar la comparación: aparece cuando llega.</summary>
+        async void UniquePrice(string text, int id)
+        {
+            if (!Settings.Prices) return;
+            try
+            {
+                var item = ItemText.Parse(text);
+                var found = Prices.Peek(item.Name) ?? await Prices.Find(item.Name, item.Class, true);
+                if (found != null && id == compareId) compare.SetPrice("Precio: " + found.Text);
+            }
+            catch (Exception e) { Log.Write("precio: " + e.Message); }
         }
 
         void StateChanged()

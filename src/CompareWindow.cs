@@ -21,7 +21,7 @@ namespace PobOverlay
         readonly DispatcherTimer watch = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) };
         Native.POINT origin;
         List<Entry> lines;
-        string note;
+        string note, price;
         bool columns;
 
         public CompareWindow()
@@ -62,12 +62,33 @@ namespace PobOverlay
         public void Result(Native.POINT at, Node r, bool place = true, bool sideBySide = false)
         {
             lines = r["tooltip"].Select(l => new Entry { Sep = l["sep"].True, Text = l["text"].Text, Size = l["size"].Number ?? 14, Block = l["block"].Int }).ToList();
+            price = null;
             note = r["equippedIn"].Exists ? "Lo tenés equipado." : r["results"].Count == 0 ? "Este item no se puede comparar con tu personaje." : null;
             columns = sideBySide;
             frame.Background = new SolidColorBrush(Color.FromArgb(PobText.BackAlpha, PobText.Back.R, PobText.Back.G, PobText.Back.B));
             frame.BorderBrush = new SolidColorBrush(Color.FromRgb(58, 63, 71));
             Build();
             if (place) Place(at); else Show();
+        }
+
+        /// <summary>Muestra algo que PoB no mide (moneda, runas...): el nombre y unas líneas.</summary>
+        public void Info(Native.POINT at, string title, List<string> list)
+        {
+            lines = null;
+            frame.Res(Border.BackgroundProperty, "Bg").Res(Border.BorderBrushProperty, "Line");
+            body.Children.Clear();
+            body.Children.Add(Ui.Text(title, "Text", 13.5, true));
+            for (int i = 0; i < list.Count; i++) body.Children.Add(Ui.Text(list[i], i == 0 ? "Text" : "Soft", i == 0 ? 13.5 : 12));
+            Place(at);
+        }
+
+        /// <summary>Suma el precio a una comparación que ya se muestra.</summary>
+        public void SetPrice(string text)
+        {
+            if (lines == null || !IsVisible) return;
+            price = text;
+            Build();
+            Place(origin);
         }
 
         void Build()
@@ -100,6 +121,11 @@ namespace PobOverlay
             {
                 body.Children.Add(Rule(rule));
                 body.Children.Add(PobText.Line("^8" + note, 14));
+            }
+            if (price != null)
+            {
+                if (note == null) body.Children.Add(Rule(rule));
+                body.Children.Add(PobText.Line("^xE3D27A" + price, 14));
             }
         }
 
