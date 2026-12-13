@@ -135,6 +135,7 @@ namespace PobOverlay
         }
 
         public void Changed() { damage = null; picked = null; guide.Stale(); if (IsVisible) Draw(); }
+        public void Redraw() { if (IsVisible) Draw(); }
         public void Status(string s) => status.Text = s;
         public void Select(string name) { tab = name; scroll.ScrollToTop(); Draw(); }
 
@@ -546,7 +547,15 @@ namespace PobOverlay
             body.Children.Add(Ui.Rule(14));
             body.Children.Add(Ui.Text("This product isn't affiliated with or endorsed by Grinding Gear Games in any way.", "Soft", 12));
             body.Children.Add(Ui.Text("Cálculos de Path of Building Community (licencia MIT).", "Soft", 12));
-            body.Children.Add(Ui.Text("PoB Overlay " + typeof(App).Assembly.GetName().Version.ToString(3), "Soft", 12));
+            var ver = new WrapPanel();
+            var vt = Ui.Text("PoB Overlay " + typeof(App).Assembly.GetName().Version.ToString(3), "Soft", 12);
+            vt.VerticalAlignment = VerticalAlignment.Center; vt.Margin = new Thickness(0, 0, 10, 0);
+            ver.Children.Add(vt);
+            var look = Ui.Button("Buscar actualizaciones", () => app.LookForUpdate(true));
+            look.IsEnabled = !app.Checking;
+            ver.Children.Add(look);
+            body.Children.Add(ver);
+            if (app.UpdateNote != "") body.Children.Add(Ui.Text(app.UpdateNote, "Soft", 12));
             Actions(("Cerrar la app", app.Quit));
         }
 

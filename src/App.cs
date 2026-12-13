@@ -119,13 +119,30 @@ namespace PobOverlay
             LookForUpdate();
         }
 
-        /// <summary>Una consulta al abrir. La descarga queda lista y se instala cuando el jugador acepta o al cerrar.</summary>
-        async void LookForUpdate()
+        public bool Checking { get; private set; }
+        /// <summary>Lo que se le muestra al jugador junto al botón de buscar actualizaciones.</summary>
+        public string UpdateNote { get; private set; } = "";
+        readonly DispatcherTimer updateCheck = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+
+        /// <summary>Una consulta al abrir y otra cada 6 horas. La descarga queda lista y se instala cuando el jugador acepta o al cerrar.</summary>
+        public async void LookForUpdate(bool manual = false)
         {
-            var found = await Updater.Check();
-            if (found == null) return;
-            await Updater.Download(found);
-            panel.Changed();
+            if (Checking || Quitting) return;
+            if (Updater.Ready) { UpdateNote = manual ? "Ya hay una versión lista." : ""; panel.Redraw(); return; }
+            Checking = true; UpdateNote = manual ? "Buscando…" : "";
+            panel.Redraw();
+            try
+            {
+                var found = await Updater.Check();
+                if (found == null) UpdateNote = !manual ? "" : Updater.Failed ? "No pudimos consultar. Revisá tu conexión." : "Ya tenés la última versión.";
+                else
+                {
+                    if (manual) { UpdateNote = "Bajando la " + found.Version + "…"; panel.Redraw(); }
+                    await Updater.Download(found);
+                    UpdateNote = "";
+                }
+            }
+            finally { Checking = false; panel.Redraw(); }
         }
 
         public void InstallUpdate()

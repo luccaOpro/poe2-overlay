@@ -93,7 +93,8 @@ namespace PobOverlay
             apiJson = Release("v0.3.0", "sha256:" + Sha(zipBytes));
             Ok((await Make("v1", "0.2.0").Check())?.Version.ToString() == "0.3.0", "mas nueva devuelve 0.3.0");
             apiJson = Release("v0.2.0", "sha256:" + Sha(zipBytes));
-            Ok(await Make("v2", "0.2.0").Check() == null, "igual devuelve null");
+            var same = Make("v2", "0.2.0");
+            Ok(await same.Check() == null && !same.Failed, "igual devuelve null sin error");
             apiJson = Release("v0.1.9", "sha256:" + Sha(zipBytes));
             Ok(await Make("v3", "0.2.0").Check() == null, "mas vieja devuelve null");
             apiJson = Release("v0.3.0", "sha256:" + Sha(zipBytes), pre: true);
@@ -103,11 +104,17 @@ namespace PobOverlay
             apiJson = Release("v0.3.0", "sha256:" + Sha(zipBytes), asset: "otro.zip");
             Ok(await Make("v6", "0.2.0").Check() == null, "release sin el asset esperado devuelve null");
             apiJson = "no es json";
-            Ok(await Make("v7", "0.2.0").Check() == null, "JSON roto devuelve null sin tirar");
+            var broken = Make("v7", "0.2.0");
+            Ok(await broken.Check() == null && broken.Failed, "JSON roto devuelve null sin tirar y marca el error");
             route404 = "x";
-            Ok(await Make("v8", "0.2.0").Check() == null, "404 devuelve null");
+            var gone = Make("v8", "0.2.0");
+            Ok(await gone.Check() == null && gone.Failed, "404 devuelve null y marca el error");
             route404 = null;
-            Ok(await Make("v9", "0.2.0", "http://localhost:1/api").Check() == null, "sin red devuelve null");
+            var off = Make("v9", "0.2.0", "http://localhost:1/api");
+            Ok(await off.Check() == null && off.Failed, "sin red devuelve null y marca el error");
+            apiJson = Release("v0.3.0", "sha256:" + Sha(zipBytes));
+            var again = Make("v10", "0.2.0");
+            Ok(await again.Check() != null && !again.Failed, "una consulta buena limpia el error");
 
             Console.WriteLine("Descarga");
             apiJson = Release("v0.3.0", "sha256:" + Sha(zipBytes));
