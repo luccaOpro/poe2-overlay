@@ -54,6 +54,16 @@ namespace PobOverlay
                 File.WriteAllText(changed, Search("PoB Casco"));
                 MarketSaves.Clear(dir);
                 Ok(File.Exists(changed) && File.ReadAllText(changed) == Search("PoB Casco"), "respeta favorito editado aunque tenga nombre de guía");
+                var query = Json.Write(new { type = "Ruby Ring", stats = new[] { new { type = "and", filters = new object[0] } } });
+                var url = Trade.Url(query, "Test league / ñ");
+                var start = Trade.WindowStart("msedge.exe", query, "Test league / ñ");
+                Ok(start.FileName == "msedge.exe" && !start.UseShellExecute &&
+                    start.Arguments.StartsWith("--app=\"" + url + "\" ") && url.StartsWith("https://www.pathofexile.com/trade2/search/poe2/Test%20league%20%2F%20%C3%B1/"), "ventana de comercio con liga escapada");
+                var encoded = url.Substring(url.LastIndexOf('/') + 1).Replace('-', '+').Replace('_', '/');
+                using (var data = new MemoryStream(Convert.FromBase64String(encoded)))
+                using (var gzip = new System.IO.Compression.GZipStream(data, System.IO.Compression.CompressionMode.Decompress))
+                using (var reader = new StreamReader(gzip))
+                    Ok(reader.ReadToEnd() == query, "conserva la consulta completa de PoB");
                 var w = Json.Read(MarketSaves.FromQuery("{\"stats\":[{\"type\":\"and\",\"filters\":[]},{\"type\":\"weight\",\"value\":{\"min\":0},\"filters\":[{\"id\":\"a\",\"value\":{\"weight\":5.25}}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}}}}", "PoB Buscar X"));
                 var group = w["query"]["stats"].First();
                 Ok(w["query"]["stats"].Count == 1 && group["filters"].First()["value"]["weight"].Number == 5.25 && group["filters"].First()["disabled"].Exists && w["sort"]["statgroup.0"].Text == "desc" && w["query"]["filters"]["type_filters"]["filters"]["rarity"]["disabled"].Exists, "con pesos: ordena por la suma y saca los grupos vacíos");

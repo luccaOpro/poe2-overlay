@@ -17,6 +17,14 @@ Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al
 
 Los cálculos los hace el motor de [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), que tiene que estar instalado. La app no modifica esa instalación.
 
+## Market · vista previa 0.8.0-2
+
+**Buscar ahora** abre la consulta oficial en una ventana independiente de Microsoft Edge. Si Edge no está instalado se usa el navegador predeterminado. **Web** conserva la opción de abrir una pestaña convencional. La ventana es externa y puede requerir iniciar sesión en la web oficial. Ninguna de estas dos acciones escribe favoritos ni envía comandos al juego.
+
+**Guardar favorito** escribe en LocalSave. Si todavía no abriste el market en esta sesión, prepará todas las búsquedas antes de abrirlo. Si ya lo abriste, el botón **Salir al selector** sigue disponible al final de Tienda y envía /exit solo al pulsarlo.
+
+En una prueba local del 14/12/2026 el primer panel mostró el favorito A. Tras agregar B, reabrir el panel y cambiar de zona no mostraron B. Reemplazar el contenido de A conservando el nombre tampoco cambió lo que cargaba al seleccionarlo. No se confirmó un mecanismo nativo de recarga en caliente ni se midió un intervalo de actualización.
+
 ## Vista previa 0.8.0
 
 - En **Ajustes** podés elegir **Resumen** o **Detalle de PoB** para Ctrl+C. Ambos usan el puntaje con los pesos de Tienda. El panel compacto de Personaje se activa por separado.

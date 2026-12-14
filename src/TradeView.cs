@@ -194,7 +194,7 @@ namespace PobOverlay
                     foreach (var entry in app.RecentTrades)
                         recent.Children.Add(Ui.Button(entry.Name + "  ·  " + entry.League, () =>
                         {
-                            try { Trade.Open(entry.Query, entry.League); }
+                            try { Trade.OpenWindow(entry.Query, entry.League); }
                             catch (Exception e) { error = e.Message; recentOpen = false; redraw(); }
                         }, true));
                 }
@@ -210,6 +210,7 @@ namespace PobOverlay
                 modes.Children.Add(Ui.Chip("Item específico", mode == "specific", () => { mode = "specific"; redraw(); }));
                 head.Children.Add(modes);
                 head.Children.Add(Open());
+                head.Children.Add(Ui.Text("Buscar ahora abre la tienda web en otra ventana. Guardar favorito prepara el market del juego.", "Soft", 12));
             }
             body.Children.Add(Ui.Card(head));
             if (string.IsNullOrEmpty(slot)) return;
@@ -290,6 +291,7 @@ namespace PobOverlay
             var reloadWarning = Ui.Text("Si ya abriste el market, puede que necesites volver a entrar. «Salir al selector» envía /exit. La web abre la búsqueda al instante.", "Soft", 12);
             reloadWarning.Margin = new Thickness(4, 2, 4, 4);
             body.Children.Add(reloadWarning);
+            body.Children.Add(Reload(app));
             body.Children.Add(Open());
         }
 
@@ -329,12 +331,16 @@ namespace PobOverlay
         UIElement Open()
         {
             var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-            var b = Ui.Primary("Pasar al market", () => Search(true));
-            var web = Ui.Button("Abrir en la web", () => Search(false));
-            b.IsEnabled = web.IsEnabled = !searching && (mode != "specific" || choices.Chosen != null);
+            var now = Ui.Primary("Buscar ahora", () => Search(TradeTarget.Window));
+            now.ToolTip = "Abre la tienda oficial en una ventana de Edge. Si no está instalado, usa tu navegador.";
+            now.Margin = new Thickness(0, 0, 8, 0);
+            row.Children.Add(now);
+            var b = Ui.Button("Guardar favorito", () => Search(TradeTarget.Favorites));
+            var web = Ui.Button("Web", () => Search(TradeTarget.Browser));
+            web.ToolTip = "Abrir en el navegador predeterminado";
+            now.IsEnabled = b.IsEnabled = web.IsEnabled = !searching && (mode != "specific" || choices.Chosen != null);
             b.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(b);
-            row.Children.Add(Reload(app));
             row.Children.Add(web);
             return row;
         }
@@ -654,7 +660,7 @@ namespace PobOverlay
             a[key] = integer ? (object)(int)n.Value : n.Value;
         }
 
-        async void Search(bool market)
+        async void Search(TradeTarget target)
         {
             var c = app.Settings;
             if (searching) return;
@@ -728,9 +734,8 @@ namespace PobOverlay
             }
             searching = true;
             redraw();
-            await app.RunTrade(cmd, a, league.Trim(), market ? MarketName() : null);
-            searching = false;
-            redraw();
+            try { await app.RunTrade(cmd, a, league.Trim(), MarketName(), target); }
+            finally { searching = false; redraw(); }
         }
     }
 }

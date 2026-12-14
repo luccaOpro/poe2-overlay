@@ -667,23 +667,28 @@ namespace PobOverlay
             if (RecentTrades.Count > 20) RecentTrades.RemoveAt(20);
         }
 
-        public async Task RunTrade(string cmd, Dictionary<string, object> args, string leagueOverride, string market)
+        public async Task RunTrade(string cmd, Dictionary<string, object> args, string leagueOverride, string market, TradeTarget target)
         {
             panel.Status("Armando la búsqueda…");
             try
             {
-                if (market != null)
+                var league = leagueOverride != "" ? leagueOverride : League;
+                int revision = StateVersion;
+                var query = (await Engine.Call(cmd, args))["query"].Text;
+                if (revision != StateVersion) { panel.Status("Cambió tu personaje. Volvé a buscar."); return; }
+                if (string.IsNullOrWhiteSpace(query)) throw new InvalidOperationException("No hay filtros disponibles para esta búsqueda.");
+                if (target == TradeTarget.Favorites)
                 {
                     if (!System.IO.Directory.Exists(LootView.GameFolder)) throw new System.IO.IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
-                    var query = (await Engine.Call(cmd, args))["query"].Text;
                     MarketSaves.Add(MarketSaves.Folder, market, MarketSaves.FromQuery(query, market));
-                    RememberTrade(market, query, leagueOverride != "" ? leagueOverride : League);
+                    RememberTrade(market, query, league);
                     panel.Status("Guardada. Si ya abriste el market, usá Recientes o volvé a entrar.");
                     return;
                 }
-                var league = leagueOverride != "" ? leagueOverride : League;
-                Trade.Open((await Engine.Call(cmd, args))["query"].Text, league);
-                panel.Status("Búsqueda abierta en el navegador, liga " + league + ".");
+                bool window = target == TradeTarget.Window && Trade.OpenWindow(query, league);
+                if (target == TradeTarget.Browser) Trade.Open(query, league);
+                RememberTrade(market, query, league);
+                panel.Status((window ? "Ventana de comercio solicitada · " : "Búsqueda en el navegador · ") + league);
             }
             catch (Exception e) { panel.Status(e.Message); }
         }

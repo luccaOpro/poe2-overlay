@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Tests.cs" />
+    <Compile Include="..\..\src\Trade.cs" Link="Trade.cs" />
     <Compile Include="..\..\src\MarketSaves.cs" Link="MarketSaves.cs" />
     <Compile Include="..\..\src\Json.cs" Link="Json.cs" />
     <Reference Include="System.Web.Extensions" />
