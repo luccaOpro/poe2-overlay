@@ -269,14 +269,17 @@ local function wornAs(tab, slotName, baseName)
 	return item, setmetatable({ items = { [slot.selItemId] = item } }, { __index = tab })
 end
 
--- El peso de cada propiedad según cuánto mejora a este personaje. Es lo lento: se guarda la última lista.
-local lastWeights = {}
+-- El peso de cada propiedad según cuánto mejora a este personaje. Es lo lento: se guarda una lista por lugar mientras nada cambie.
+local known, knownFor = {}, nil
 local function weighted(build, slotName, p, revision)
 	local statWeights = M.weights(p.weights)
-	local key = { tostring(revision), slotName, p.type or "", tostring(p.corrupted), tostring(p.runes) }
+	if not revision or knownFor ~= revision then known, knownFor = {}, revision end
+	local key = { slotName, p.type or "", tostring(p.corrupted), tostring(p.runes) }
 	for _, w in ipairs(statWeights) do key[#key + 1] = w.stat .. "=" .. w.weightMult end
 	key = table.concat(key, "|")
-	if revision and lastWeights.key == key then return copyTable(lastWeights.query), lastWeights.mods end
+	local have = known[key]
+	if have and have.message then error(have.message, 0) end
+	if have then return copyTable(have.query), have.mods end
 
 	local tab = build.itemsTab
 	local _, seen = wornAs(tab, slotName, p.type)
@@ -301,6 +304,7 @@ local function weighted(build, slotName, p, revision)
 		while coroutine.status(co) ~= "dead" do
 			local fine, why = coroutine.resume(co, gen)
 			if not fine then error(why, 0) end
+			if attend then attend() end
 		end
 		gen.calcContext.co = nil
 		gen:FinishQuery()
@@ -310,8 +314,12 @@ local function weighted(build, slotName, p, revision)
 	main.OpenPopup, main.ClosePopup = openPopup, closePopup
 	if not ok then error(err, 0) end
 	-- el generador avisa en inglés cuando ninguna propiedad mejora lo elegido
-	if message then error(message:find("no mods") and "Ninguna propiedad de este lugar mejora lo que elegiste. Probá con otras estadísticas." or message, 0) end
-	lastWeights = { key = key, query = copyTable(query), mods = found }
+	if message then
+		message = message:find("no mods") and "Ninguna propiedad de este lugar mejora lo que elegiste. Probá con otras estadísticas." or message
+		known[key] = { message = message }
+		error(message, 0)
+	end
+	known[key] = { query = copyTable(query), mods = found }
 	return query, found
 end
 

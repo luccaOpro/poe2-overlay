@@ -60,10 +60,14 @@ package.preload["Modules.CalcSetup"] = function(...)
 	return assert(loadstring(source, "@" .. name))(...)
 end
 
+local fast = dofile(ENGINE_DIR .. "/fast.lua")
 dofile("Launch.lua")
 runCallback("OnInit")
+main = __mainObject__.main
+fast.afterInit()
 runCallback("OnFrame")
 if __mainObject__.promptMsg then error(StripEscapes(__mainObject__.promptMsg)) end
-main = __mainObject__.main
+fast.ready()
+quiet = fast.quiet
 
 dofile(ENGINE_DIR .. "/api.lua")

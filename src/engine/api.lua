@@ -17,10 +17,21 @@ local function checkPrompt()
 		error(msg, 0)
 	end
 end
-local revision = 0 -- cambia con cada recálculo: lo guardado de antes ya no vale
+local character, loads = "", 0
+-- Todo lo que cambia un cálculo: mientras sea igual, los pesos ya calculados sirven, aunque se vuelva a importar.
+-- La experiencia sube todo el tiempo y no cambia nada; el nivel va aparte en el mismo texto.
+local function remember(text, stable)
+	loads = loads + 1
+	character = stable and text:gsub('"experience"%s*:%s*%d+', "") or tostring(loads)
+end
+local function stamp()
+	local t = { character, build.mainSocketGroup, build.configTab.varControls["resistancePenalty"].selIndex }
+	for _, g in ipairs(build.skillsTab.socketGroupList) do t[#t + 1] = g.includeInFullDPS and "1" or "0" end
+	return table.concat(t, "|")
+end
 local function recalc()
-	revision = revision + 1
 	build.buildFlag = true
+	quiet(build)
 	runCallback("OnFrame")
 	checkPrompt()
 end
@@ -118,7 +129,7 @@ function api.load(p)
 	actAuto = false
 	build = nil
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
-	revision = revision + 1
+	remember(p.xml or "", false)
 	main:SetMode("BUILD", false, p.name or "build", p.xml)
 	runCallback("OnFrame")
 	checkPrompt()
@@ -136,7 +147,7 @@ function api.loadCharacter(p)
 	if type(data) ~= "table" or not data.equipment or not data.passives then error("No es un personaje importado", 0) end
 	build = nil
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
-	revision = revision + 1
+	remember(p.json, true)
 	main:SetMode("BUILD", false, data.name or "Personaje")
 	runCallback("OnFrame")
 	checkPrompt()
@@ -264,19 +275,24 @@ function api.setFullDps(p)
 	return s
 end
 
--- Daño de cada grupo: recalcula uno por uno y vuelve al original.
+-- Daño de cada grupo: calcula solo esa habilidad, con el mismo cálculo que la principal de PoB, y vuelve a la original.
 function api.skillDamage()
 	need()
-	local original, out = build.mainSocketGroup, arr {}
-	for i in ipairs(build.skillsTab.socketGroupList) do
+	local original, out, calcs = build.mainSocketGroup, arr {}, build.calcsTab.calcs
+	local function run(i)
 		build.mainSocketGroup = i
-		recalc()
-		local o = build.calcsTab.mainOutput
+		wipeGlobalCache()
+		local env = calcs.initEnv(build, "MAIN")
+		calcs.perform(env)
+		return env.player.output
+	end
+	for i in ipairs(build.skillsTab.socketGroupList) do
+		local fine, o = pcall(run, i)
+		if not fine then build.mainSocketGroup = original recalc() error(o, 0) end
 		local minion = o.Minion and num(o.Minion.CombinedDPS)
 		out[i] = { index = i, dps = minion and minion > 0 and minion or num(o.CombinedDPS) or 0, minion = minion ~= nil and minion > 0 }
 	end
-	build.mainSocketGroup = original
-	recalc()
+	run(original)
 	return { skills = out }
 end
 
@@ -408,7 +424,7 @@ function api.tradeSearch(p)
 	need()
 	local item, slotName = tradeItem(p)
 	local query = tradeModule().search(item, slotName, p)
-	if p.sum then tradeModule().addSum(build, query, slotName, p, revision) end
+	if p.sum then tradeModule().addSum(build, query, slotName, p, stamp()) end
 	return { query = json.encode(query) }
 end
 
@@ -438,13 +454,13 @@ end
 -- Una pieza de la guía como favorito para el market del juego. Sin query: no hay nada que filtrar.
 function api.marketSave(p)
 	need()
-	local query = tradeModule().marketSave(build, p, revision)
+	local query = tradeModule().marketSave(build, p, stamp())
 	return { query = query and json.encode(query) or nil }
 end
 
 function api.tradeUpgrades(p)
 	need()
-	return { query = json.encode(tradeModule().upgrades(build, p.slot, p, revision)) }
+	return { query = json.encode(tradeModule().upgrades(build, p.slot, p, stamp())) }
 end
 
 local advice
@@ -465,7 +481,7 @@ end
 
 function api.topMods(p)
 	need()
-	return { list = tradeModule().topMods(build, p.slot, p, revision) }
+	return { list = tradeModule().topMods(build, p.slot, p, stamp()) }
 end
 
 -- Propiedades que se pueden exigir o prohibir en un lugar, como los desplegables de PoB.
@@ -481,7 +497,6 @@ function api.tradeBases(p)
 end
 
 -- Lo llama el host después de contestar: nadie espera por la limpieza.
-collectgarbage("setpause", 120)
 local live = 0
 function idle()
 	if collectgarbage("count") > live * 1.15 then collectgarbage() live = collectgarbage("count") end
@@ -497,4 +512,14 @@ function handle(line)
 	local reply = { id = req.id, ms = GetTime() - started }
 	if ok then reply.result = res else reply.error = tostring(res) end
 	return (json.encode(reply):gsub("[\r\n]", " "))
+end
+
+-- En medio de un cálculo largo: contesta las comparaciones que estén esperando. poll y send los pone el host;
+-- poll entrega solo lo que no cambia el personaje.
+function attend()
+	while poll do
+		local line = poll()
+		if not line then return end
+		send(handle(line))
+	end
 end

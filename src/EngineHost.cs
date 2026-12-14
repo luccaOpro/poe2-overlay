@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -25,6 +26,12 @@ namespace PobOverlay
         [DllImport(Lua, CallingConvention = C)] static extern void lua_settop(IntPtr s, int i);
         [DllImport(Lua, CallingConvention = C)] static extern IntPtr lua_tolstring(IntPtr s, int i, out UIntPtr len);
 
+        [DllImport(Lua, CallingConvention = C)] static extern void lua_pushcclosure(IntPtr s, Function f, int n);
+        [DllImport(Lua, CallingConvention = C)] static extern int lua_gettop(IntPtr s);
+
+        [UnmanagedFunctionPointer(C)] delegate int Function(IntPtr s);
+        static Function poll, send; // con referencia fija: Lua guarda solo el puntero
+
         public static int Run(string pobDir, string engineDir, string dataDir)
         {
             int code = 1;
@@ -50,6 +57,9 @@ namespace PobOverlay
             return Encoding.UTF8.GetString(b);
         }
 
+        /// <summary>Lo que se puede contestar en medio de otro cálculo: comparar un item no cambia el personaje.</summary>
+        static bool Urgent(string line) => line.Contains("\"cmd\":\"compare\"");
+
         static int Loop(string pobDir, string engineDir, string dataDir)
         {
             var utf8 = new UTF8Encoding(false);
@@ -71,10 +81,37 @@ namespace PobOverlay
                     output.WriteLine("{\"event\":\"fatal\",\"error\":" + Json.Write(Top(s)) + "}");
                     return 2;
                 }
-                output.WriteLine("{\"event\":\"ready\"}");
-                string line;
-                while ((line = input.ReadLine()) != null)
+                // Los pedidos se leen aparte, así un cálculo largo puede atender una comparación que llega en el medio.
+                var queue = new ConcurrentQueue<string>();
+                var arrived = new SemaphoreSlim(0);
+                bool closed = false;
+                new Thread(() =>
                 {
+                    try { string l; while ((l = input.ReadLine()) != null) { queue.Enqueue(l); arrived.Release(); } }
+                    catch (IOException) { }
+                    Volatile.Write(ref closed, true);
+                    arrived.Release();
+                }) { IsBackground = true }.Start();
+                poll = l =>
+                {
+                    // Solo si es el próximo: el orden de los pedidos no cambia.
+                    if (!queue.TryPeek(out var next) || !Urgent(next) || !queue.TryDequeue(out next)) return 0;
+                    arrived.Wait(0);
+                    Push(l, next);
+                    return 1;
+                };
+                send = l => { if (lua_gettop(l) > 0) output.WriteLine(Top(l)); return 0; };
+                lua_pushcclosure(s, poll, 0); lua_setfield(s, Globals, "poll");
+                lua_pushcclosure(s, send, 0); lua_setfield(s, Globals, "send");
+                output.WriteLine("{\"event\":\"ready\"}");
+                while (true)
+                {
+                    arrived.Wait();
+                    if (!queue.TryDequeue(out var line))
+                    {
+                        if (Volatile.Read(ref closed)) break;
+                        continue;
+                    }
                     lua_settop(s, 0);
                     lua_getfield(s, Globals, "handle");
                     Push(s, line);
@@ -84,6 +121,7 @@ namespace PobOverlay
                         return 3;
                     }
                     output.WriteLine(Top(s));
+                    if (!queue.IsEmpty) continue; // primero lo que espera; la limpieza, después
                     lua_getfield(s, Globals, "idle");
                     lua_pcall(s, 0, 0, 0);
                 }
