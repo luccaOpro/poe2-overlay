@@ -9,6 +9,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace PobOverlay
 {
@@ -33,7 +34,12 @@ namespace PobOverlay
         readonly StackPanel body = new StackPanel { Margin = new Thickness(14, 10, 14, 14) };
         readonly Grid nav = new Grid { Margin = new Thickness(10, 0, 10, 8) };
         readonly TextBlock status = Ui.Text("", "Soft", 12);
-        readonly Button reattach;
+        readonly Button reattach, refresh;
+        readonly Border importBar = new Border { Height = 3, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(1.5) }.Res(Border.BackgroundProperty, "Good");
+        readonly DispatcherTimer look = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(3) };
+        bool news;
+        /// <summary>Hay novedades sin leer.</summary>
+        public bool HasNews => app.Settings.NewsSeen != News.Version;
         readonly ScrollViewer scroll;
         readonly TradeView trade;
         readonly GuideView guide;
@@ -57,6 +63,9 @@ namespace PobOverlay
             guide.Loaded += () => GuideChanged?.Invoke();
             prices = new PricesView(app, () => Draw());
             advice = new AdviceView(app, () => Draw(), trade.WeightArgs, (slot, m) => OpenTradeWith(slot, m));
+            news = HasNews;
+            look.Tick += (s, e) => app.LookAtPob();
+            IsVisibleChanged += (s, e) => { look.IsEnabled = IsVisible; if (IsVisible) app.LookAtPob(); };
             app.Prices.Changed += () => { if (tab == "Items" || tab == "Habilidades") Redraw(); };
 
             var head = new DockPanel { Margin = new Thickness(14, 8, 8, 4) };
@@ -67,6 +76,8 @@ namespace PobOverlay
             reattach.Visibility = Visibility.Collapsed;
             DockPanel.SetDock(reattach, Dock.Right);
             head.Children.Add(reattach);
+            DockPanel.SetDock(refresh = Ui.Icon("\uE72C", "Actualizar mi personaje", app.Import), Dock.Right);
+            head.Children.Add(refresh);
             var title = Ui.Text("Path of Building", "Text", 14, true);
             title.VerticalAlignment = VerticalAlignment.Center;
             head.Children.Add(title);
@@ -146,11 +157,16 @@ namespace PobOverlay
         public event Action GuideChanged;
         public void Changed() { damage = null; picked = null; guide.Stale(); if (IsVisible) Draw(); guide.Warm(); }
         public List<(string Name, bool Support, int From)> GuideNext() => guide.Next();
-        public Task<bool> RefreshMarket() => guide.RefreshMarket();
+        public Task<bool> RefreshMarket(Action<int, int> step) => guide.RefreshMarket(step);
+        /// <summary>Mueve solo la barra, sin volver a dibujar el panel.</summary>
+        public void ImportPart() => importBar.Width = Math.Max(0, Math.Min(1, app.ImportDone)) * BarWidth;
+        const double BarWidth = 380;
+        public void ShowNews() { news = true; scroll.ScrollToTop(); Draw(); }
+        void NewsRead() { news = false; if (HasNews) { app.Settings.NewsSeen = News.Version; app.Settings.Save(); } }
         public void Redraw() { if (IsVisible) Draw(); }
         public void Status(string s) => status.Text = s;
         public List<object> Weights() => trade.WeightArgs();
-        public void Select(string name) { tab = name; scroll.ScrollToTop(); Draw(); }
+        public void Select(string name) { if (news) NewsRead(); tab = name; scroll.ScrollToTop(); Draw(); }
 
         /// <summary>Abre el editor de búsqueda de la tienda para un item.</summary>
         public Task OpenTrade(string slot, string text)
@@ -231,11 +247,13 @@ namespace PobOverlay
                 var b = Ui.Button(name, () => Select(name), true);
                 b.Padding = new Thickness(4, 5, 4, 5);
                 b.Margin = new Thickness(1);
-                if (name == tab) { b.FontWeight = FontWeights.SemiBold; b.Res(Control.ForegroundProperty, "Text").Res(Control.BackgroundProperty, "Raised").Res(Control.BorderBrushProperty, "Soft"); }
+                if (name == tab && !news) { b.FontWeight = FontWeights.SemiBold; b.Res(Control.ForegroundProperty, "Text").Res(Control.BackgroundProperty, "Raised").Res(Control.BorderBrushProperty, "Soft"); }
                 Grid.SetRow(b, i / 4); Grid.SetColumn(b, i % 4);
                 nav.Children.Add(b);
             }
             body.Children.Clear();
+            refresh.IsEnabled = !app.Importing; refresh.Visibility = app.Settings.Source == "" ? Visibility.Visible : Visibility.Collapsed;
+            if (news) { News.Draw(body, () => { NewsRead(); tab = "Personaje"; scroll.ScrollToTop(); Draw(); }); return; }
             DrawUpdate();
             if (tab != "Precios") prices.Leave();
             if (tab == "Precios" && !app.Settings.Prices) tab = "Personaje";
@@ -271,27 +289,43 @@ namespace PobOverlay
         static readonly string[] resistNames = { "Fuego", "Frío", "Rayo", "Caos" };
         static readonly string[] resistKeys = { "Fire", "Cold", "Lightning", "Chaos" };
 
-        /// <summary>Traer el personaje de ahora sin salir del juego, y abrir Path of Building conectado a la app.</summary>
+        /// <summary>
+        /// Traer el personaje de ahora sin salir del juego. Un solo botón hace lo que haga falta según cómo esté Path of Building;
+        /// al lado, el paso que sigue si lo hay, y abajo qué está pasando.
+        /// </summary>
         UIElement ImportRow()
         {
             var p = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var go = Ui.Primary("Actualizar", app.Import);
-            go.ToolTip = "Importa tu personaje con Path of Building";
+            void Add(Button b) { b.Margin = new Thickness(0, 0, 8, 0); row.Children.Add(b); }
+            bool apart = app.Pob == PobLink.State.Separate;
+            var go = Ui.Primary(app.Importing ? "Actualizando…" : apart ? "Conectar y actualizar" : "Actualizar", app.Import);
+            go.ToolTip = apart ? "Cierra Path of Building, lo vuelve a abrir conectado y trae tu personaje. Si tenés cambios sin guardar, te pregunta." : "Trae tu personaje de ahora con Path of Building";
             go.IsEnabled = !app.Importing;
-            go.Margin = new Thickness(0, 0, 8, 0);
-            row.Children.Add(go);
-            if (app.PobSeparate)
+            Add(go);
+            if (app.Importing) { if (app.CanCancel) Add(Ui.Button("Cancelar", app.CancelImport)); }
+            else
             {
-                var again = Ui.Button("Conectar", app.OpenPob);
-                again.ToolTip = "Cierra Path of Building y lo vuelve a abrir desde acá. Si tenés cambios sin guardar, te pregunta.";
-                row.Children.Add(again);
+                if (app.ImportNext == App.NextStep.Login) Add(Ui.Button("Abrir Path of Building", app.OpenPob));
+                else if (app.ImportNext == App.NextStep.Connect && !apart) Add(Ui.Button("Volver a conectar", app.Reconnect));
+                else if (app.ImportNext == App.NextStep.ReloadMarket) Add(TradeView.Reload(app));
+                if (app.ImportNext != App.NextStep.Login) Add(Ui.Icon("\uE8A7", app.Pob == null || app.Pob == PobLink.State.Closed ? "Abrir Path of Building, conectado" : "Ver Path of Building", app.OpenPob));
             }
-            else row.Children.Add(Ui.Icon("\uE8A7", "Abrir Path of Building", app.OpenPob));
             p.Children.Add(row);
-            if (app.ImportNote != "") { var t = Ui.Text(app.ImportNote, "Soft", 12); t.Margin = new Thickness(0, 4, 0, 0); p.Children.Add(t); }
+            if (app.Importing)
+            {
+                if (importBar.Parent is Border old) old.Child = null;
+                ImportPart();
+                p.Children.Add(new Border { Child = importBar, Width = BarWidth, Height = 3, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) }.Res(Border.BackgroundProperty, "Line"));
+            }
+            if (app.ImportNote != "") Under(p, Ui.Text(app.ImportNote, app.ImportFailed ? "Bad" : "Text", 12));
+            else if (app.Pob == PobLink.State.Connected) Under(p, Ui.Dot("Good", "Path of Building conectado"));
+            else if (app.Pob == PobLink.State.Closed) Under(p, Ui.Dot("Soft", "Path of Building cerrado: tarda unos 15 segundos"));
+            else if (apart) Under(p, Ui.Dot("Bad", "Path of Building abierto, sin conectar"));
             return p;
         }
+
+        static void Under(StackPanel p, FrameworkElement e) { e.Margin = new Thickness(0, 6, 0, 0); p.Children.Add(e); }
 
         string DpsKind(Node sum) => sum["dpsKind"].Text;
 
@@ -641,7 +675,9 @@ namespace PobOverlay
             ver.Children.Add(vt);
             var look = Ui.Button("Buscar actualizaciones", () => app.LookForUpdate(true));
             look.IsEnabled = !app.Checking;
+            look.Margin = new Thickness(0, 0, 8, 0);
             ver.Children.Add(look);
+            ver.Children.Add(Ui.Button("Novedades", ShowNews));
             body.Children.Add(ver);
             if (app.UpdateNote != "") body.Children.Add(Ui.Text(app.UpdateNote, "Soft", 12));
             Actions(("Cerrar la app", app.Quit));

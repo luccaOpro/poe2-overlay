@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace PobOverlay
@@ -17,6 +18,10 @@ namespace PobOverlay
         public enum State { Closed, Connected, Separate }
 
         static readonly string dir = Path.Combine(Settings.Folder, "pob");
+        /// <summary>Por qué no se pudo, para ofrecer el paso que sigue.</summary>
+        public enum Why { Other, Login, NotListening }
+        public class Failed : Exception { public readonly Why Why; public Failed(string m, Why why = Why.Other) : base(m) { Why = why; } }
+
         static string At(string name) => Path.Combine(dir, name);
         static string Script
         {
@@ -47,27 +52,68 @@ namespace PobOverlay
         }
 
         /// <summary>Lo abre como siempre, con su ventana, y conectado.</summary>
-        public static void Open(string pob)
+        public static void Open(string pob, bool behind = false)
         {
             Clean();
             var i = new ProcessStartInfo(Exe(pob), "\"" + Script + "\"") { UseShellExecute = false, WorkingDirectory = pob };
             i.EnvironmentVariables["POB_OVERLAY_DIR"] = dir;
             i.EnvironmentVariables.Remove("POB_OVERLAY_ONCE");
-            Process.Start(i).Dispose();
+            var p = Process.Start(i);
+            if (behind) Behind(p); else p.Dispose();
+        }
+
+        /// <summary>Queda minimizado apenas aparece, y el juego vuelve a quedar adelante.</summary>
+        static async void Behind(Process p)
+        {
+            using (p)
+                try
+                {
+                    for (int i = 0; i < 100 && !p.HasExited; i++)
+                    {
+                        await Task.Delay(100);
+                        p.Refresh();
+                        if (p.MainWindowHandle == IntPtr.Zero) continue;
+                        ShowWindowAsync(p.MainWindowHandle, 7); // minimizada, sin activar
+                        return;
+                    }
+                }
+                catch (Exception e) when (e is InvalidOperationException || e is Win32Exception) { }
+        }
+
+        /// <summary>Trae su ventana adelante. Solo cuando el jugador lo pide o tiene que contestarle algo.</summary>
+        public static void BringUp(string pob)
+        {
+            foreach (var p in Running(pob))
+                using (p) if (p.MainWindowHandle != IntPtr.Zero) { ShowWindowAsync(p.MainWindowHandle, 9); SetForegroundWindow(p.MainWindowHandle); }
+        }
+
+        /// <summary>Espera a que termine de abrir y quede atento a la app.</summary>
+        public static async Task<bool> Listening(string pob, CancellationToken stop)
+        {
+            for (int i = 0; i < 300; i++)
+            {
+                if (StateOf(pob) == State.Connected) return true;
+                await Task.Delay(200, stop);
+            }
+            return false;
         }
 
         /// <summary>Cierra el que se abrió por fuera, como con su cruz (si hay cambios sin guardar, él pregunta), y lo abre conectado.</summary>
-        public static async Task<bool> Reopen(string pob)
+        public static async Task<bool> Reopen(string pob, bool behind, CancellationToken stop, Action asking)
         {
             var all = Running(pob);
             try
             {
                 foreach (var p in all) p.CloseMainWindow();
-                for (int i = 0; i < 240 && all.Any(p => !p.HasExited); i++) await Task.Delay(250);
+                for (int i = 0; i < 480 && all.Any(p => !p.HasExited); i++)
+                {
+                    await Task.Delay(250, stop);
+                    if (i == 8) { asking(); BringUp(pob); } // sigue abierto: está preguntando por los cambios sin guardar
+                }
                 if (all.Any(p => !p.HasExited)) return false;
             }
             finally { foreach (var p in all) p.Dispose(); }
-            Open(pob);
+            Open(pob, behind);
             return true;
         }
 
@@ -75,27 +121,37 @@ namespace PobOverlay
         public static async Task Import(string pob, string character)
         {
             var state = StateOf(pob);
-            if (state == State.Separate) throw new InvalidOperationException("Path of Building está abierto sin conectar.");
+            if (state == State.Separate) throw new Failed("Path of Building está abierto sin conectar.", Why.NotListening);
             Directory.CreateDirectory(dir);
-            File.Delete(At("respuesta"));
-            File.WriteAllText(At("pedido"), character);
+            foreach (var f in new[] { "respuesta", "recibido" }) File.Delete(At(f));
+            // El número evita tomar por buena la respuesta tardía de un pedido anterior.
+            var id = Guid.NewGuid().ToString("N");
+            File.WriteAllText(At("pedido.tmp"), id + "|" + character);
+            File.Delete(At("pedido"));
+            File.Move(At("pedido.tmp"), At("pedido"));
             Process own = null;
             var desktop = IntPtr.Zero;
             try
             {
                 if (state == State.Closed) own = StartHidden(pob, out desktop);
-                var limit = DateTime.UtcNow.AddSeconds(own != null ? 90 : 40);
-                while (!File.Exists(At("respuesta")))
+                var began = DateTime.UtcNow;
+                string r;
+                while ((r = Answer(id)) == null)
                 {
-                    if (DateTime.UtcNow > limit || own != null && own.HasExited) throw new InvalidOperationException("Path of Building no contestó. Probá de nuevo.");
-                    await Task.Delay(200);
+                    var waited = (DateTime.UtcNow - began).TotalSeconds;
+                    if (own == null && waited > 12 && !File.Exists(At("recibido"))) throw new Failed("Path of Building no está respondiendo.", Why.NotListening);
+                    if (waited > (own != null ? 100 : 60) || own != null && own.HasExited) throw new Failed("Path of Building no contestó. Probá de nuevo.", own != null ? Why.Other : Why.NotListening);
+                    await Task.Delay(150);
                 }
-                var r = File.ReadAllText(At("respuesta"));
                 if (r == "ok") return;
-                if (r == "sesion") throw new InvalidOperationException("Iniciá sesión en Path of Building, en Import/Export, y probá de nuevo.");
-                if (r.StartsWith("espera ")) throw new InvalidOperationException("GGG pide esperar " + r.Substring(7) + " segundos.");
-                if (r.Contains("404")) throw new InvalidOperationException("GGG no encontró a " + character + ". Importalo una vez desde Path of Building.");
-                throw new InvalidOperationException("No pudimos importar: " + r.Substring(Math.Min(6, r.Length)));
+                if (r == "sesion") throw new Failed("Tu sesión venció. Entrá en Path of Building, en Import/Export.", Why.Login);
+                if (r == "demora") throw new Failed("GGG no contesta. Probá en un rato.");
+                if (r.StartsWith("espera ")) throw new Failed("GGG pide esperar " + r.Substring(7) + " segundos.");
+                if (r.Contains("404")) throw new Failed("GGG no encontró a " + character + ". Importalo una vez desde Path of Building.");
+                if (r.Contains("Response code: 5")) throw new Failed("GGG tiene problemas en este momento. Probá en un rato.");
+                if (r.Contains("connect to server") || r.Contains("resolve host")) throw new Failed("No hay conexión con GGG. Revisá tu internet.");
+                if (r.Contains("returned nothing") || r.Contains("receiving data") || r.Contains("imeout") || r.Contains("imed out")) throw new Failed("Se cortó la conexión con GGG. Probá de nuevo.");
+                throw new Failed("No pudimos importar: " + r.Substring(Math.Min(6, r.Length)));
             }
             finally
             {
@@ -111,10 +167,20 @@ namespace PobOverlay
             }
         }
 
+        static string Answer(string id)
+        {
+            try
+            {
+                var r = File.ReadAllText(At("respuesta"));
+                return r.StartsWith(id + "|") ? r.Substring(id.Length + 1) : null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return null; }
+        }
+
         static void Clean()
         {
             Directory.CreateDirectory(dir);
-            foreach (var f in new[] { "conectado", "pedido", "respuesta" }) File.Delete(At(f));
+            foreach (var f in new[] { "conectado", "pedido", "recibido", "respuesta" }) File.Delete(At(f));
         }
 
         // ---------------------------------------------------------------- Sin ventana: en un escritorio aparte, para no taparle el juego a nadie
@@ -124,6 +190,8 @@ namespace PobOverlay
         [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr Process, Thread; public int Pid, Tid; }
 
         [DllImport("user32", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateDesktopW(string name, IntPtr device, IntPtr mode, int flags, uint access, IntPtr security);
+        [DllImport("user32")] static extern bool ShowWindowAsync(IntPtr h, int cmd);
+        [DllImport("user32")] static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32")] static extern bool CloseDesktop(IntPtr desktop);
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool CreateProcessW(string app, string cmd, IntPtr pa, IntPtr ta, bool inherit, int flags, string env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
         [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);

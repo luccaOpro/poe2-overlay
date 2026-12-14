@@ -3,7 +3,7 @@
 Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al instante cuánto cambia tu personaje.
 
 - **Comparar:** mouse sobre el item y Ctrl+C. Aparece un puntaje para tu personaje (0 es igual que ahora, más alto es mejor) y el mismo detalle que muestra Path of Building. El puntaje usa los pesos que elegís en Tienda. Se cierra al mover el mouse.
-- **Personaje:** se toma de la última importación hecha en Path of Building, sin guardar la build. **Actualizar** la pide sin salir del juego: la hace tu propio Path of Building, con la sesión que ya tiene, así que la app no la lee ni se conecta a GGG. Si lo abrís desde la app puede quedar abierto y tarda un instante; si está cerrado, se abre sin ventana y se cierra solo (unos 20 segundos).
+- **Personaje:** se toma de la última importación hecha en Path of Building, sin guardar la build. **Actualizar** la pide sin salir del juego: la hace tu propio Path of Building, con la sesión que ya tiene, así que la app no la lee ni se conecta a GGG. Si lo abrís desde la app puede quedar abierto y tarda un instante; si está cerrado, se abre sin ventana y se cierra solo (unos 15 segundos); si lo abriste por tu cuenta, el mismo botón lo cierra, lo vuelve a abrir conectado y sigue.
 - **Solapa:** siempre visible en el borde de la pantalla. Un clic despliega el panel (también Alt+B); manteniendo apretado se mueve a lo largo del borde o al otro lado.
 - **Habilidades:** elegís una o varias y el daño se calcula con la suma.
 - **Tienda:** buscás un item exacto, parecidos a uno o mejoras para tu personaje con el peso que le des a cada estadística. Podés pedir propiedades que tiene que tener o que no puede tener, y se abre la búsqueda oficial.
@@ -13,7 +13,7 @@ Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al
 - **Guía:** lee los archivos `.build` del planificador del juego: qué pasivas siguen, qué gemas faltan y un botón para buscar cada pieza en la tienda.
 - **Market del juego:** pasa las piezas de la guía a tus búsquedas favoritas del market, ordenadas por cuánto le suman a tu personaje. También las búsquedas de la Tienda, con los pesos y su suma. Aparecen al volver a entrar con el personaje.
 - **Iconos:** de items y habilidades, bajados una sola vez de [RePoE](https://github.com/repoe-fork/repoe-fork). Se pueden apagar en Ajustes.
-- **Actualizaciones:** la app busca versiones nuevas sola o desde Ajustes, y las instala cuando aceptás o al cerrarla.
+- **Actualizaciones:** la app busca versiones nuevas sola o desde Ajustes, y las instala cuando aceptás o al cerrarla. Después te muestra las novedades una vez; quedan en Ajustes.
 
 Los cálculos los hace el motor de [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), que tiene que estar instalado. La app no modifica esa instalación.
 

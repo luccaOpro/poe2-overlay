@@ -40,6 +40,8 @@ namespace PobOverlay
         public bool FilterValuable { get; set; } = true;
         public double FilterMin { get; set; } = 10;
         public string GuideFile { get; set; } = "";
+        /// <summary>Última versión cuyas novedades ya se leyeron.</summary>
+        public string NewsSeen { get; set; } = "";
         // Últimos valores usados en la tienda.
         public string TradeStatus { get; set; } = "securable";
         public string TradeCurrency { get; set; } = "";
@@ -72,7 +74,7 @@ namespace PobOverlay
         {
             Directory.CreateDirectory(Folder);
             var tmp = File_ + ".tmp";
-            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, Prices, FilterBase, FilterBases, FilterUniques, FilterValuable, FilterMin, GuideFile, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
+            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, Prices, FilterBase, FilterBases, FilterUniques, FilterValuable, FilterMin, GuideFile, NewsSeen, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
             if (File.Exists(File_)) File.Replace(tmp, File_, null); else File.Move(tmp, File_);
         }
 

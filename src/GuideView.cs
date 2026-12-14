@@ -82,14 +82,14 @@ namespace PobOverlay
         }
 
         /// <summary>Con el personaje nuevo, vuelve a pasar las piezas al market. Solo si el jugador ya las había pasado.</summary>
-        public async Task<bool> RefreshMarket()
+        public async Task<bool> RefreshMarket(Action<int, int> step)
         {
             if (app.Settings.GuideFile == "" || !MarketSaves.HasGuide(MarketSaves.Folder)) return false;
             if (stale && !loading) await Fetch();
             while (loading) await Task.Delay(100);
             var slots = result?["slots"].ToList();
             if (slots == null || slots.Count == 0 || marketBusy) return false;
-            return await SaveMarket(slots);
+            return await SaveMarket(slots, step);
         }
 
         async Task Fetch()
@@ -329,7 +329,7 @@ namespace PobOverlay
             return p;
         }
 
-        async Task<bool> SaveMarket(List<Node> slots)
+        async Task<bool> SaveMarket(List<Node> slots, Action<int, int> step = null)
         {
             bool saved = false;
             marketBusy = true;
@@ -337,7 +337,7 @@ namespace PobOverlay
             try
             {
                 if (!Directory.Exists(LootView.GameFolder)) throw new IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
-                var list = await MarketSearches(app, slots, app.Weights(), t => { marketNote = t; redraw(); });
+                var list = await MarketSearches(app, slots, app.Weights(), (i, n) => { marketNote = "Armando " + i + " de " + n + "…"; if (step != null) step(i, n); else redraw(); });
                 int n = MarketSaves.Write(MarketSaves.Folder, list);
                 marketNote = (n < list.Count ? "Entraron " + n + " de " + list.Count + ": no quedan lugares." : n + " piezas listas.") + " Falta recargar.";
                 saved = true;
@@ -348,13 +348,13 @@ namespace PobOverlay
             return saved;
         }
 
-        internal static async Task<List<string>> MarketSearches(App app, List<Node> slots, List<object> weights, Action<string> progress = null)
+        internal static async Task<List<string>> MarketSearches(App app, List<Node> slots, List<object> weights, Action<int, int> progress = null)
         {
             var list = new List<string>();
             for (int i = 0; i < slots.Count; i++)
             {
                 var s = slots[i];
-                progress?.Invoke("Armando " + (i + 1) + " de " + slots.Count + "…");
+                progress?.Invoke(i + 1, slots.Count);
                 var a = Args(s);
                 if (weights.Count > 0) a["weights"] = weights;
                 var query = (await app.Engine.Call("marketSave", a))["query"].Text;

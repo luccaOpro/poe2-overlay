@@ -20,7 +20,7 @@ namespace PobOverlay
             {
                 if (!first) return 0;
                 // --any-window: para desarrollo, acepta items copiados fuera del juego.
-                return new App(a.Contains("--any-window")).Run();
+                return new App(a.Contains("--any-window")) { JustUpdated = a.Contains("--updated") }.Run();
             }
         }
     }

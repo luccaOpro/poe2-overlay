@@ -98,6 +98,16 @@ namespace PobOverlay
 
         public static string Rarity(string r) => r == "MAGIC" ? "Magic" : r == "RARE" ? "Rare" : r == "UNIQUE" || r == "RELIC" ? "Unique" : "Normal";
 
+        /// <summary>Un estado: punto de color y su nombre. El color nunca va solo.</summary>
+        public static FrameworkElement Dot(string color, string name)
+        {
+            var dot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Margin = new Thickness(0, 5, 7, 0), VerticalAlignment = VerticalAlignment.Top }.Res(Border.BackgroundProperty, color);
+            var p = new StackPanel { Orientation = Orientation.Horizontal };
+            p.Children.Add(dot);
+            p.Children.Add(Text(name));
+            return p;
+        }
+
         public static Border Rule(double margin = 8) => new Border { Height = 1, Margin = new Thickness(0, margin, 0, margin) }.Res(Border.BackgroundProperty, "Line");
 
         public static Grid Row(FrameworkElement left, FrameworkElement right)

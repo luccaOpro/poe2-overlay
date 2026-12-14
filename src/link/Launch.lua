@@ -1,7 +1,7 @@
 #@ SimpleGraphic
 -- Abre Path of Building tal cual, sin cambiar sus archivos, y le suma una sola cosa: importar el personaje cuando la app lo pide.
 -- El pedido lo hace Path of Building con la sesión que ya tiene, igual que su botón de importar. La build abierta no se toca.
--- Se habla por archivos en POB_OVERLAY_DIR: "pedido" (nombre del personaje), "respuesta" y "conectado" (número de proceso).
+-- Se habla por archivos en POB_OVERLAY_DIR: "pedido" (número y personaje), "recibido", "respuesta" (con el mismo número) y "conectado" (número de proceso).
 -- Con POB_OVERLAY_ONCE atiende un pedido y se cierra sin guardar nada.
 local dir, once = os.getenv("POB_OVERLAY_DIR"), os.getenv("POB_OVERLAY_ONCE") == "1"
 local pob = GetRuntimePath()
@@ -46,25 +46,50 @@ if once then
 	function launch:OnExit() end
 end
 
-local done
+local policy = "character-request-limit-poe2"
+local active, done -- el pedido en curso; done: ya se contestó uno
 local function answer(text)
-	write("respuesta", text)
-	done = true
+	write("respuesta", active.id .. "|" .. text)
+	active, done = nil, true
 end
 
-local function import(main, name)
+-- El contador de pedidos de PoB se rompe si una respuesta llega sin límites (una página de error, un corte) y otra quedó
+-- esperando: muestra un cartel en su ventana y nadie más recibe respuesta. Se repone en vez de trabarse; GGG vuelve a
+-- informar sus límites en la respuesta siguiente.
+local function guard(limiter)
+	if limiter.overlayGuard then return end
+	limiter.overlayGuard = true
+	local update = limiter.UpdateFromHeader
+	limiter.UpdateFromHeader = function(self, header, name)
+		if not pcall(update, self, header or "", name) then self.policies[name] = nil end
+		if self.policies[name] and not next(self.policies[name]) then self.policies[name] = nil end
+	end
+end
+
+local function attempt(main)
+	local this = active
+	this.tries, this.started, this.retryAt = this.tries + 1, GetTime(), nil
+	local try = this.tries
 	if not main.api then main.api = new("PoEAPI"):PoEAPI(main.lastToken, main.lastRefreshToken, main.tokenExpiry) end
 	local api = main.api
 	if not api.authToken then return answer("sesion") end
-	api:DownloadCharacter("poe2", name, function(body, err)
+	guard(api.rateLimiter)
+	api:DownloadCharacter("poe2", this.name, function(body, err)
 		-- la sesión pudo renovarse en el camino: se guarda como la guarda Path of Building
 		if api.authToken and api.authToken ~= main.lastToken then api:UpdateMain() end
+		if active ~= this or this.tries ~= try then return end -- llegó tarde: ya se contestó o se pidió de nuevo
 		if err == api.ERROR_NO_AUTH then answer("sesion")
 		elseif err == "Response code: 429" then answer("espera " .. math.max(1, (tonumber(body) or os.time()) - os.time()))
+		elseif err and try == 1 and (not err:find("^Response code") or err:find(" 5%d%d")) then this.retryAt = GetTime() + 1500 -- un corte: una vez más
 		elseif err then answer("error " .. tostring(err):gsub("%s+", " "))
-		elseif not body or body == "false" then answer("error sin datos")
+		elseif not body or body == "" or body == "false" then answer("error sin datos")
 		else answer("ok") end
 	end)
+end
+
+local function guarded(main)
+	local fine, err = pcall(attempt, main)
+	if not fine and active then answer("error " .. tostring(err):gsub("%s+", " ")) end
 end
 
 local frame, last, ready = launch.OnFrame, 0, false
@@ -72,7 +97,7 @@ function launch:OnFrame()
 	frame(self)
 	if not dir or not self.main or not self.main.mode then return end
 	local now = GetTime()
-	if now - last < 400 then return end
+	if now - last < 250 then return end
 	last = now
 	if not ready then
 		ready = true
@@ -83,11 +108,22 @@ function launch:OnFrame()
 		end
 	end
 	if once and done then Exit() return end
+	if active then
+		if active.retryAt then
+			if now >= active.retryAt then guarded(self.main) end
+		elseif now - active.started > 15000 then
+			-- No contesta. El pedido colgado deja de contar, si no PoB no vuelve a pedir nada.
+			if self.main.api then self.main.api.rateLimiter.pendingRequests[policy] = {} end
+			if active.tries == 1 then guarded(self.main) else answer("demora") end
+		end
+	end
 	local f = io.open(dir .. "/pedido", "r")
 	if not f then return end
-	local name = f:read("*l")
+	local id, name = (f:read("*l") or ""):match("^(%w+)|(.+)$")
 	f:close()
 	os.remove(dir .. "/pedido")
-	local fine, err = pcall(import, self.main, name or "")
-	if not fine then answer("error " .. tostring(err):gsub("%s+", " ")) end
+	if not id then return end
+	active = { id = id, name = name, tries = 0 }
+	write("recibido", id)
+	guarded(self.main)
 end
