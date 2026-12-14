@@ -595,4 +595,29 @@ function M.guideFilters(g)
 	}
 end
 
+-- Una pieza de la guía como favorito del market del juego, que usa el formato de la tienda más un interruptor por filtro.
+-- Lo obligatorio va activado y lo opcional apagado, para que el jugador lo tilde. En un único alcanza con el nombre.
+function M.marketSave(g, name)
+	local f = M.guideFilters(g)
+	local unique = f.item.rarity == "UNIQUE"
+	local filters, seen = arr {}, {}
+	for _, m in ipairs(f.mods) do
+		local id = m.ids[1]
+		if id and not seen[id] then
+			seen[id] = true
+			local value
+			if type(m.value) == "number" then value = m.invert and { max = -m.value } or { min = m.value } end
+			filters[#filters + 1] = { id = id, value = value, disabled = unique or not m.required }
+		end
+	end
+	local query = { status = { option = "securable" }, stats = arr { { type = "and", filters = filters, disabled = false } } }
+	if unique then query.name = f.item.name end
+	if f.item.base then
+		query.type = f.item.base
+	elseif not unique and f.category.id then
+		query.filters = { type_filters = { disabled = false, filters = { category = { option = f.category.id, disabled = false } } } }
+	end
+	return { query = query, sort = { price = "asc" }, display_name = name, item_type_disabled = false }
+end
+
 return M

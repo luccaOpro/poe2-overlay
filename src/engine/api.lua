@@ -409,6 +409,14 @@ function api.tradeGuide(p)
 	return tradeModule().guideFilters(p)
 end
 
+-- Las piezas de la guía como favoritos para el market del juego.
+function api.marketSaves(p)
+	need()
+	local list = arr {}
+	for i, g in ipairs(p.slots) do list[i] = json.encode(tradeModule().marketSave(g, g.name)) end
+	return { list = list }
+end
+
 function api.tradeUpgrades(p)
 	need()
 	return { query = json.encode(tradeModule().upgrades(build, p.slot, p, revision)) }

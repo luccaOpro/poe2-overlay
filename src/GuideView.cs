@@ -266,6 +266,7 @@ namespace PobOverlay
                 var worn = app.State["items"].ToDictionary(i => i["slot"].Text.ToLowerInvariant(), i => i, StringComparer.OrdinalIgnoreCase);
                 var ic = new StackPanel();
                 ic.Children.Add(Ui.Title("Qué buscar en cada lugar"));
+                ic.Children.Add(Market(slots));
                 foreach (var s in slots)
                 {
                     var name = s["slot"].Text;
@@ -284,6 +285,7 @@ namespace PobOverlay
                     var search = Ui.Button("Buscar en la tienda", () => { var _ = trade(Args(s), false); });
                     search.Margin = new Thickness(0, 0, 6, 0);
                     go.Children.Add(search);
+                    if (target != "") go.Children.Add(Ui.Icon("\uE8C8", "Copiar el nombre, para pegarlo en el market", () => Copy(target)));
                     go.Children.Add(Ui.Button("Mejoras", () => { var _ = trade(Args(s), true); }, true));
                     row.Children.Add(go);
                     ic.Children.Add(row);
@@ -291,6 +293,70 @@ namespace PobOverlay
                 body.Children.Add(Ui.Card(ic));
             }
             body.Children.Add(loot.Card());
+        }
+
+        string marketNote = "";
+        bool marketBusy;
+
+        /// <summary>Pasa las piezas a los favoritos del market del juego, o las saca.</summary>
+        UIElement Market(List<Node> slots)
+        {
+            var p = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var go = Ui.Button("Pasar al market", () => SaveMarket(slots));
+            go.ToolTip = "Guarda estas piezas como favoritos del market del juego";
+            go.IsEnabled = !marketBusy;
+            row.Children.Add(go);
+            if (MarketSaves.Mine(MarketSaves.Folder).Count > 0)
+            {
+                var clear = Ui.Icon("\uE74D", "Sacarlas del market", ClearMarket);
+                clear.Margin = new Thickness(6, 0, 0, 0);
+                row.Children.Add(clear);
+            }
+            p.Children.Add(row);
+            if (marketNote != "") { var t = Ui.Text(marketNote, "Text", 12); t.Margin = new Thickness(0, 4, 0, 0); p.Children.Add(t); }
+            return p;
+        }
+
+        async void SaveMarket(List<Node> slots)
+        {
+            marketBusy = true;
+            try
+            {
+                if (!Directory.Exists(LootView.GameFolder)) throw new IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
+                var list = await MarketSearches(app, slots);
+                int n = MarketSaves.Write(MarketSaves.Folder, list);
+                marketNote = (n < list.Count ? "Entraron " + n + " de " + list.Count + ": no quedan lugares." : n + " piezas listas.") +
+                    " Volvé a la selección de personajes y entrá. Antes no guardes favoritos: el juego pisaría estos.";
+            }
+            catch (Exception e) { marketNote = e.Message; Log.Write("market: " + e.Message); }
+            marketBusy = false;
+            redraw();
+        }
+
+        internal static async Task<List<string>> MarketSearches(App app, IEnumerable<Node> slots)
+        {
+            var args = slots.Select(s =>
+            {
+                var a = Args(s);
+                a["name"] = MarketSaves.NameFor(Names.Slot(s["slot"].Text), s["unique"].Text != "" ? s["unique"].Text : s["base"].Text);
+                return (object)a;
+            }).ToList();
+            var r = await app.Engine.Call("marketSaves", new Dictionary<string, object> { ["slots"] = args });
+            return r["list"].Select(x => x.Text).ToList();
+        }
+
+        void ClearMarket()
+        {
+            try { MarketSaves.Clear(MarketSaves.Folder); marketNote = "Las sacamos. Se ve al volver a entrar con el personaje."; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { marketNote = e.Message; Log.Write("market: " + e.Message); }
+            redraw();
+        }
+
+        static void Copy(string text)
+        {
+            try { Clipboard.SetDataObject(text, true); }
+            catch (System.Runtime.InteropServices.COMException e) { Log.Write("copiar: " + e.Message); }
         }
 
         /// <summary>Un icono con su nombre a la izquierda y un dato a la derecha, todo centrado en vertical.</summary>

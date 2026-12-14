@@ -11,6 +11,7 @@ Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al
 - **Precios:** moneda, runas, gemas y únicos de tu liga, de [poe.ninja](https://poe.ninja), en una lista y al hacer Ctrl+C. Se pueden apagar en Ajustes.
 - **Filtro de loot:** arma un filtro aparte que resalta lo que pide tu guía y lo valioso, sobre el filtro que ya uses.
 - **Guía:** lee los archivos `.build` del planificador del juego: qué pasivas siguen, qué gemas faltan y un botón para buscar cada pieza en la tienda.
+- **Market del juego:** pasa las piezas de la guía a tus búsquedas favoritas del market. Aparecen al volver a entrar con el personaje.
 - **Iconos:** de items y habilidades, bajados una sola vez de [RePoE](https://github.com/repoe-fork/repoe-fork). Se pueden apagar en Ajustes.
 - **Actualizaciones:** la app busca versiones nuevas sola o desde Ajustes, y las instala cuando aceptás o al cerrarla.
 
@@ -26,7 +27,7 @@ Windows puede avisar que no conoce el programa, porque no está firmado. El jueg
 
 ## Qué hace y qué no con el juego
 
-Lee el portapapeles cuando el jugador aprieta Ctrl+C con el juego adelante. No manda teclas, no lee la memoria del juego y no modifica archivos que ya existan: lo único que crea, si lo pedís, es `PoB Overlay.filter` en la carpeta de filtros.
+Lee el portapapeles cuando el jugador aprieta Ctrl+C con el juego adelante. No manda teclas, no lee la memoria del juego y no cambia archivos tuyos. Solo si lo pedís, crea los suyos: `PoB Overlay.filter` en la carpeta de filtros y favoritos del market que empiezan con "PoB ".
 
 A la red sale para buscar versiones nuevas en GitHub, bajar los iconos y consultar precios en poe.ninja. No manda datos tuyos. Las búsquedas de la tienda se abren en el navegador.
 
