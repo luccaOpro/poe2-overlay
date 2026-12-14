@@ -23,7 +23,7 @@ namespace PobOverlay
             var text = File.ReadAllText(itemFile);
             app.Settings.Source = "";
             await app.LoadBuild();
-            var r = await app.Engine.Call("compare", new Dictionary<string, object> { ["text"] = text });
+            var r = await app.Engine.Call("compare", app.CompareArgs(text));
             app.Remember(text, r);
             // La captura de PoB tiene solo Wild Protector como habilidad principal: se prepara igual y se devuelve todo después.
             var skills = app.State["skills"].ToList();
@@ -32,7 +32,7 @@ namespace PobOverlay
             var wild = skills.First(k => k["label"].Text.Contains("Wild Protector"))["index"].Int;
             await app.Engine.Call("setFullDps", new Dictionary<string, object> { ["indexes"] = new List<object>() });
             await app.Engine.Call("setMainSkill", new Dictionary<string, object> { ["index"] = wild });
-            var sceptre = await app.Engine.Call("compare", new Dictionary<string, object> { ["text"] = Sceptre });
+            var sceptre = await app.Engine.Call("compare", app.CompareArgs(Sceptre));
             await app.Engine.Call("setFullDps", new Dictionary<string, object> { ["indexes"] = marked });
             app.State = await app.Engine.Call("setMainSkill", new Dictionary<string, object> { ["index"] = main });
             var picked = app.State["skills"].Where(k => k["enabled"].True).Take(3).Select(k => (object)k["index"].Int).ToList();
@@ -45,7 +45,7 @@ namespace PobOverlay
             var gearSlot = (app.State["items"].FirstOrDefault(i => i["slot"].Text == "Weapon 1") ?? app.State["items"].First())["slot"].Text;
             var firstSkill = app.State["skills"].First(k => k["enabled"].True)["index"].Int;
             const string unique = "Item Class: Belts\r\nRarity: Unique\r\nHeadhunter\r\nHeavy Belt\r\n--------\r\nItem Level: 80\r\n--------\r\n+45 to maximum Life\r\n+30 to Strength\r\n";
-            var belt = await app.Engine.Call("compare", new Dictionary<string, object> { ["text"] = unique });
+            var belt = await app.Engine.Call("compare", app.CompareArgs(unique));
             var beltPrice = await app.Prices.Find("Headhunter", "Belts", true);
             var chaos = await app.Prices.Find("Chaos Orb", "Stackable Currency");
             if (guide != null) File.WriteAllLines(Path.Combine(folder, "market.txt"), await GuideView.MarketSearches(app, guide["slots"]));

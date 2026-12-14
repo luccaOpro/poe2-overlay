@@ -148,6 +148,7 @@ namespace PobOverlay
         public List<(string Name, bool Support, int From)> GuideNext() => guide.Next();
         public void Redraw() { if (IsVisible) Draw(); }
         public void Status(string s) => status.Text = s;
+        public List<object> Weights() => trade.WeightArgs();
         public void Select(string name) { tab = name; scroll.ScrollToTop(); Draw(); }
 
         /// <summary>Abre el editor de búsqueda de la tienda para un item.</summary>
@@ -513,7 +514,9 @@ namespace PobOverlay
                 var who = new StackPanel();
                 who.Children.Add(Ui.Text(h.Name, Ui.Rarity(h.Rarity), 13.5, true));
                 who.Children.Add(Ui.Text(Names.Slot(h.Slot), "Soft", 12));
-                p.Children.Add(Ui.Beside(Icons.Item(h.Title, h.Base, h.Rarity, 36), who));
+                var score = Ui.Text(CompareWindow.Points(h.Score), Math.Round(h.Score) == 0 ? "Soft" : h.Score > 0 ? "Good" : "Bad", 20, true);
+                score.ToolTip = "Puntaje para tu personaje, con los pesos de Tienda. 0 es igual que ahora.";
+                p.Children.Add(Ui.Row(Ui.Beside(Icons.Item(h.Title, h.Base, h.Rarity, 36), who), score));
                 p.Children.Add(Ui.Row(Ui.Text("Daño"), Delta(h.Dps)));
                 p.Children.Add(Ui.Row(Ui.Text("Vida efectiva"), Delta(h.Ehp)));
                 var w = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };

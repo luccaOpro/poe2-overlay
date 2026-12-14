@@ -48,6 +48,18 @@ function require(name)
 	return realRequire(name)
 end
 
+-- Al probar un cetro en la mano principal, PoB lo toma por un arma de dos manos (falta en su weaponTypeInfo) y saca el escudo
+-- de la cuenta. Se corrige al cargar el módulo, sin tocar el archivo; si PoB cambia esa línea, se carga tal cual.
+package.preload["Modules.CalcSetup"] = function(...)
+	local name = "./Modules/CalcSetup.lua"
+	local file = assert(io.open(name, "r"))
+	local source = file:read("*a")
+	file:close()
+	local at = source:find("override.repItem.base.type and not (env.data.weaponTypeInfo[override.repItem.base.type] or {}).oneHand", 1, true)
+	if at then source = source:sub(1, at - 1) .. 'override.repItem.base.type ~= "Sceptre" and ' .. source:sub(at) end
+	return assert(loadstring(source, "@" .. name))(...)
+end
+
 dofile("Launch.lua")
 runCallback("OnInit")
 runCallback("OnFrame")

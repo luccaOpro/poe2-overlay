@@ -22,6 +22,7 @@ namespace PobOverlay
         Native.POINT origin;
         List<Entry> lines;
         string note, price;
+        List<(string Slot, double Value)> scores = new List<(string, double)>();
         bool columns;
 
         public CompareWindow()
@@ -63,6 +64,9 @@ namespace PobOverlay
         {
             lines = r["tooltip"].Select(l => new Entry { Sep = l["sep"].True, Text = l["text"].Text, Size = l["size"].Number ?? 14, Block = l["block"].Int }).ToList();
             price = null;
+            // El puntaje de cada lugar, el mejor primero. Si ya lo tiene puesto no hay nada que puntuar.
+            scores = r["equippedIn"].Exists ? new List<(string, double)>() : r["results"].Where(x => !x["equipped"].True && x["score"].Number != null)
+                .Select(x => (Names.Slot(x["slot"].Text), x["score"].Number.Value)).OrderByDescending(x => x.Item2).ToList();
             note = r["equippedIn"].Exists ? "Lo tenés equipado." : r["results"].Count == 0 ? "Este item no se puede comparar con tu personaje." : null;
             columns = sideBySide;
             frame.Background = new SolidColorBrush(Color.FromArgb(PobText.BackAlpha, PobText.Back.R, PobText.Back.G, PobText.Back.B));
@@ -102,6 +106,12 @@ namespace PobOverlay
             var rule = PobText.First(lines[0].Text ?? "");
             body.Children.Add(Header(lines.Take(head), rule));
             if (price != null) body.Children.Add(PobText.Line("^xE3D27A" + price, 16, true));
+            for (int i = 0; i < scores.Count; i++)
+            {
+                var (place, value) = scores[i];
+                var color = Math.Round(value) == 0 ? "^8" : value > 0 ? "^x33FF77" : "^xDD0022";
+                body.Children.Add(PobText.Line(color + Points(value) + "  ^7" + place, i == 0 ? 24 : 16, i == 0));
+            }
             // Lo de antes del primer "Equipping" va arriba, a lo ancho; los lugares después.
             var top = lines.Skip(head).Where(l => l.Block <= 1).ToList();
             var places = lines.Skip(head).Where(l => l.Block > 1).GroupBy(l => l.Block).ToList();
@@ -126,6 +136,8 @@ namespace PobOverlay
                 body.Children.Add(PobText.Line("^8" + note, 14));
             }
         }
+
+        public static string Points(double v) => (Math.Round(v) > 0 ? "+" : "") + (Math.Round(v) + 0.0).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
 
         static Border Header(IEnumerable<Entry> head, Color rule)
         {

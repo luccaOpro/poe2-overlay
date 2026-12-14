@@ -5,7 +5,7 @@ const {spawn}=require("child_process"),fs=require("fs"),path=require("path"),os=
 const root=path.join(__dirname,".."),pob=path.join(process.env.APPDATA,"Path of Building Community (PoE2)");
 const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),"pob-overlay-test-"));
 const xml=fs.readFileSync(process.argv[2],"utf8");
-const p=spawn(path.join(root,"dist/app/PobOverlay.exe"),["--engine",pob,dataDir],{stdio:["pipe","pipe",process.env.VERBOSE?"inherit":"ignore"]});
+const p=spawn(process.env.APP||path.join(root,"dist/app/PobOverlay.exe"),["--engine",pob,dataDir],{stdio:["pipe","pipe",process.env.VERBOSE?"inherit":"ignore"]});
 let buf="",id=0;const wait=new Map();let ready;const isReady=new Promise(r=>ready=r);
 p.stdout.setEncoding("utf8");p.stdout.on("data",d=>{buf+=d;let i;while((i=buf.indexOf("\n"))>=0){const m=JSON.parse(buf.slice(0,i));buf=buf.slice(i+1);if(m.event==="ready")ready();else if(m.event){console.error(m);process.exit(1)}else wait.get(m.id)(m)}});
 const call=(cmd,a={})=>new Promise((ok,no)=>{const n=++id;wait.set(n,m=>m.error?no(Error(cmd+": "+m.error)):ok(Object.assign(m.result,{ms:m.ms})));p.stdin.write(JSON.stringify({id:n,cmd,...a})+"\n")});
@@ -236,7 +236,7 @@ async function weightTests(s){
  assert(lt.length>0&&lt.some(t=>/maximum Life/.test(t)),"solo vida busca vida: "+lt);
  assert(lt.every(t=>!/Minions? (deal|have)/.test(t)),"solo vida no busca daño de esbirros: "+lt);
  const minionLife=await up([{stat:"MinionLife",weight:1}]).then(q=>texts(q),e=>{assert.match(e.message,/Ninguna propiedad/);return null});
- if(minionLife)assert(minionLife.every(t=>/Minion/.test(t)),"solo vida del esbirro busca propiedades de esbirro: "+minionLife);
+ if(minionLife)assert(minionLife.every(t=>/Minion|Strength|Dexterity|Intelligence|Attributes/.test(t))&&minionLife.some(t=>/Minion/.test(t)),"solo vida del esbirro busca propiedades de esbirro o atributos (hay pasivas que los convierten en vida de esbirro): "+minionLife);
  console.log("solo Life:",lt.slice(0,4).join(" | "));
  console.log("solo MinionLife:",minionLife?minionLife.join(" | "):"nada que mejore");
  const damage=await up([{stat:"FullDPS",weight:1}]);
@@ -381,6 +381,13 @@ async function extra(s){
  console.log("cuadro de PoB:",tt.length,"líneas,",eq.length,"lugares");
  assert.equal((await call("compare",{text:"hola"})).recognized,false);
  assert.equal((await call("compare",{text:"Item Class: Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: 1/20"})).recognized,false);
+ for(const r of c.results)near(r.score,(r.dpsPct||0)+(r.ehpPct||0)/2,0.001,"puntaje con los pesos de siempre");
+ for(const r of (await call("compare",{text:ring,weights:[{stat:"TotalEHP",weight:1}]})).results)near(r.score,r.ehpPct||0,0.001,"puntaje con pesos elegidos");
+ assert((await call("compare",{text:ring,weights:[{stat:"NoExiste",weight:1}]})).results.every(r=>typeof r.score==="number"),"un peso viejo no rompe la comparación");
+ if(s.items.some(i=>i.slot==="Weapon 2"&&/Shield/.test(i.base||""))){
+  const sc=(await call("compare",{text:"Item Class: Sceptres\nRarity: Magic\nCoercive Stoic Sceptre\n--------\nSpirit: 100\n--------\nGrants Skill: Level 7 Discipline\n--------\nAllies in your Presence deal 30% increased Damage\n"})).results.find(r=>r.slot==="Weapon 1");
+  assert(!sc.player.some(l=>l.label==="Block Chance"),"un cetro en la mano principal no saca el escudo");console.log("cetro con escudo: bien");
+ }
  const before=await call("state");delete s.league;same(before,s,"comparar no cambia el personaje");
  await assert.rejects(call("setMainSkill",{index:999}));
  const times=[];for(let i=0;i<20;i++)times.push((await call("compare",{text:ring})).ms);times.sort((a,b)=>a-b);console.log("20 comparaciones: mediana",times[10].toFixed(1),"máx",times[19].toFixed(1));

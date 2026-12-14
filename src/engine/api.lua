@@ -295,6 +295,26 @@ local function tooltipLines(tip)
 	return out
 end
 
+local tradeModule
+
+-- Un solo número por lugar: cuánto cambia en % cada estadística, multiplicado por el peso que le da el jugador. 0 es igual que ahora.
+local function scoreOf(weights, base, out, dpsPct)
+	local total = 0
+	for _, w in ipairs(weights) do
+		local gain
+		if w.stat == "FullDPS" then
+			gain = dpsPct or 0 -- el mismo daño que muestra la app
+		else
+			local a = num(data.powerStatList.GetFromOutput(base, w, true)) or 0
+			local b = num(data.powerStatList.GetFromOutput(out, w, true)) or 0
+			gain = a ~= 0 and (b - a) / math.abs(a) * 100 or b > 0 and 100 or 0
+			if w.transform then gain = -gain end -- daño recibido: menos es mejor
+		end
+		total = total + gain * w.weightMult
+	end
+	return total
+end
+
 -- Corre el cuadro de item original de PoB: el texto sale tal cual y cada comparación se captura estructurada.
 -- Así la elección de lugares, frascos, amuletos y joyas es exactamente la de PoB.
 function api.compare(p)
@@ -315,6 +335,9 @@ function api.compare(p)
 	if not ok then error(err, 0) end
 
 	local env, results = build.calcsTab.mainEnv, arr {}
+	-- si un peso guardado ya no existe en PoB, se puntúa con los de siempre
+	local fine, weights = pcall(tradeModule().weights, p.weights)
+	if not fine then weights = tradeModule().weights() end
 	for _, c in ipairs(captured) do
 		local r = { header = c.header }
 		r.slot = c.header:match("Equipping this item in (.-) will give you") or c.header:match("Removing this item from (.-) will give you")
@@ -327,6 +350,7 @@ function api.compare(p)
 		local d0, kind = damageOf(c.base)
 		local d1 = kind == "total" and c.out.FullDPS or kind == "minion" and (c.out.Minion and c.out.Minion.CombinedDPS or 0) or c.out.CombinedDPS
 		r.dpsPct, r.ehpPct = pct(d0, d1), pct(c.base.TotalEHP, c.out.TotalEHP)
+		r.score = scoreOf(weights, c.base, c.out, r.dpsPct)
 		r.resists = {}
 		for _, e in ipairs { "Fire", "Cold", "Lightning", "Chaos" } do
 			r.resists[e:lower()] = { from = num(c.base[e .. "Resist"]), to = num(c.out[e .. "Resist"]) }
@@ -343,7 +367,7 @@ function api.compare(p)
 end
 
 local trade
-local function tradeModule()
+function tradeModule()
 	trade = trade or dofile(ENGINE_DIR .. "/trade.lua")
 	return trade
 end

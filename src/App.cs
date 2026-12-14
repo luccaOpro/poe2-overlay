@@ -33,8 +33,7 @@ namespace PobOverlay
     class Compared
     {
         public string Text, Name, Title, Base, Rarity, Slot;
-        public double Dps, Ehp;
-        public double Score => Dps + Ehp / 2;
+        public double Dps, Ehp, Score;
     }
 
     class App : Application
@@ -280,6 +279,15 @@ namespace PobOverlay
             return IntPtr.Zero;
         }
 
+        /// <summary>El puntaje usa los pesos que el jugador eligió en la Tienda.</summary>
+        internal Dictionary<string, object> CompareArgs(string text)
+        {
+            var args = new Dictionary<string, object> { ["text"] = text };
+            var weights = panel.Weights();
+            if (weights.Count > 0) args["weights"] = weights;
+            return args;
+        }
+
         /// <summary>Un Ctrl+C del jugador, una lectura. Todo lo que no sea un item del juego se ignora.</summary>
         async void ClipboardChanged()
         {
@@ -293,7 +301,7 @@ namespace PobOverlay
             try
             {
                 if (State == null) { compare.Message(at, "Cargando tu personaje…"); await LoadBuild(); if (id != compareId) return; }
-                var r = await Engine.Call("compare", new Dictionary<string, object> { ["text"] = text });
+                var r = await Engine.Call("compare", CompareArgs(text));
                 if (id != compareId) return;
                 if (!r["recognized"].True) { await ShowPrice(text, at, id); return; }
                 Remember(text, r);
@@ -353,7 +361,7 @@ namespace PobOverlay
             var best = r["results"].Select(x => new Compared
             {
                 Text = text, Name = r["item"]["name"].Text, Title = r["item"]["title"].Text, Base = r["item"]["base"].Text, Rarity = r["item"]["rarity"].Text, Slot = x["slot"].Text,
-                Dps = x["dpsPct"].Number ?? 0, Ehp = x["ehpPct"].Number ?? 0,
+                Dps = x["dpsPct"].Number ?? 0, Ehp = x["ehpPct"].Number ?? 0, Score = x["score"].Number ?? 0,
             }).OrderByDescending(x => x.Score).First();
             History.RemoveAll(x => x.Text == text);
             History.Add(best);
