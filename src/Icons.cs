@@ -76,10 +76,27 @@ namespace PobOverlay
         /// <summary>El juego conoce esta base (está en la tabla de items). Para no escribir en un filtro un nombre que lo haría rechazar.</summary>
         public static bool KnownBase(string name) { Load(); return items.ContainsKey(name); }
 
+        // El borde recibe el mouse incluso cuando el dibujo no es interactivo.
+        public static FrameworkElement GemLabel(string name, string label, double size)
+        {
+            var picture = Gem(name, size) as Border;
+            if (picture?.Child is Image image && image.Source != null)
+            {
+                picture.IsHitTestVisible = true;
+                picture.Background = Brushes.Transparent;
+                picture.ToolTip = label;
+                System.Windows.Automation.AutomationProperties.SetName(picture, label);
+                return picture;
+            }
+            return Ui.Text(label, "Soft", 12);
+        }
+
         public static FrameworkElement Gem(string name, double size)
         {
             if (!On) return null;
             Load();
+            if (name == "Tamed Companion" || name?.StartsWith("Companion: ", StringComparison.Ordinal) == true)
+                name = "Companion: {0}";
             return !string.IsNullOrEmpty(name) && gems.TryGetValue(name, out var route) ? Box(route, size) : null;
         }
 

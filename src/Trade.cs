@@ -6,7 +6,7 @@ using System.Text;
 
 namespace PobOverlay
 {
-    enum TradeTarget { Favorites, Window, Browser }
+    enum TradeTarget { Favorites, Window, Browser, Saved }
 
     static class Trade
     {

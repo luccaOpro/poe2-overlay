@@ -35,6 +35,7 @@ namespace PobOverlay
     {
         public string Text, Name, Title, Base, Rarity, Slot;
         public double Dps, Ehp, Score;
+        public string Price = "", Currency = "chaos", WeightKey;
     }
 
     partial class App : Application
@@ -403,6 +404,10 @@ namespace PobOverlay
                 Text = text, Name = r["item"]["name"].Text, Title = r["item"]["title"].Text, Base = r["item"]["base"].Text, Rarity = r["item"]["rarity"].Text, Slot = x["slot"].Text,
                 Dps = x["dpsPct"].Number ?? 0, Ehp = x["ehpPct"].Number ?? 0, Score = x["score"].Number ?? 0,
             }).OrderByDescending(x => x.Score).First();
+            var old = History.FirstOrDefault(x => x.Text == text);
+            best.WeightKey = Json.Write(Weights());
+            best.Currency = old?.Currency ?? (string.IsNullOrEmpty(Settings.TradeCurrency) ? "chaos" : Settings.TradeCurrency);
+            best.Price = old?.Price ?? "";
             History.RemoveAll(x => x.Text == text);
             History.Add(best);
             if (History.Count > 50) History.RemoveAt(0);
@@ -701,7 +706,7 @@ namespace PobOverlay
             catch (Exception e) { panel.Status(e.Message); }
         }
 
-        public async Task RunTrade(string cmd, Dictionary<string, object> args, string leagueOverride, string market, TradeTarget target)
+        public async Task RunTrade(string cmd, Dictionary<string, object> args, string leagueOverride, string market, TradeTarget target, SavedTrades saved)
         {
             panel.Status("Armando la búsqueda…");
             try
@@ -711,6 +716,11 @@ namespace PobOverlay
                 var query = (await Engine.Call(cmd, args))["query"].Text;
                 if (revision != StateVersion) { panel.Status("Cambió tu personaje. Volvé a buscar."); return; }
                 if (string.IsNullOrWhiteSpace(query)) throw new InvalidOperationException("No hay filtros disponibles para esta búsqueda.");
+                if (target == TradeTarget.Saved)
+                {
+                    saved.Store(market, query, league);
+                    return;
+                }
                 if (target == TradeTarget.Favorites)
                 {
                     SaveFavorite(market, query, league);

@@ -401,6 +401,9 @@ async function extra(s){
  assert(pair.results.every(r=>r.lifePct>withoutLife.results.find(x=>x.slot===r.slot&&x.secondSlot===r.secondSlot).lifePct),"PoB calcula el efecto de la segunda pieza");
  assert.equal((await call("comparePair",{text:ring,secondText:"hola"})).recognized,false);
  const amulet=ring.replace("Item Class: Rings","Item Class: Amulets").replace("Ruby Ring","Stellar Amulet");
+ const triple=await call("comparePair",{text:ring,secondText:secondRing,thirdText:amulet});
+ assert(triple.results.length>0 && triple.items.length===3);
+ for(const c of triple.results){assert.equal(new Set(c.slots).size,3);assert(Number.isFinite(c.resists.fire.toCap))}
  const incompatible=await call("comparePair",{text:amulet,secondText:amulet.replace("Prueba Anillo","Otra pieza")});
  assert(incompatible.recognized&&incompatible.results.length===0,"dos amuletos no pueden ocupar la misma ranura");
  const {league,...expectedState}=s;
@@ -429,6 +432,12 @@ async function extra(s){
  same(await call("state"),s,"buscar no cambia el personaje");
  for(const slot of ["Weapon 1","Boots"]){const r=await call("runes",{slot});assert(r.list.length>0&&r.list.every((x,i)=>x.lines.length&&x.level<=s.level&&(!i||r.list[i-1].gain>=x.gain)));console.log("runas",slot,Math.round(r.ms),"ms",r.list.slice(0,3).map(x=>x.name).join(", "))}
  await assert.rejects(call("runes",{slot:"Nada"}));
+ for(const slot of ["Ring 1","Boots"]){
+  const x=await call("tradePriority",{slot});
+  assert.equal(x.slot,slot);assert(x.mods.length>0&&x.mods.length<=3);
+  assert.equal(x.mods.length,new Set(x.mods).size);assert(Number.isFinite(x.margin));
+  near(x.margin,x.potential-x.threshold,1e-5,"prioridad relativa al umbral equipado");
+ }
  {const r=await call("topMods",{slot:"Ring 1"});assert(r.list.length>0&&r.list[0].gain<=100&&r.list.every(x=>x.text&&x.value));console.log("propiedades",Math.round(r.ms),"ms",r.list.slice(0,3).map(x=>x.text).join(", "))}
  {const k=d.skills.slice().sort((a,b)=>b.dps-a.dps)[0];const r=await call("supports",{index:k.index});assert(r.damage>0&&r.list.length>0&&r.list.every(x=>x.pct>0&&!r.current.some(c=>c.name===x.name)));console.log("soportes",Math.round(r.ms),"ms",r.list.slice(0,3).map(x=>x.name).join(", "))}
  same(await call("state"),s,"los consejos no cambian el personaje");

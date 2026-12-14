@@ -66,7 +66,7 @@ local function findGem(id)
 end
 local function gemName(id)
 	local gem = findGem(id)
-	if gem then return gem.name, true end
+	if gem then return gem.name == "Companion: {0}" and "Tamed Companion" or gem.name, true end
 	return (tail(id):gsub("^SkillGem", ""):gsub("^SupportGem", ""):gsub("(%l)(%u)", "%1 %2")), false
 end
 
@@ -107,14 +107,22 @@ end
 
 local function skillList(build, guide, level)
 	local groups = build.skillsTab.socketGroupList
-	local function gemsOf(group)
-		local names = {}
+	local function gemsOf(group, id, name)
+		local wanted = findGem(id)
+		local fallback
 		for _, gem in ipairs(group.gemList) do
 			local effect = gem.gemData and gem.gemData.grantedEffect or gem.grantedEffect
-			local name = gem.nameSpec ~= "" and gem.nameSpec or effect and effect.name
-			if name then names[name] = gem.enabled and group.enabled and true or false end
+			local active = gem.enabled and group.enabled and true or false
+			local model = gem.gemData or (gem.gemId and findGem(gem.gemId))
+			local effectId = gem.skillId or effect and effect.id
+			if wanted and (wanted == model or not model and effectId and wanted.grantedEffectId == effectId) then
+				if active then return true end
+				fallback = fallback or false
+			elseif (not wanted or not model) and (gem.nameSpec == name or effect and effect.name == name) then
+				fallback = fallback or active
+			end
 		end
-		return names
+		return fallback
 	end
 	local out, upcoming, current, unknown = arr {}, arr {}, {}, 0
 	for _, skill in ipairs(guide.skills or {}) do
@@ -125,20 +133,29 @@ local function skillList(build, guide, level)
 		end
 		if within(skill.level_interval, level) then
 			current[name] = true
-			-- el grupo del personaje donde está la habilidad; si hay varios, el que la tiene activa
-			local found
-			for _, group in ipairs(groups) do
-				local names = gemsOf(group)
-				if names[name] ~= nil and (not found or names[name]) then found = names end
-			end
 			local supports = arr {}
 			for _, sup in ipairs(skill.support_skills or {}) do
 				if within(sup.level_interval, level) then
-					local supName = gemName(sup.id)
-					supports[#supports + 1] = { name = supName, have = found ~= nil and found[supName] ~= nil, from = sup.level_interval and sup.level_interval[1], to = sup.level_interval and sup.level_interval[2] }
+					supports[#supports + 1] = { id = sup.id, name = gemName(sup.id), from = sup.level_interval and sup.level_interval[1], to = sup.level_interval and sup.level_interval[2] }
 				end
 			end
-			out[#out + 1] = { name = name, from = skill.level_interval and skill.level_interval[1], to = skill.level_interval and skill.level_interval[2], have = found ~= nil, enabled = found ~= nil and found[name] == true,
+			-- Se elige un solo grupo, con preferencia por uno activo y con más soportes de la guía.
+			local found, enabled, bestScore
+			for _, group in ipairs(groups) do
+				local active = gemsOf(group, skill.id, name)
+				if active ~= nil then
+					local score = active and #supports + 1 or 0
+					for _, sup in ipairs(supports) do
+						if gemsOf(group, sup.id, sup.name) ~= nil then score = score + 1 end
+					end
+					if not found or score > bestScore then found, enabled, bestScore = group, active, score end
+				end
+			end
+			for _, sup in ipairs(supports) do
+				sup.have = found ~= nil and gemsOf(found, sup.id, sup.name) ~= nil
+				sup.id = nil
+			end
+			out[#out + 1] = { name = name, from = skill.level_interval and skill.level_interval[1], to = skill.level_interval and skill.level_interval[2], have = found ~= nil, enabled = enabled == true,
 				supports = supports, notes = notesOf(skill.additional_text) }
 		elseif skill.level_interval and skill.level_interval[1] > level then
 			upcoming[#upcoming + 1] = { name = name, level = skill.level_interval[1] }

@@ -40,7 +40,7 @@ namespace PobOverlay
             return button;
         }
 
-        public static FrameworkElement Row(App app, Action save, Action web, bool enabled)
+        public static FrameworkElement Row(App app, Action save, Action web, bool enabled, Action keep = null)
         {
             var row = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             var favorite = Ui.Primary("Guardar en favorito", save);
@@ -52,6 +52,13 @@ namespace PobOverlay
                 b.Margin = new Thickness(0, 0, 6, 4);
                 b.MinHeight = b.MinWidth = 32;
                 row.Children.Add(b);
+            }
+            if (keep != null)
+            {
+                var saveLocal = Ui.Icon("\uE74E", "Guardar búsqueda para próximas sesiones", keep);
+                saveLocal.IsEnabled = enabled;
+                saveLocal.MinWidth = saveLocal.MinHeight = 32;
+                row.Children.Add(saveLocal);
             }
             return row;
         }

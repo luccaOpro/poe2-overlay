@@ -8,6 +8,14 @@ local function num(v)
 	if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return nil end
 	return v
 end
+local elements = { "Fire", "Cold", "Lightning", "Chaos" }
+local function resistCap(out, elem)
+	-- PoB publica lo que falta al máximo incluso cuando la resistencia está por debajo.
+	local resist, missing = num(out[elem .. "Resist"]), num(out["Missing" .. elem .. "Resist"])
+	local total, over = num(out[elem .. "ResistTotal"]), num(out[elem .. "ResistOverCap"])
+	if over and over > 0 and total then return total - over end
+	if resist and missing then return resist + missing end
+end
 local function arr(t) return setmetatable(t, { __jsontype = "array" }) end
 local function need() if not build then error("No hay personaje cargado", 0) end end
 local function checkPrompt()
@@ -228,10 +236,15 @@ function api.state()
 			fullDps[#fullDps + 1] = { name = clean(row.name), part = part, dps = num(row.dps) or 0, count = row.count or 1 }
 		end
 	end
+	local resistCaps, resistTotals = {}, {}
+	for _, elem in ipairs(elements) do
+		resistCaps[elem:lower()] = resistCap(o, elem)
+		resistTotals[elem:lower()] = num(o[elem .. "ResistTotal"])
+	end
 	return {
 		name = build.buildName, class = build.spec.curClassName, ascendancy = build.spec.curAscendClassName,
 		level = build.characterLevel, mainSkill = build.mainSocketGroup,
-		resistTotals = { fire = o.FireResistTotal, cold = o.ColdResistTotal, lightning = o.LightningResistTotal },
+		resistTotals = resistTotals, resistCaps = resistCaps,
 		summary = { dps = num(dps), dpsKind = dpsKind, ehp = num(o.TotalEHP), life = num(o.Life), es = num(o.EnergyShield), mana = num(o.Mana),
 			fire = num(o.FireResist), cold = num(o.ColdResist), lightning = num(o.LightningResist), chaos = num(o.ChaosResist) },
 		items = items, skills = skills, fullDps = fullDps, act = act, stats = stats, warnings = warnings,
@@ -316,7 +329,7 @@ local tradeModule
 
 -- Un solo número por lugar: cuánto cambia en % cada estadística, multiplicado por el peso que le da el jugador. 0 es igual que ahora.
 local function scoreOf(weights, base, out, dpsPct)
-	local total = 0
+	local total, contributions = 0, arr {}
 	for _, w in ipairs(weights) do
 		local gain
 		if w.stat == "FullDPS" then
@@ -327,9 +340,14 @@ local function scoreOf(weights, base, out, dpsPct)
 			gain = a ~= 0 and (b - a) / math.abs(a) * 100 or b > 0 and 100 or 0
 			if w.transform then gain = -gain end -- daño recibido: menos es mejor
 		end
-		total = total + gain * w.weightMult
+		local points = num(gain * w.weightMult) or 0
+		total = total + points
+		if math.abs(points) >= 0.05 then
+			contributions[#contributions + 1] = { stat = w.stat, label = clean(w.label), points = points }
+		end
 	end
-	return total
+	table.sort(contributions, function(a, b) return math.abs(a.points) > math.abs(b.points) end)
+	return num(total), contributions
 end
 
 local function comparisonResult(base, out, weights)
@@ -342,9 +360,13 @@ local function comparisonResult(base, out, weights)
 	local d1 = kind == "total" and out.FullDPS or kind == "minion" and (out.Minion and out.Minion.CombinedDPS or 0) or out.CombinedDPS
 	r.dpsPct, r.ehpPct = pct(d0, d1), pct(base.TotalEHP, out.TotalEHP)
 	r.lifePct, r.esPct = pct(base.Life, out.Life), pct(base.EnergyShield, out.EnergyShield)
-	r.score = num(scoreOf(weights, base, out, r.dpsPct))
-	for _, e in ipairs { "Fire", "Cold", "Lightning", "Chaos" } do
-		r.resists[e:lower()] = { from = num(base[e .. "Resist"]), to = num(out[e .. "Resist"]) }
+	r.score, r.contributions = scoreOf(weights, base, out, r.dpsPct)
+	for _, e in ipairs(elements) do
+		r.resists[e:lower()] = {
+			from = num(base[e .. "Resist"]), to = num(out[e .. "Resist"]),
+			fromCap = resistCap(base, e), toCap = resistCap(out, e),
+			fromTotal = num(base[e .. "ResistTotal"]), toTotal = num(out[e .. "ResistTotal"]),
+		}
 	end
 	return r
 end
@@ -391,14 +413,19 @@ function api.compare(p)
 	return { recognized = true, item = describe(item), equippedIn = equippedIn, results = results, tooltip = tooltipLines(tip) }
 end
 
--- Las dos piezas se evalúan juntas, incluso cuando una ranura depende de la otra.
+-- Simula todas las piezas en el mismo conjunto de equipo.
 function api.comparePair(p)
 	need()
-	if type(p.text) ~= "string" or type(p.secondText) ~= "string" then error("Elegí dos piezas", 0) end
-	local first, second = parseItem(p.text), parseItem(p.secondText)
-	if not first or not second then return { recognized = false } end
-	first:BuildModList()
-	second:BuildModList()
+	if type(p.text) ~= "string" or type(p.secondText) ~= "string" or
+		(p.thirdText ~= nil and type(p.thirdText) ~= "string") then error("Elegí dos o tres piezas", 0) end
+	local equipment, items = {}, arr {}
+	for _, itemText in ipairs { p.text, p.secondText, p.thirdText } do
+		local item = parseItem(itemText)
+		if not item then return { recognized = false } end
+		item:BuildModList()
+		equipment[#equipment + 1] = item
+		items[#items + 1] = describe(item)
+	end
 
 	local tab, results = build.itemsTab, arr {}
 	tab:UpdateSockets()
@@ -423,69 +450,95 @@ function api.comparePair(p)
 		return names
 	end
 
-	-- PoB solo admite un override. Durante el cálculo se proyectan ambas selecciones
-	-- y luego se restauran los controles y el conjunto equipado, incluso si falla.
-	local function evaluate(a, b)
-		local slotA, slotB = tab.slots[a], tab.slots[b]
-		local oldA, oldB = slotA.selItemId, slotB.selItemId
+	-- PoB admite un override. Proyectamos el equipo completo antes de calcular y
+	-- restauramos las selecciones incluso si una combinación falla.
+	local function evaluate(names)
 		local set = tab.activeItemSet
-		local setA, setB = set[a], set[b]
-		tab.items[-1], tab.items[-2] = first, second
-		slotA.selItemId, slotB.selItemId = -1, -2
-		set[a], set[b] = { selItemId = -1 }, { selItemId = -2 }
+		local saved, main = {}, 1
+		for i, name in ipairs(names) do
+			local slot = tab.slots[name]
+			saved[i] = { selection = slot.selItemId, record = set[name], item = tab.items[-i] }
+			tab.items[-i] = equipment[i]
+			slot.selItemId = -i
+			set[name] = { selItemId = -i }
+			if name:match("^Weapon 1") then main = i end
+		end
 		local ok, out = pcall(function()
-			if not tab:IsItemValidForSlot(first, a) or not tab:IsItemValidForSlot(second, b) then return end
-			local function withinLimit(item)
-				if not item.limit or item.type == "Jewel" then return true end
-				local count = 0
-				for _, name in ipairs(slots) do
-					local other = tab.items[tab.slots[name].selItemId]
-					if other and other.name == item.name then count = count + 1 end
+			for i, item in ipairs(equipment) do
+				if not tab:IsItemValidForSlot(item, names[i]) then return end
+				if item.limit and item.type ~= "Jewel" then
+					local count = 0
+					for _, name in ipairs(slots) do
+						local other = tab.items[tab.slots[name].selItemId]
+						if other and other.name == item.name then count = count + 1 end
+					end
+					if count > item.limit then return end
 				end
-				return count <= item.limit
 			end
-			if not withinLimit(first) or not withinLimit(second) then return end
-			local main = a:match("^Weapon 1") and a or b:match("^Weapon 1") and b
-			local override = { repSlotName = main or a, repItem = main == b and second or first }
+			local override = { repSlotName = names[main], repItem = equipment[main] }
 			local env = build.calcsTab.calcs.initEnv(build, "CALCULATOR", override)
-			-- El entorno aplica las restricciones de PoB que dependen del conjunto
-			-- entero, como límites de joyas y piezas que deshabilitan otra ranura.
-			local function present(item, name)
-				if item.type == "Flask" or item.type == "Charm" then return env.itemSlotIndex[item] ~= nil end
-				return env.player.itemList[name:gsub(" Swap$", "")] == item
+			for i, item in ipairs(equipment) do
+				local name = names[i]:gsub(" Swap$", "")
+				if item.type == "Flask" or item.type == "Charm" then
+					if not env.itemSlotIndex[item] then return end
+				elseif env.player.itemList[name] ~= item then return end
 			end
-			if not present(first, a) or not present(second, b) then return end
 			return calc(override)
 		end)
-		set[a], set[b] = setA, setB
-		slotA.selItemId, slotB.selItemId = oldA, oldB
-		tab.items[-1], tab.items[-2] = nil, nil
+		for i, name in ipairs(names) do
+			set[name] = saved[i].record
+			tab.slots[name].selItemId = saved[i].selection
+			tab.items[-i] = saved[i].item
+		end
 		if not ok then error(out, 0) end
 		return out
 	end
-	local aSlots, bSlots = candidates(first), candidates(second)
-	local items = arr { describe(first), describe(second) }
-	tip:AddLine(17, (colorCodes[first.rarity] or "^7") .. items[1].name)
-	tip:AddLine(17, (colorCodes[second.rarity] or "^7") .. items[2].name)
+	local choices = {}
+	for i, item in ipairs(equipment) do
+		choices[i] = candidates(item)
+		tip:AddLine(17, (colorCodes[item.rarity] or "^7") .. items[i].name)
+	end
 	tip:AddSeparator(10)
-	tip:AddLine(14, "^8Comparación de las dos piezas")
-	for _, a in ipairs(aSlots) do
-		for _, b in ipairs(bSlots) do
-			if a ~= b then
-				local out = evaluate(a, b)
-				if out then
-					local r = comparisonResult(base, out, weights)
-					r.slot, r.secondSlot = a, b
-					local header = "^7" .. (tab.slots[a].label or a) .. " + " .. (tab.slots[b].label or b)
-					tip:AddSeparator(10)
-					tip.blocks[#tip.blocks + 1] = { height = 0 }
-					if build:AddStatComparesToTooltip(tip, base, out, header) == 0 then
-						tip:AddLine(14, header)
-						tip:AddLine(14, "^8Sin cambios en las estadísticas")
-					end
-					results[#results + 1] = r
+	tip:AddLine(14, "^8Comparación de " .. #items .. " piezas")
+
+	local names, used = {}, {}
+	local function search(i)
+		if i <= #equipment then
+			for _, name in ipairs(choices[i]) do
+				if not used[name] then
+					names[i], used[name] = name, true
+					search(i + 1)
+					names[i], used[name] = nil, nil
 				end
 			end
+			return
+		end
+		local out = evaluate(names)
+		if not out then return end
+		local r = comparisonResult(base, out, weights)
+		r.slot, r.secondSlot, r.thirdSlot = names[1], names[2], names[3]
+		r.slots = arr {}
+		for j, name in ipairs(names) do r.slots[j] = name end
+		results[#results + 1] = r
+	end
+	search(1)
+	table.sort(results, function(a, b)
+		if a.score == b.score then return table.concat(a.slots) < table.concat(b.slots) end
+		return (a.score or -math.huge) > (b.score or -math.huge)
+	end)
+	-- Con tres piezas el cuadro muestra las tres mejores ubicaciones.
+	local tooltipCount = #equipment == 3 and math.min(#results, 3) or #results
+	for i = 1, tooltipCount do
+		local r = results[i]
+		local labels = {}
+		for j, name in ipairs(r.slots) do labels[j] = tab.slots[name].label or name end
+		tip:AddSeparator(10)
+		tip.blocks[#tip.blocks + 1] = { height = 0 }
+		local header = "^7" .. table.concat(labels, " + ")
+		local out = evaluate(r.slots)
+		if not out or build:AddStatComparesToTooltip(tip, base, out, header) == 0 then
+			tip:AddLine(14, header)
+			tip:AddLine(14, "^8Sin cambios en las estadísticas")
 		end
 	end
 	return { recognized = true, items = items, results = results, tooltip = tooltipLines(tip) }
@@ -586,6 +639,11 @@ end
 function api.supports(p)
 	need()
 	return adviceModule().supports(build, p.index, recalc)
+end
+
+function api.tradePriority(p)
+	need()
+	return tradeModule().priority(build, p.slot, p, stamp())
 end
 
 function api.topMods(p)

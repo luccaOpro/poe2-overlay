@@ -55,6 +55,7 @@ namespace PobOverlay
         /// <summary>Carga un resultado ya calculado. Lo usan las capturas de desarrollo.</summary>
         public void Show(Node r) { result = r; stale = false; }
         public Task<FilterResult> MakeFilter(string file, string basePath) => loot.Create(file, basePath);
+        public UIElement LootCard() => loot.Card();
 
         /// <summary>Llegó el resultado de medir contra la guía (o se quedó sin guía).</summary>
         public event Action Loaded;
@@ -242,21 +243,22 @@ namespace PobOverlay
             var next = pas["next"].ToList();
             if (next.Count > 0)
             {
-                var t = Ui.Title("Lo próximo");
+                var t = Ui.Title("Próximas pasivas");
                 t.Margin = new Thickness(0, 8, 0, 4);
                 pc.Children.Add(t);
-                foreach (var n in next.Take(8))
+                pc.Children.Add(PassiveRow(next[0]));
+                if (next.Count > 1)
                 {
-                    var row = new StackPanel { Margin = new Thickness(0, 0, 0, 5) };
-                    row.Children.Add(Ui.Text((n["step"].Exists ? n["step"].Text + ". " : "") + n["name"].Text + (n["notable"].True ? " (notable)" : ""), "Text", 12.5, true));
-                    foreach (var l in Lines(n["stats"])) row.Children.Add(Words.Rich(l, "Soft", 12));
-                    pc.Children.Add(row);
+                    var pending = new StackPanel();
+                    foreach (var n in next.Skip(1)) pending.Children.Add(PassiveRow(n));
+                    pc.Children.Add(Fold(Badge("◇", "Ver " + (next.Count - 1) + " pasos más"), pending));
                 }
-                if (next.Count > 8) pc.Children.Add(Ui.Text("y " + (next.Count - 8) + " más", "Soft", 12));
             }
             int extra = pas["extra"].Count, unknown = pas["unknown"].Int;
-            if (extra > 0) pc.Children.Add(Ui.Text(extra + " pasivas tuyas no están en la guía.", "Soft", 12));
-            if (unknown > 0) pc.Children.Add(Ui.Text(unknown + " pasivas sin identificar · " + string.Join(", ", pas["unresolved"].Take(6).Select(x => x.Text)), "Soft", 12));
+            if (extra > 0)
+                pc.Children.Add(Fold(Badge("◈", "Asignadas fuera de la guía"), Ui.Text(string.Join(" · ", Lines(pas["extra"])), "Soft", 12)));
+            if (unknown > 0)
+                pc.Children.Add(Fold(Badge("?", unknown + " pasivas sin identificar"), Ui.Text(string.Join(" · ", Lines(pas["unresolved"])), "Soft", 12)));
             body.Children.Add(Ui.Card(pc));
 
             int level = app.State["level"].Int;
@@ -269,16 +271,19 @@ namespace PobOverlay
             if (missing.Count == 0) sc.Children.Add(Ui.Text("No te falta nada para tu nivel.", "Soft"));
             foreach (var k in missing)
             {
-                var row = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+                var row = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
                 bool skillMissing = !k["have"].True;
-                row.Children.Add(Line(Icons.Gem(k["name"].Text, 28), Ui.Text(k["name"].Text, skillMissing ? "Text" : "Soft", 12.5, true), skillMissing ? Levels(k, level) : "la tenés"));
+                row.Children.Add(Line(Icons.Gem(k["name"].Text, 20), Ui.Text(k["name"].Text, skillMissing ? "Text" : "Soft", 12.5, true), skillMissing ? Levels(k, level) : "la tenés"));
+                var supports = new WrapPanel { Margin = new Thickness(20, 0, 0, 0) };
                 foreach (var s in k["supports"].Where(s => !s["have"].True))
                 {
-                    var t = Line(Icons.Gem(s["name"].Text, 18), Ui.Text("falta " + s["name"].Text, "Text", 12), Levels(s, level), 6);
-                    t.Margin = new Thickness(14, 2, 0, 0);
-                    row.Children.Add(t);
+                    var t = Ui.Beside(Icons.Gem(s["name"].Text, 15), Ui.Text(s["name"].Text, "Text", 12), 4);
+                    t.Margin = new Thickness(0, 0, 9, 1);
+                    t.ToolTip = Levels(s, level);
+                    supports.Children.Add(t);
                 }
-                if (k["notes"].Text != "") row.Children.Add(Ui.Text(k["notes"].Text, "Soft", 12));
+                if (supports.Children.Count > 0) row.Children.Add(supports);
+                if (k["notes"].Text != "") row.Children.Add(Fold(Ui.Text("Notas", "Soft", 12), Ui.Text(k["notes"].Text, "Soft", 12)));
                 sc.Children.Add(row);
             }
             if (have > 0) sc.Children.Add(Ui.Text(have == 1 ? "1 habilidad ya completa." : have + " habilidades ya completas.", "Soft", 12));
@@ -302,9 +307,8 @@ namespace PobOverlay
                 foreach (var s in slots)
                 {
                     var name = s["slot"].Text;
-                    var row = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+                    var row = new StackPanel { Margin = new Thickness(0, 0, 0, 3) };
                     var target = s["unique"].Text != "" ? s["unique"].Text : s["base"].Text;
-                    row.Children.Add(Line(Icons.Item(s["unique"].Text, s["base"].Text, s["unique"].Text != "" ? "UNIQUE" : "RARE", 32), Ui.Text(Names.Slot(name), "Text", 12.5, true), target));
                     foreach (var l in Lines(s["required"])) { var t = Words.Rich(l); t.Margin = new Thickness(10, 0, 0, 0); row.Children.Add(t); }
                     foreach (var l in Lines(s["optional"])) { var t = Words.Rich(l, "Soft", 12); t.Margin = new Thickness(10, 0, 0, 0); row.Children.Add(t); }
                     if (s["notes"].Text != "") row.Children.Add(Ui.Text(s["notes"].Text, "Soft", 12));
@@ -314,17 +318,40 @@ namespace PobOverlay
                     else line.Children.Add(Ui.Text("nada", "Bad", 12));
                     row.Children.Add(line);
                     var go = new WrapPanel { Margin = new Thickness(10, 4, 0, 0) };
-                    var search = Ui.Button("Buscar", () => { var _ = trade(Args(s), false); });
-                    search.Margin = new Thickness(0, 0, 6, 0);
-                    go.Children.Add(search);
                     if (target != "") go.Children.Add(Ui.Icon("\uE8C8", "Copiar el nombre, para pegarlo en el market", () => Copy(target)));
                     go.Children.Add(Ui.Button("Mejoras", () => { var _ = trade(Args(s), true); }, true));
                     row.Children.Add(go);
-                    ic.Children.Add(row);
+                    var icon = Icons.Item(s["unique"].Text, s["base"].Text, s["unique"].Text != "" ? "UNIQUE" : "RARE", 23);
+                    var label = new StackPanel();
+                    label.Children.Add(Ui.Text(Names.Slot(name), "Text", 12.5, true));
+                    if (target != "") label.Children.Add(Ui.Text(target, "Soft", 11.5));
+                    var header = Ui.Beside(icon ?? Ui.Text("◇", "Soft", 15), label, 6);
+                    var search = Ui.Search(() => { var _ = trade(Args(s), false); }, "Buscar " + Names.Slot(name) + " en la tienda");
+                    search.VerticalAlignment = VerticalAlignment.Top;
+                    ic.Children.Add(Ui.Row(Fold(header, row), search));
                 }
                 body.Children.Add(Ui.Card(ic));
             }
-            body.Children.Add(loot.Card());
+        }
+
+        static Expander Fold(FrameworkElement header, UIElement content) => new Expander
+        {
+            Header = header,
+            Content = content,
+            Margin = new Thickness(0, 2, 0, 2),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch
+        };
+
+        static FrameworkElement Badge(string icon, string title) =>
+            Ui.Beside(Ui.Text(icon, "Spirit", 14, true), Ui.Text(title, "Text", 12.5, true), 6);
+
+        static UIElement PassiveRow(Node node)
+        {
+            string title = (node["step"].Exists ? node["step"].Text + ". " : "") + node["name"].Text;
+            var header = Badge(node["notable"].True ? "◆" : "◇", title);
+            var stats = new StackPanel { Margin = new Thickness(16, 0, 0, 2) };
+            foreach (var stat in Lines(node["stats"])) stats.Children.Add(Words.Rich(stat, "Soft", 12));
+            return stats.Children.Count > 0 ? Fold(header, stats) : (UIElement)header;
         }
 
         string marketNote = "";

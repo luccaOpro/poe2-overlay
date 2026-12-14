@@ -338,6 +338,34 @@ function M.topMods(build, slotName, p, revision)
 	return out
 end
 
+-- Estimación relativa: compara tres propiedades explícitas típicas con el
+-- umbral de la pieza equipada que calcula el generador de la tienda de PoB.
+-- No supone que exista una oferta que las combine ni predice su precio.
+function M.priority(build, slotName, p, revision)
+    local query, found = weighted(build, slotName, p, revision)
+    local current
+    for _, group in ipairs(query.stats) do
+        if group.type == "weight" then current = group.value and group.value.min end
+    end
+    if type(current) ~= "number" then error("Falta el umbral de PoB", 0) end
+    local mods = {}
+    for _, m in ipairs(M.modList(build, slotName, p.type)) do
+        if m.kind == "explicit" then mods[m.id] = m.text end
+    end
+    local seen, best, total = {}, arr {}, 0
+    for _, w in ipairs(found) do
+        local label = mods[w.tradeModId]
+        if label and not seen[label] and w.meanStatDiff > 0 then
+            seen[label] = true
+            best[#best + 1] = label
+            total = total + w.meanStatDiff
+            if #best == 3 then break end
+        end
+    end
+    if #best == 0 then error("Sin propiedades para este objetivo", 0) end
+    return { slot = slotName, mods = best, threshold = current, potential = total, margin = total - current }
+end
+
 -- La tienda acepta hasta 200 puntos por búsqueda (cuentas de PoB: 62 fijos, 4 por propiedad, 3 por filtro).
 -- Si lo que se exige no entra, salen las propiedades que menos pesan.
 local function trim(query)

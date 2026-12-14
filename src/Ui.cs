@@ -156,6 +156,8 @@ namespace PobOverlay
         public static Button Button(string label, Action click, bool quiet = false) => Make(label, click, quiet ? "Soft" : "Text", quiet ? "Bg" : "Raised", quiet, "Line");
 
         /// <summary>Botón de un solo icono (Segoe MDL2 Assets, viene con Windows 10). Siempre con ToolTip.</summary>
+        public static Button Search(Action click, string tip) => Icon("\uE721", tip, click);
+
         public static Button Icon(string glyph, string tip, Action click)
         {
             var b = Make(glyph, click, "Soft", "Bg", true, "Line");

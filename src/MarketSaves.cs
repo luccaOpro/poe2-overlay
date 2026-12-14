@@ -41,7 +41,7 @@ namespace PobOverlay
             { return new Dictionary<string, string>(); }
         }
 
-        static string NameOf(string file)
+        public static string NameOf(string file)
         {
             // Ante la duda (no se lee, está a medio escribir) es del jugador.
             try { return Json.Read(File.ReadAllText(file))["display_name"].Text; }
@@ -73,10 +73,56 @@ namespace PobOverlay
         }
 
         public static void Clear(string folder) => Replace(folder, Mine(folder), Array.Empty<string>());
-        static IEnumerable<string> AllSlots(string folder) =>
+        public static IEnumerable<string> AllSlots(string folder) =>
             Enumerable.Range(0, Places).Select(i => FileOf(folder, i)).Where(File.Exists);
 
         public static int CountAll(string folder) => AllSlots(folder).Count();
+
+        /// <summary>Backs up and removes one market favorite only if its exact bytes remain unchanged.</summary>
+        public static string RemoveOne(string folder, string file, string backupRoot, byte[] expected = null)
+        {
+            var fullFolder = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var fullFile = Path.GetFullPath(file);
+            if (!string.Equals(Path.GetDirectoryName(fullFile), fullFolder, StringComparison.OrdinalIgnoreCase) ||
+                !Enumerable.Range(0, Places).Any(i => string.Equals(FileOf(fullFolder, i), fullFile, StringComparison.OrdinalIgnoreCase)))
+                throw new IOException("Favorito inválido.");
+            if (!File.Exists(fullFile)) throw new IOException("El favorito ya no existe.");
+            var before = File.ReadAllBytes(fullFile);
+            if (expected != null && !before.SequenceEqual(expected)) throw new IOException("Cambió el favorito. Revisalo antes de borrar.");
+            if ((File.GetAttributes(fullFile) & FileAttributes.ReparsePoint) != 0) throw new IOException("No se puede borrar un favorito enlazado.");
+            var root = Path.GetFullPath(backupRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(root, fullFolder, StringComparison.OrdinalIgnoreCase) || root.StartsWith(fullFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("La copia debe quedar fuera de la carpeta del juego.");
+            var backup = Path.Combine(root, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(backup);
+            var saved = Path.Combine(backup, Path.GetFileName(fullFile));
+            File.WriteAllBytes(saved, before);
+            var registry = Registry(folder);
+            var registryBefore = File.Exists(registry) ? File.ReadAllBytes(registry) : null;
+            var index = ReadRegistry(folder);
+            var staged = fullFile + ".pob-delete-" + Guid.NewGuid().ToString("N");
+            File.Move(fullFile, staged);
+            try
+            {
+                if (!File.ReadAllBytes(staged).SequenceEqual(before) ||
+                    (registryBefore == null ? File.Exists(registry) : !File.Exists(registry) || !File.ReadAllBytes(registry).SequenceEqual(registryBefore)))
+                    throw new IOException("El juego cambió los favoritos. Revisá la lista.");
+                if (index.Remove(Path.GetFileName(fullFile)))
+                {
+                    var tmp = registry + ".tmp-" + Guid.NewGuid().ToString("N");
+                    File.WriteAllText(tmp, Json.Write(index));
+                    File.Replace(tmp, registry, null);
+                }
+            }
+            catch
+            {
+                if (File.Exists(fullFile)) throw new IOException("El juego creó otro favorito. Se conservó el anterior en " + backup);
+                File.Move(staged, fullFile);
+                throw;
+            }
+            try { File.Delete(staged); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            return backup;
+        }
 
         public static string ClearAll(string folder, string backupRoot)
         {

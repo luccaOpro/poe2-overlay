@@ -8,10 +8,14 @@ Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al
 - **Conexión:** el encabezado muestra si PoB responde. Una ventana abierta desde una versión anterior puede indicar «sin enlace» hasta que vuelvas a abrirla desde el overlay. Si no toma el pedido se usa una instancia temporal, sin cerrar tu ventana.
 - **Solapa:** siempre visible en el borde de la pantalla. Un clic despliega el panel (también Alt+B); en Ajustes podés elegir los accesos directos que se muestran bajo el nivel. Manteniendo apretado se mueve a lo largo del borde o al otro lado.
 - **Habilidades:** elegís una o varias y el daño se calcula con la suma.
+- **Prioridades de equipo:** en Tienda, Analizar compara el peso de hasta tres propiedades explícitas típicas con el mínimo de búsqueda de PoB para cada lugar. Es una estimación relativa. Las propiedades pueden ser incompatibles entre sí o requerir un nivel superior. La lupa abre Mejoras con tus pesos y filtros de precio.
+- **Presupuesto:** copiá objetos y anotá precio y moneda en Comparados. En Tienda, Mis ofertas muestra las tres mejoras mejor puntuadas que no superen tu tope. Usa los objetos que mediste con los pesos actuales. No consulta listados ni convierte monedas. Los precios anotados duran lo mismo que la comparación.
+- **Conjuntos:** fijá dos o tres piezas en Comparados para probarlas juntas en PoB. Las resistencias muestran los límites del personaje.
+- **Guardadas:** el disquete guarda la consulta localmente entre sesiones. En Favoritos del juego podés quitar una búsqueda individual con confirmación y respaldo.
 - **Tienda:** buscás un item exacto, parecidos a uno o mejoras para tu personaje con el peso que le des a cada estadística. Podés pedir propiedades que tiene que tener o que no puede tener, y se abre la búsqueda oficial.
 - **Consejos:** qué runas, propiedades y soportes le suman más a tu personaje, calculado con Path of Building.
 - **Precios:** moneda, runas, gemas y únicos de tu liga, de [poe.ninja](https://poe.ninja), en una lista y al hacer Ctrl+C. Se pueden apagar en Ajustes.
-- **Filtro de loot:** arma un filtro aparte que resalta lo que pide tu guía y lo valioso, sobre el filtro que ya uses.
+- **Filtro de loot:** en Ajustes, arma un filtro aparte que resalta lo que pide tu guía y lo valioso, sobre el filtro que ya uses.
 - **Guía:** lee los archivos `.build` del planificador del juego: qué pasivas siguen, qué gemas faltan y un botón para buscar cada pieza en la tienda.
 - **Market del juego:** pasa las piezas de la guía a tus búsquedas favoritas del market, ordenadas por cuánto le suman a tu personaje. También las búsquedas de la Tienda, con los pesos y su suma. Aparecen al volver a entrar con el personaje.
 - **Iconos:** de items y habilidades, bajados una sola vez de [RePoE](https://github.com/repoe-fork/repoe-fork). Se pueden apagar en Ajustes.

@@ -11,6 +11,7 @@ namespace PobOverlay
         bool Compact => app.Settings.CompactPanel && tab == "Personaje" && !news;
         readonly List<Compared> pair = new List<Compared>();
         bool calculatingPair;
+        const int MaxCombinedItems = 3;
         int selectedResistance = -1;
 
         void DrawPriorities(Node sum)
@@ -34,8 +35,10 @@ namespace PobOverlay
             }
             body.Children.Add(Ui.Card(plan));
 
-            var gaps = Enumerable.Range(0, 4).Where(i => sum[resists[i]].Number < 75)
-                .OrderBy(i => sum[resists[i]].Number).ToArray();
+            var caps = app.State["resistCaps"];
+            double? Gap(int i) => caps[resists[i]].Number - sum[resists[i]].Number;
+            var gaps = Enumerable.Range(0, 4).Where(i => Gap(i) > 0)
+                .OrderByDescending(i => Gap(i)).ToArray();
             if (gaps.Length > 0)
             {
                 var box = new StackPanel();
@@ -43,7 +46,7 @@ namespace PobOverlay
                 var options = new WrapPanel();
                 foreach (int i in gaps)
                 {
-                    int gap = (int)Math.Ceiling(75 - sum[resists[i]].Number.Value);
+                    int gap = (int)Math.Ceiling(Gap(i).Value);
                     options.Children.Add(Ui.Chip(resistNames[i] + " +" + gap + "%", selectedResistance == i,
                         () => { selectedResistance = selectedResistance == i ? -1 : i; Draw(); }));
                 }
@@ -51,8 +54,8 @@ namespace PobOverlay
                 if (gaps.Contains(selectedResistance))
                 {
                     int i = selectedResistance;
-                    int gap = (int)Math.Ceiling(75 - sum[resists[i]].Number.Value);
-                    Under(box, Ui.Text("Elegí dónde buscar. El mínimo apunta al 75 % sin descontar la pieza que vas a quitar. Podés ajustarlo en Tienda.", "Soft", 12));
+                    int gap = (int)Math.Ceiling(Gap(i).Value);
+                    Under(box, Ui.Text("Tu máximo es " + caps[resists[i]].Text + "%. El filtro suma lo que te falta hoy. Ajustalo en Tienda según la pieza que vas a reemplazar.", "Soft", 12));
                     var slots = new WrapPanel();
                     foreach (string slot in new[] { "Ring 1", "Ring 2", "Belt", "Boots", "Helmet", "Gloves", "Body Armour", "Amulet" })
                         slots.Children.Add(Ui.Chip(Names.Slot(slot), false, () =>
@@ -74,7 +77,7 @@ namespace PobOverlay
             if (calculatingPair) return;
             if (!pair.Remove(item))
             {
-                if (pair.Count == 2) pair.RemoveAt(0);
+                if (pair.Count == MaxCombinedItems) pair.RemoveAt(0);
                 pair.Add(item);
             }
             Draw();
@@ -85,19 +88,20 @@ namespace PobOverlay
             pair.RemoveAll(h => !app.History.Contains(h));
             var card = new StackPanel();
             var action = Ui.Primary(calculatingPair ? "Calculando…" : "Probar juntas", ComparePair);
-            action.IsEnabled = pair.Count == 2 && !calculatingPair && app.State != null;
-            card.Children.Add(Ui.Row(Ui.Title("Equipo combinado  ·  " + pair.Count + "/2"), action));
-            Under(card, Ui.Text(pair.Count == 0 ? "Fijá dos piezas para calcular el cambio conjunto en PoB." :
+            action.IsEnabled = pair.Count >= 2 && !calculatingPair && app.State != null;
+            card.Children.Add(Ui.Row(Ui.Title("Equipo combinado  ·  " + pair.Count + "/" + MaxCombinedItems), action));
+            Under(card, Ui.Text(pair.Count == 0 ? "Fijá dos o tres piezas para probarlas juntas en PoB." :
                 string.Join("  +  ", pair.Select(item => item.Name)), "Soft", 12));
             body.Children.Add(Ui.Card(card));
         }
 
         async void ComparePair()
         {
-            if (calculatingPair || pair.Count != 2 || app.State == null) return;
+            if (calculatingPair || pair.Count < 2 || app.State == null) return;
             int revision = app.StateVersion;
             var args = app.CompareArgs(pair[0].Text);
             args["secondText"] = pair[1].Text;
+            if (pair.Count == MaxCombinedItems) args["thirdText"] = pair[2].Text;
             calculatingPair = true;
             Draw();
             try

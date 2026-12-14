@@ -51,6 +51,7 @@ namespace PobOverlay
         string tab = "Personaje", openSlot;
         Dictionary<int, Node> damage;
         HashSet<int> picked;
+        bool totalDamageOpen;
 
 
         public PanelWindow(App app)
@@ -409,7 +410,7 @@ namespace PobOverlay
 
             body.Children.Add(Ui.Title("Resistencias"));
             var cells = new UniformGrid { Columns = 4, Margin = new Thickness(-3, 0, -3, 5) };
-            for (int i = 0; i < 4; i++) cells.Children.Add(ResistCell(resistNames[i], resistKeys[i], sum[resists[i]].Number));
+            for (int i = 0; i < 4; i++) cells.Children.Add(ResistCell(resistNames[i], resistKeys[i], sum[resists[i]].Number, app.State["resistCaps"][resists[i]].Number ?? 75));
             body.Children.Add(cells);
             if (Compact) return;
             DrawAct(s["act"]);
@@ -461,14 +462,14 @@ namespace PobOverlay
             return c;
         }
 
-        static UIElement ResistCell(string name, string key, double? value)
+        static UIElement ResistCell(string name, string key, double? value, double cap)
         {
             var p = new StackPanel();
             p.Children.Add(Ui.Text(name, key, 12, true));
             p.Children.Add(Ui.Text(value == null ? "–" : Math.Round(value.Value) + "%", key, 17, true));
             if (value != null)
             {
-                double gap = Math.Round(value.Value) - 75;
+                double gap = Math.Round(value.Value) - cap;
                 p.Children.Add(gap < 0 ? Ui.Text($"faltan {-gap:0}", "Bad", 12) : gap > 0 ? Ui.Text($"+{gap:0} de más", "Soft", 12) : Ui.Text("al tope", "Soft", 12));
             }
             var c = Ui.Card(p, 0, 8);
@@ -535,7 +536,7 @@ namespace PobOverlay
                         }
                     if (!any) card.Children.Add(Ui.Text("Sin propiedades.", "Soft"));
                     var w = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-                    var shop = Ui.Button("Buscar", () => OpenTrade(slot, null));
+                    var shop = Ui.Search(() => OpenTrade(slot, null), "Buscar este objeto en la tienda");
                     shop.Margin = new Thickness(0, 0, 8, 4);
                     w.Children.Add(shop);
                     if (AdviceView.HasRunes(slot)) w.Children.Add(Tip(slot, "Runas", "runes"));
@@ -570,11 +571,13 @@ namespace PobOverlay
             if (DpsKind(s["summary"]) == "total" && FullDps.Count > 0)
             {
                 var p = new StackPanel();
-                p.Children.Add(Ui.Title("Daño total"));
-                foreach (var f in FullDps)
-                    p.Children.Add(Ui.Row(Ui.Text(f["name"].Text + (f["part"].Exists && f["part"].Text != "" ? ", " + f["part"].Text : "") + (f["count"].Int > 1 ? " ×" + f["count"].Int : ""), "Text", 12.5), Ui.Text(N(f["dps"].Number), "Text", 12.5, true)));
-                p.Children.Add(Ui.Rule(5));
-                p.Children.Add(Ui.Row(Ui.Text("Total", "Soft"), Ui.Text(N(s["summary"]["dps"].Number), "Text", 14, true)));
+                var fold = Ui.Button("Daño total  " + (totalDamageOpen ? "−" : "+"), () => { totalDamageOpen = !totalDamageOpen; Draw(); }, true);
+                p.Children.Add(Ui.Row(fold, Ui.Text(N(s["summary"]["dps"].Number), "Good", 16, true)));
+                if (totalDamageOpen)
+                {
+                    foreach (var f in FullDps)
+                        p.Children.Add(Ui.Row(Ui.Text(f["name"].Text + (f["part"].Exists && f["part"].Text != "" ? ", " + f["part"].Text : "") + (f["count"].Int > 1 ? " ×" + f["count"].Int : ""), "Text", 12.5), Ui.Text(N(f["dps"].Number), "Text", 12.5, true)));
+                }
                 body.Children.Add(Ui.Card(p));
             }
             foreach (var k in s["skills"])
@@ -585,9 +588,12 @@ namespace PobOverlay
                 damage?.TryGetValue(index, out d);
                 var p = new StackPanel();
                 var check = Ui.Check("", picked.Contains(index), on => { if (on) picked.Add(index); else picked.Remove(index); });
-                var icon = Icons.Gem(k["gems"].Where(g => !g["support"].True).Select(g => g["name"].Text).FirstOrDefault() ?? k["label"].Text, 28);
-                check.Content = Ui.Beside(icon, Ui.Text(k["label"].Text, "Text", 12.5, main));
-                if (icon != null) check.VerticalContentAlignment = VerticalAlignment.Center;
+                string label = k["label"].Text;
+                string gem = k["gems"].FirstOrDefault(g => !g["support"].True)?["name"].Text ?? label;
+                check.Content = Icons.GemLabel(gem, label, 34);
+                check.ToolTip = label;
+                System.Windows.Automation.AutomationProperties.SetName(check, label);
+                check.VerticalContentAlignment = VerticalAlignment.Center;
                 var dps = Ui.Text(d != null && d["dps"].Number > 0 ? N(d["dps"].Number) + (d["minion"].True ? " (esbirro)" : "") : "", "Text", 12.5, true);
                 var only = Ui.Button("Solo esta", () => app.UseOnly(index));
                 only.Padding = new Thickness(8, 1, 8, 2);
@@ -596,20 +602,23 @@ namespace PobOverlay
                 dps.VerticalAlignment = VerticalAlignment.Center;
                 right.Children.Add(dps);
                 right.Children.Add(only);
-                var line = Ui.Row(check, right);
+                var gems = new WrapPanel();
+                check.Margin = new Thickness(0, 0, 8, 0);
+                gems.Children.Add(check);
+                var line = Ui.Row(gems, right);
                 right.VerticalAlignment = VerticalAlignment.Center;
                 p.Children.Add(line);
                 bool sup = supportsOpen.Contains(index);
-                // abierto, la lista de abajo ya trae los puestos con lo que suma cada uno
                 foreach (var g in k["gems"].Where(g => !sup && g["support"].True))
                 {
-                    var t = Ui.Beside(Icons.Gem(g["name"].Text, 18), Ui.Text(g["name"].Text, "Soft", 12), 6);
-                    ((FrameworkElement)t).Margin = new Thickness(24, 1, 0, 1);
-                    p.Children.Add(t);
+                    var t = Icons.GemLabel(g["name"].Text, g["name"].Text, 24);
+                    t.Margin = new Thickness(2, 1, 4, 1);
+                    t.VerticalAlignment = VerticalAlignment.Center;
+                    gems.Children.Add(t);
                 }
                 Action toggle = () => { if (sup) supportsOpen.Remove(index); else supportsOpen.Add(index); Draw(); };
-                var more = sup ? Ui.Icon("\uE70E", "Ocultar", toggle) : Ui.Button("Mejores soportes", toggle, true);
-                more.HorizontalAlignment = HorizontalAlignment.Left; more.Margin = new Thickness(18, 2, 0, 0);
+                var more = Ui.Button(sup ? "Soportes  −" : "Soportes  +", toggle, true);
+                more.HorizontalAlignment = HorizontalAlignment.Left; more.Margin = new Thickness(18, 0, 0, 0);
                 p.Children.Add(more);
                 if (sup) { var sw = advice.Supports(index); ((FrameworkElement)sw).Margin = new Thickness(24, 4, 0, 0); p.Children.Add(sw); }
                 var note = main && DpsKind(s["summary"]) != "total" ? "En uso para calcular" : k["inFullDps"].True ? "Suma al total" : "";
@@ -642,8 +651,9 @@ namespace PobOverlay
                 p.Children.Add(Ui.Row(Ui.Beside(Icons.Item(h.Title, h.Base, h.Rarity, 36), who), score));
                 p.Children.Add(Ui.Row(Ui.Text("Daño"), Delta(h.Dps)));
                 p.Children.Add(Ui.Row(Ui.Text("Vida efectiva"), Delta(h.Ehp)));
+                p.Children.Add(trade.OfferCost(h));
                 var w = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-                var buy = Ui.Button("Buscar", () => OpenTrade(h.Slot, h.Text));
+                var buy = Ui.Search(() => OpenTrade(h.Slot, h.Text), "Buscar este objeto en la tienda");
                 buy.Margin = new Thickness(0, 0, 8, 0);
                 w.Children.Add(buy);
                 w.Children.Add(Ui.Chip(pair.Contains(h) ? "Fijado ✓" : "Fijar", pair.Contains(h), () => TogglePair(h)));
@@ -675,9 +685,14 @@ namespace PobOverlay
             Draw();
         }
 
+        bool lootOpen;
         void DrawSettings()
         {
             var c = app.Settings;
+            var lootButton = Ui.Button("Filtro de loot  " + (lootOpen ? "−" : "+"), () => { lootOpen = !lootOpen; Draw(); }, true);
+            lootButton.HorizontalAlignment = HorizontalAlignment.Left;
+            body.Children.Add(lootButton);
+            if (lootOpen) body.Children.Add(guide.LootCard());
             Label("Comparación al copiar", "Las dos vistas usan el mismo puntaje y los pesos de Tienda.");
             var comparison = new WrapPanel();
             comparison.Children.Add(Ui.Chip("Detalle de PoB", !c.CompactCompare, () => { c.CompactCompare = false; c.Save(); Draw(); }));
@@ -750,7 +765,7 @@ namespace PobOverlay
             var vt = Ui.Text("PoB Overlay " + typeof(App).Assembly.GetName().Version.ToString(3), "Soft", 12);
             vt.VerticalAlignment = VerticalAlignment.Center; vt.Margin = new Thickness(0, 0, 10, 0);
             ver.Children.Add(vt);
-            var look = Ui.Button("Buscar actualizaciones", () => app.LookForUpdate(true));
+            var look = Ui.Search(() => app.LookForUpdate(true), "Buscar actualizaciones");
             look.IsEnabled = !app.Checking;
             look.Margin = new Thickness(0, 0, 8, 0);
             ver.Children.Add(look);

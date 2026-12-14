@@ -11,7 +11,7 @@ using System.Windows.Media;
 namespace PobOverlay
 {
     /// <summary>Pestaña Tienda: editor de los filtros de una búsqueda en la tienda oficial.</summary>
-    class TradeView
+    partial class TradeView
     {
         class Row { public Node N; public bool On = true; public string Min = "", Max = ""; }
         class Stat { public string Id, Label; public bool Minion; }
@@ -61,14 +61,14 @@ namespace PobOverlay
         Dictionary<string, double> weights;
         string weightsOwner;
 
-        public TradeView(App app, Action redraw, Action<string> go) { this.app = app; this.redraw = redraw; this.go = go; choices = new TradeChoices(app, redraw); }
+        public TradeView(App app, Action redraw, Action<string> go) { this.app = app; this.redraw = redraw; this.go = go; choices = new TradeChoices(app, redraw); saved = new SavedTrades(app, redraw); }
 
         /// <summary>Filtros de un item copiado o del que está puesto en el lugar.</summary>
         public async Task Load(string slot, string text, bool refresh = false)
         {
             this.slot = slot; this.text = text; guide = null;
             error = null; loading = true; seenState = app.StateVersion;
-            if (!refresh) { data = null; choices.SetSlot(slot); choices.Chosen = null; }
+            if (!refresh) { StopRank(); expanded = false; data = null; choices.SetSlot(slot); choices.Chosen = null; }
             refreshing = refresh;
             try
             {
@@ -184,6 +184,14 @@ namespace PobOverlay
                 if (!string.IsNullOrEmpty(slot)) { var b = Ui.Button("Ver mejoras para este lugar", () => OpenSlot(slot)); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(b); }
                 return;
             }
+            if (data == null) body.Children.Add(SmartShop());
+            else
+            {
+                var home = Ui.Button("‹  Equipo y prioridades", () => { data = null; slot = text = null; guide = null; redraw(); }, true);
+                home.HorizontalAlignment = HorizontalAlignment.Left;
+                body.Children.Add(home);
+            }
+            body.Children.Add(saved.Draw());
             var head = new StackPanel();
             if (data != null) ItemHeader(head); else SlotPicker(head);
             if (!string.IsNullOrEmpty(slot))
@@ -289,7 +297,12 @@ namespace PobOverlay
                 if (recentOpen)
                 {
                     foreach (var entry in app.RecentTrades)
-                        recent.Children.Add(MarketActions.Recent(app, entry.Name, entry.Query, entry.League));
+                    {
+                        var entryPanel = new StackPanel();
+                        entryPanel.Children.Add(MarketActions.Recent(app, entry.Name, entry.Query, entry.League));
+                        entryPanel.Children.Add(saved.Save(entry.Name, entry.Query, entry.League));
+                        recent.Children.Add(entryPanel);
+                    }
                 }
                 body.Children.Add(Ui.Card(recent));
             }
@@ -327,7 +340,7 @@ namespace PobOverlay
         }
 
         FrameworkElement Actions() => MarketActions.Row(app, () => Search(TradeTarget.Favorites),
-            () => Search(TradeTarget.Browser), !searching && (mode != "specific" || choices.Chosen != null));
+            () => Search(TradeTarget.Browser), !searching && (mode != "specific" || choices.Chosen != null), () => Search(TradeTarget.Saved));
 
         /// <summary>Después de pasar búsquedas, el juego las lee al volver a entrar con el personaje.</summary>
         public static Button Reload(App app) => MarketActions.Exit(app);
@@ -455,7 +468,13 @@ namespace PobOverlay
             foreach (var k in s["skills"].Where(k => k["enabled"].True))
             {
                 int index = k["index"].Int;
-                w.Children.Add(Ui.Chip(k["label"].Text, marked <= 1 && index == s["mainSkill"].Int, () => app.UseOnly(index)));
+                string label = k["label"].Text;
+                string gem = k["gems"].FirstOrDefault(g => !g["support"].True)?["name"].Text ?? label;
+                var pick = Ui.Chip("", marked <= 1 && index == s["mainSkill"].Int, () => app.UseOnly(index));
+                pick.Content = Icons.GemLabel(gem, label, 24);
+                pick.ToolTip = "Usar solo " + label;
+                System.Windows.Automation.AutomationProperties.SetName(pick, pick.ToolTip.ToString());
+                w.Children.Add(pick);
             }
             p.Children.Add(w);
         }
@@ -712,7 +731,7 @@ namespace PobOverlay
             }
             searching = true;
             redraw();
-            try { await app.RunTrade(cmd, a, league.Trim(), MarketName(), target); }
+            try { await app.RunTrade(cmd, a, league.Trim(), MarketName(), target, saved); }
             finally { searching = false; redraw(); }
         }
     }

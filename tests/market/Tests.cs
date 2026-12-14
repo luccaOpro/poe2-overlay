@@ -102,6 +102,20 @@ namespace PobOverlay
                     File.ReadAllBytes(Path.Combine(backup, ".pob-overlay", "favorites.json")).SequenceEqual(registryBytes),
                     "vacía todos los favoritos y guarda una copia exacta fuera del juego");
                 Ok(MarketSaves.ClearAll(dir, backups) == null, "vaciar un market vacío no genera otra copia");
+
+                MarketSaves.Add(dir, "PoB borrar", Search("PoB borrar"));
+                var one = MarketSaves.Mine(dir).First();
+                var exact = File.ReadAllBytes(one);
+                string oneBackup = MarketSaves.RemoveOne(dir, one, backups);
+                Ok(!File.Exists(one) && File.ReadAllBytes(Path.Combine(oneBackup, Path.GetFileName(one))).SequenceEqual(exact), "borra un favorito con copia exacta");
+                bool changedRejected = false;
+                MarketSaves.Add(dir, "PoB concurrencia", Search("PoB concurrencia"));
+                one = MarketSaves.Mine(dir).First();
+                File.WriteAllText(one, Search("PoB editado"));
+                try { MarketSaves.RemoveOne(dir, one, backups, exact); } catch (IOException) { changedRejected = true; }
+                Ok(changedRejected && File.Exists(one), "preserva un favorito modificado durante la confirmación");
+                oneBackup = MarketSaves.RemoveOne(dir, one, backups);
+                Ok(!File.Exists(one) && File.Exists(Path.Combine(oneBackup, Path.GetFileName(one))), "retira favorito manual con respaldo");
             }
             finally
             {

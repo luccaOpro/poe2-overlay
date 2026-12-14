@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.10.0";
+        public const string Version = "0.11.0";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -17,10 +17,11 @@ namespace PobOverlay
             body.Children.Add(title);
 
             var how = new StackPanel();
-            how.Children.Add(Ui.Title("Tu personaje al día", "Text"));
-            how.Children.Add(Line("\uE72C", "Mientras jugás con el panel cerrado, se actualiza cada 10 minutos el último personaje importado en PoB. Podés cambiar el intervalo o elegir Manual en Ajustes."));
-            how.Children.Add(Line("\uE701", "El encabezado muestra el estado de PoB. Si el enlace no responde, usamos una instancia temporal en segundo plano."));
-            how.Children.Add(Line("\uE77B", "Personaje reúne el daño, las defensas y la progresión. Personalizá los accesos de la barra lateral desde Ajustes."));
+            how.Children.Add(Ui.Title("Qué mejorar primero", "Text"));
+            how.Children.Add(Line("\uE721", "En Tienda, Analizar ordena diez lugares según el potencial estimado por PoB. La lupa abre la búsqueda."));
+            how.Children.Add(Line("\uE8FD", "En Comparados, anotá el precio de los objetos copiados para ver cuáles entran en tu presupuesto. Fijá hasta tres para probar el conjunto."));
+            how.Children.Add(Line("\uE74E", "Guardá búsquedas para otras sesiones o quitá un favorito del juego desde Tienda."));
+            how.Children.Add(Line("\uE736", "Desplegá el daño total, las pasivas y el equipo cuando necesites el detalle. El filtro de loot está en Ajustes."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary("Entendido", done);
