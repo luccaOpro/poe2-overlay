@@ -12,6 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Tests.cs" />
+    <Compile Include="../../src/SyncSchedule.cs" Link="SyncSchedule.cs" />
     <Compile Include="..\..\src\DockLayout.cs" Link="DockLayout.cs" />
     <Compile Include="..\..\src\Native.cs" Link="Native.cs" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />

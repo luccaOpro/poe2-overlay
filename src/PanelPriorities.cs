@@ -15,12 +15,31 @@ namespace PobOverlay
 
         void DrawPriorities(Node sum)
         {
+            var plan = new StackPanel();
+            var hasGuide = app.Settings.GuideFile != "";
+            var heading = Ui.Title("Progresión", "Text");
+            heading.VerticalAlignment = VerticalAlignment.Center;
+            plan.Children.Add(Ui.Row(heading, Ui.Button(hasGuide ? "Ver guía" : "Elegir guía", () => Select("Guía"), true)));
+            var steps = guide.Priorities().ToArray();
+            if (!hasGuide)
+                Under(plan, Ui.Text("Cargá una guía para ver las próximas mejoras.", "Soft", 12));
+            foreach (string step in steps)
+            {
+                int split = step.IndexOf("  ·  ", StringComparison.Ordinal);
+                if (split < 0) { Under(plan, Ui.Text(step)); continue; }
+                var entry = new StackPanel();
+                entry.Children.Add(Ui.Text(step.Substring(0, split), "Soft", 12, true));
+                entry.Children.Add(Ui.Text(step.Substring(split + 5), "Text", 13));
+                Under(plan, entry);
+            }
+            body.Children.Add(Ui.Card(plan));
+
             var gaps = Enumerable.Range(0, 4).Where(i => sum[resists[i]].Number < 75)
                 .OrderBy(i => sum[resists[i]].Number).ToArray();
             if (gaps.Length > 0)
             {
                 var box = new StackPanel();
-                box.Children.Add(Ui.Title("Reforzar resistencias"));
+                box.Children.Add(Ui.Title("Reforzar resistencias", "Text"));
                 var options = new WrapPanel();
                 foreach (int i in gaps)
                 {
@@ -48,10 +67,6 @@ namespace PobOverlay
                 }
                 body.Children.Add(Ui.Card(box, 6));
             }
-            var plan = new StackPanel();
-            plan.Children.Add(Ui.Row(Ui.Title("Progresión"), Ui.Button(app.Settings.GuideFile == "" ? "Elegir guía" : "Ver guía", () => Select("Guía"), true)));
-            foreach (string step in guide.Priorities()) Under(plan, Ui.Text(step, "Text", 12.5));
-            body.Children.Add(Ui.Card(plan, 6));
         }
 
         void TogglePair(Compared item)

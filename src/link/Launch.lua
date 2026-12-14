@@ -51,7 +51,11 @@ end
 local policy = "character-request-limit-poe2"
 local active, done -- el pedido en curso; done: ya se contestó uno
 local function answer(text)
-	write("respuesta." .. active.id, text)
+	local receipt = io.open(dir .. "/recibido." .. active.id, "rb")
+	if receipt then
+		receipt:close()
+		write("respuesta." .. active.id, text)
+	end
 	active, done = nil, true
 end
 
@@ -82,7 +86,7 @@ local function attempt(main)
 		-- la sesión pudo renovarse en el camino: se guarda como la guarda Path of Building
 		if api.authToken and api.authToken ~= main.lastToken then api:UpdateMain() end
 		if active ~= this or this.tries ~= try then return end -- llegó tarde: ya se contestó o se pidió de nuevo
-		if err == api.ERROR_NO_AUTH then answer("sesion")
+		if err and err == api.ERROR_NO_AUTH then answer("sesion")
 		elseif err == "Response code: 429" then answer("espera " .. math.max(1, (tonumber(body) or os.time()) - os.time()))
 		elseif err and try == 1 and (not err:find("^Response code") or err:find(" 5%d%d")) then this.retryAt = GetTime() + 1500 -- un corte: una vez más
 		elseif err then answer("error " .. tostring(err):gsub("%s+", " "))
@@ -96,22 +100,24 @@ local function guarded(main)
 	if not fine and active then answer("error " .. tostring(err):gsub("%s+", " ")) end
 end
 
-local frame, last, ready = launch.OnFrame, 0, false
+local frame, last = launch.OnFrame, 0
+local started, heartbeat, marker = GetTime(), nil, nil
 function launch:OnFrame()
 	frame(self)
-	if not dir or not self.main or not self.main.mode then return end
 	local now = GetTime()
-	if now - last < 250 then return end
+	if once and (done or (not active and now - started > 30000)) then Exit() return end
+	if not dir or not self.main or not self.main.mode then return end
+	if now >= last and now - last < 100 then return end
 	last = now
-	if not ready then
-		ready = true
-		if not once then
+	if not once and (not heartbeat or now < heartbeat or now - heartbeat >= 1500) then
+		if not marker then
 			local ffi = require("ffi")
 			pcall(ffi.cdef, "unsigned long GetCurrentProcessId();")
-			write("conectado", tostring(tonumber(ffi.C.GetCurrentProcessId())) .. "|2")
+			marker = tostring(tonumber(ffi.C.GetCurrentProcessId())) .. "|3"
 		end
+		write("conectado", marker)
+		heartbeat = now
 	end
-	if once and done then Exit() return end
 	if active then
 		if active.retryAt then
 			if now >= active.retryAt then guarded(self.main) end

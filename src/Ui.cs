@@ -19,13 +19,13 @@ namespace PobOverlay
         };
         static readonly string[] dark =
         {
-            "#33383F", "#ECEBE7", "#A3A7AD", "#0E1013", "#7FD39A", "#F08478", "#ECEBE7", "#8FA6E8", "#E3D27A", "#D99A5B",
+            "#414850", "#F2F2EF", "#BBC2CB", "#0E1013", "#7FD39A", "#F08478", "#ECEBE7", "#8FA6E8", "#E3D27A", "#D99A5B",
             "#E86A6E", "#6C9BF5", "#86D8F2", "#66D3B5", "#F08A52", "#7BBEF5", "#F0D255", "#D97BCE", "#CDBB9E", "#E77C74", "#84CC7E", "#86A5F5", "#CFAE80", "#84CC7E", "#AFCF82", "#F2BC55",
         };
         // Todos con contraste de al menos 4,5:1 sobre el fondo claro y sobre los bloques blancos.
         static readonly string[] light =
         {
-            "#CFCDC4", "#1B1C1E", "#5A5E64", "#F7F6F2", "#1F7A3F", "#B3362B", "#1B1C1E", "#3A54A8", "#7A6200", "#95500F",
+            "#BFC3C8", "#171B20", "#484F59", "#F7F6F2", "#1F7A3F", "#B3362B", "#1B1C1E", "#3A54A8", "#7A6200", "#95500F",
             "#B42A31", "#2B5BC4", "#0E6F8C", "#0B7A62", "#B8501A", "#1F6FB0", "#7F6A00", "#A2379A", "#6E5A38", "#B03A32", "#2E7A2A", "#3B54B8", "#7E5C1E", "#2E7A2A", "#4F7418", "#8F5E00",
         };
 
@@ -80,7 +80,7 @@ namespace PobOverlay
             var bg = Parse(light ? "#F7F6F2" : "#0E1013");
             var raised = Parse(light ? "#FFFFFF" : "#1A1D22");
             bg.A = (byte)Math.Round(255 * o);
-            raised.A = (byte)Math.Round(255 * Math.Min(1, o + (1 - o) * 0.55));
+            raised.A = (byte)Math.Round(255 * Math.Min(1, o + (1 - o) * 0.74));
             res["Bg"] = Brush(bg);
             res["Raised"] = Brush(raised);
             if (!res.Contains(typeof(ScrollBar)))
@@ -209,13 +209,17 @@ namespace PobOverlay
             var over = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
             over.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(hoverKey), "b"));
             t.Triggers.Add(over);
+            var pressed = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
+            pressed.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(hoverKey), "b"));
+            pressed.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("Good"), "b"));
+            t.Triggers.Add(pressed);
             // El foco del teclado se ve como un borde claro, además del fondo.
             var focus = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
             focus.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(hoverKey), "b"));
             focus.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("Text"), "b"));
             t.Triggers.Add(focus);
             var off = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
-            off.Setters.Add(new Setter(UIElement.OpacityProperty, 0.5, "b"));
+            off.Setters.Add(new Setter(UIElement.OpacityProperty, 0.5));
             t.Triggers.Add(off);
             return t;
         }

@@ -18,6 +18,8 @@ namespace PobOverlay
         public enum State { Closed, Connected, Separate }
 
         static readonly string dir = Path.Combine(Settings.Folder, "pob");
+        static readonly SemaphoreSlim imports = new SemaphoreSlim(1);
+        static int hiddenPid;
         /// <summary>Por qué no se pudo, para ofrecer el paso que sigue.</summary>
         public enum Why { Other, Login, NotListening }
         public class Failed : Exception { public readonly Why Why; public Failed(string m, Why why = Why.Other) : base(m) { Why = why; } }
@@ -35,17 +37,32 @@ namespace PobOverlay
 
         static string Exe(string pob) => Directory.GetFiles(pob, "Path*Building*.exe").FirstOrDefault() ?? throw new InvalidOperationException("No encontramos el programa de Path of Building.");
 
-        static Process[] Running(string pob) => Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Exe(pob)));
+        static Process[] Running(string pob)
+        {
+            var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Exe(pob)));
+            var hidden = Volatile.Read(ref hiddenPid);
+            return Array.FindAll(processes, p =>
+            {
+                if (p.Id != hidden) return true;
+                p.Dispose();
+                return false;
+            });
+        }
 
         static State StateOf(Process[] all)
         {
             if (all.Length == 0) return State.Closed;
             try
             {
-                var marker = File.ReadAllText(At("conectado")).Trim().Split('|');
-                if (marker.Length == 2 && marker[1] == "2" && int.TryParse(marker[0], out var id) && all.Any(p => p.Id == id)) return State.Connected;
+                var path = At("conectado");
+                var heartbeat = File.GetLastWriteTimeUtc(path);
+                var age = DateTime.UtcNow - heartbeat;
+                if (age.TotalSeconds > 6 || age.TotalSeconds < -2) return State.Separate;
+                var marker = Read(path)?.Trim().Split('|');
+                if (marker?.Length == 2 && marker[1] == "3" && int.TryParse(marker[0], out var id) &&
+                    all.Any(p => p.Id == id && p.StartTime.ToUniversalTime() <= heartbeat)) return State.Connected;
             }
-            catch (IOException) { }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException || e is Win32Exception) { }
             return State.Separate;
         }
 
@@ -53,6 +70,23 @@ namespace PobOverlay
         {
             var all = Running(pob);
             try { return StateOf(all); } finally { foreach (var p in all) p.Dispose(); }
+        }
+
+        static bool HasLegacyLink(string pob)
+        {
+            // Una ventana abierta con el enlace anterior todavía entiende el pedido.
+            // Su marcador no permite confirmar que siga atendiendo.
+            var path = At("conectado");
+            var marker = Read(path)?.Trim().Split('|');
+            if (marker?.Length != 2 || marker[1] != "2" || !int.TryParse(marker[0], out var id)) return false;
+            var all = Running(pob);
+            try
+            {
+                var written = File.GetLastWriteTimeUtc(path);
+                return all.Any(p => p.Id == id && p.StartTime.ToUniversalTime() <= written);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException || e is Win32Exception) { return false; }
+            finally { foreach (var p in all) p.Dispose(); }
         }
 
         /// <summary>Lo abre como siempre, con su ventana, y conectado.</summary>
@@ -124,14 +158,20 @@ namespace PobOverlay
         /// <summary>Importa el personaje. Vuelve cuando el archivo ya está; si no se pudo, avisa con una excepción.</summary>
         public static async Task<string> Import(string pob, string character, CancellationToken stop, Action usingHidden)
         {
-            var state = StateOf(pob);
-            if (state == State.Connected)
+            await imports.WaitAsync(stop);
+            try
             {
-                try { return await ImportOnce(pob, character, false, false, stop); }
-                catch (Failed e) when (e.Why == Why.NotListening) { }
+                var state = StateOf(pob);
+                if (state == State.Connected || state == State.Separate && HasLegacyLink(pob))
+                {
+                    try { return await ImportOnce(pob, character, false, false, stop); }
+                    catch (Failed e) when (e.Why == Why.NotListening) { }
+                }
+                stop.ThrowIfCancellationRequested();
+                usingHidden();
+                return await ImportOnce(pob, character, true, StateOf(pob) != State.Closed, stop);
             }
-            usingHidden();
-            return await ImportOnce(pob, character, true, state != State.Closed, stop);
+            finally { imports.Release(); }
         }
 
         static async Task<string> ImportOnce(string pob, string character, bool hidden, bool keepSession, CancellationToken stop)
@@ -150,21 +190,30 @@ namespace PobOverlay
                 File.WriteAllText(request + ".tmp", id + "|" + character);
                 File.Delete(request);
                 File.Move(request + ".tmp", request);
-                if (hidden) own = StartHidden(pob, requestDir, keepSession, out desktop);
+                if (hidden)
+                {
+                    own = StartHidden(pob, requestDir, keepSession, out desktop);
+                    Volatile.Write(ref hiddenPid, own.Id);
+                }
                 var waited = Stopwatch.StartNew();
+                TimeSpan? acceptedAt = null;
                 string r;
                 while ((r = Read(response)) == null)
                 {
-                    if (waited.Elapsed.TotalSeconds > (hidden ? 90 : 45) || own != null && own.HasExited && (r = Read(response)) == null)
+                    if (own != null && own.HasExited && (r = Read(response)) == null)
                         throw new Failed("Path of Building no contestó. Probá de nuevo.");
                     if (r != null) break;
-                    if (!hidden && waited.Elapsed.TotalSeconds > 5 && !File.Exists(received))
+                    if (!acceptedAt.HasValue && File.Exists(received)) acceptedAt = waited.Elapsed;
+                    if (acceptedAt.HasValue && (waited.Elapsed - acceptedAt.Value).TotalSeconds > 40 ||
+                        hidden && waited.Elapsed.TotalSeconds > 25 && !acceptedAt.HasValue)
+                        throw new Failed("Path of Building no contestó. Probá de nuevo.");
+                    if (!hidden && waited.Elapsed.TotalSeconds > 2.5 && !acceptedAt.HasValue)
                     {
                         // Si no llegó a tomar el pedido, lo retiramos antes de arrancar el otro proceso.
                         try { File.Delete(request); } catch (IOException) { await Task.Delay(150, stop); continue; }
                         if (!File.Exists(received)) throw new Failed("Path of Building no está respondiendo.", Why.NotListening);
                     }
-                    await Task.Delay(150, stop);
+                    await Task.Delay(100, stop);
                 }
                 if (r.StartsWith("ok\n", StringComparison.Ordinal))
                 {
@@ -189,8 +238,10 @@ namespace PobOverlay
                 {
                     // Se cierra solo; si se colgó, se cierra el que abrimos nosotros.
                     for (int i = 0; i < 5 && !stop.IsCancellationRequested && !own.HasExited; i++) await Task.Delay(100);
-                    try { if (!own.HasExited) own.Kill(); } catch (Exception e) when (e is InvalidOperationException || e is Win32Exception) { }
+                    try { if (!own.HasExited) { own.Kill(); own.WaitForExit(500); } }
+                    catch (Exception e) when (e is InvalidOperationException || e is Win32Exception) { }
                     own.Dispose();
+                    Volatile.Write(ref hiddenPid, 0);
                 }
                 if (desktop != IntPtr.Zero) CloseDesktop(desktop);
                 foreach (var f in new[] { request, request + ".tmp", received, received + ".tmp", response, response + ".tmp" })
@@ -241,10 +292,13 @@ namespace PobOverlay
             si.Size = Marshal.SizeOf(typeof(STARTUPINFO));
             if (!CreateProcessW(exe, "\"" + exe + "\" \"" + Script + "\"", IntPtr.Zero, IntPtr.Zero, false, 0x400, block, pob, ref si, out var pi)) throw new Win32Exception();
             // El identificador sigue abierto hasta tener el proceso, para que no se recicle.
-            var p = Process.GetProcessById(pi.Pid);
-            var keep = p.Handle;
-            CloseHandle(pi.Thread); CloseHandle(pi.Process);
-            return p;
+            try
+            {
+                var p = Process.GetProcessById(pi.Pid);
+                try { _ = p.Handle; return p; }
+                catch { p.Dispose(); throw; }
+            }
+            finally { CloseHandle(pi.Thread); CloseHandle(pi.Process); }
         }
     }
 }

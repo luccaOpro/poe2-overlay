@@ -12,6 +12,10 @@ namespace PobOverlay
     /// <summary>Solapa pegada al borde de la pantalla donde está el juego: muestra el nivel y abre o cierra el panel. Nunca toma el foco.</summary>
     class DockWindow : Window
     {
+        public static readonly (string Page, string Icon)[] Pages = new[] { (Page: "Personaje", Icon: "\uE77B"), (Page: "Tienda", Icon: "\uE7BF"),
+                (Page: "Items", Icon: "\uE8B7"), (Page: "Habilidades", Icon: "\uE945"), (Page: "Comparados", Icon: "\uE8FD"),
+                (Page: "Guía", Icon: "\uE736"), (Page: "Precios", Icon: "\uE8EC"), (Page: "Ajustes", Icon: "\uE713") };
+        readonly StackPanel shortcuts = new StackPanel();
         readonly TextBlock level = Ui.Text("–", "Text", 17, true);
         readonly Path mark = new Path { Data = Geometry.Parse("M7,2 L2,8 L7,14"), StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 10, Height = 16, Stretch = Stretch.None, HorizontalAlignment = HorizontalAlignment.Center, RenderTransformOrigin = new Point(0.5, 0.5) };
         readonly Border frame;
@@ -49,14 +53,7 @@ namespace PobOverlay
             var rule = Ui.Rule(3);
             rule.Width = 20;
             stack.Children.Add(rule);
-            foreach (var item in new[] { (Glyph: "\uE77B", Page: "Personaje"), (Glyph: "\uE7BF", Page: "Tienda") })
-            {
-                var shortcut = Ui.Icon(item.Glyph, item.Page, () => Navigate?.Invoke(item.Page));
-                shortcut.Width = shortcut.Height = 30;
-                shortcut.Focusable = false;
-                shortcut.HorizontalAlignment = HorizontalAlignment.Center;
-                stack.Children.Add(shortcut);
-            }
+            stack.Children.Add(shortcuts);
             stack.Children.Add(next);
             frame = Ui.Frame(stack).Res(Border.BackgroundProperty, "Raised"); // más firme que el panel: es chica y siempre se ve
             frame.Cursor = Cursors.Hand;
@@ -115,8 +112,28 @@ namespace PobOverlay
                 var cell = new Border { Child = icon, Background = Brushes.Transparent, Margin = new Thickness(0, 2, 0, 2), ToolTip = x.Name + (x.Support ? " (soporte)" : "") + ", nivel " + x.From };
                 next.Children.Add(cell);
             }
-            WantedHeight = Ui.DockHeight + next.Children.Count * IconStep;
+            ResizeDock();
+        }
+
+        void ResizeDock()
+        {
+            WantedHeight = Ui.DockHeight + (shortcuts.Children.Count - 2) * 30 + next.Children.Count * IconStep;
             Height = WantedHeight;
+        }
+
+        public void SetShortcuts(List<string> enabled)
+        {
+            shortcuts.Children.Clear();
+            foreach (var item in Pages)
+            {
+                if (!enabled.Contains(item.Page)) continue;
+                var button = Ui.Icon(item.Icon, item.Page, () => Navigate?.Invoke(item.Page));
+                button.Width = button.Height = 30;
+                button.Focusable = false;
+                button.HorizontalAlignment = HorizontalAlignment.Center;
+                shortcuts.Children.Add(button);
+            }
+            ResizeDock();
         }
 
         public void SetLevel(int n) => level.Text = n > 0 ? n.ToString() : "–";

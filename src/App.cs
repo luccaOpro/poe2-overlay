@@ -37,7 +37,7 @@ namespace PobOverlay
         public double Dps, Ehp, Score;
     }
 
-    class App : Application
+    partial class App : Application
     {
         public Settings Settings { get; } = Settings.Load();
         public Engine Engine { get; }
@@ -103,6 +103,8 @@ namespace PobOverlay
             compare = new CompareWindow();
             panel = new PanelWindow(this);
             dock = new DockWindow();
+            dock.SetShortcuts(Settings.Shortcuts);
+            sync.Schedule(DateTime.UtcNow, Settings.SyncMinutes);
             if (shots != null) { RunShots(); return; }
             messages = new HwndSource(new HwndSourceParameters("PobOverlayMessages") { ParentWindow = new IntPtr(-3), Width = 0, Height = 0, WindowStyle = 0 });
             messages.AddHook(OnMessage);
@@ -124,6 +126,7 @@ namespace PobOverlay
             reloadSoon.Tick += (s, x) => { reloadSoon.Stop(); if (!Importing && (Engine.Running || panel.IsVisible || Native.GameRunning())) Reload(); };
             gameCheck.Tick += (s, x) =>
             {
+                CheckSync();
                 if (Engine.Running && !Importing && !panel.IsVisible && !anyWindow && !Native.GameRunning()) { Engine.Stop(); InvalidateState(); }
             };
             gameCheck.Start();
@@ -438,7 +441,7 @@ namespace PobOverlay
             {
                 var pob = Settings.FindPob();
                 var now = pob == null ? (PobLink.State?)null : await Task.Run(() => PobLink.StateOf(pob));
-                if (now != Pob) { Pob = now; panel.Redraw(); }
+                if (now != Pob) { Pob = now; panel.UpdateConnection(); }
             }
             catch (Exception e) { Log.Write("estado de PoB: " + e.Message); }
             finally { looking = false; }
@@ -449,9 +452,12 @@ namespace PobOverlay
         public void CancelImport() => cancel?.Cancel();
 
         /// <summary>Trae el personaje de ahora con Path of Building y pone al día lo que depende de él. Si hace falta conectarlo, también lo hace.</summary>
-        public async void Import()
+        public void Import() => StartImport(false);
+
+        async void StartImport(bool automatic)
         {
             if (Importing) return;
+            hiddenImport = false;
             using var attempt = new CancellationTokenSource();
             cancel = attempt;
             Note("Importando…", true, 0.05);
@@ -462,7 +468,8 @@ namespace PobOverlay
                 var name = Json.Read(text)["character"]["name"].Text;
                 if (string.IsNullOrWhiteSpace(name)) throw new PobLink.Failed("Importá tu personaje desde Path of Building, en Import/Export.", PobLink.Why.Login);
                 Note("Importando a " + name + "…", true, 0.15);
-                var work = PobLink.Import(pob, name, attempt.Token, () => Note("Importando a " + name + " con Path of Building en segundo plano…", true, 0.25));
+                if (automatic && name != owner) { Reload(); throw new OperationCanceledException(); }
+                var work = PobLink.Import(pob, name, attempt.Token, () => { hiddenImport = true; Note("Importando a " + name + " en segundo plano…", true, 0.25); });
                 for (int i = 1; !work.IsCompleted; i++)
                 {
                     await Task.WhenAny(work, Task.Delay(500));
@@ -473,13 +480,21 @@ namespace PobOverlay
                 attempt.Token.ThrowIfCancellationRequested();
                 cancel = null;
                 var when = DateTime.Now;
+                if (automatic && (Settings.Source != "" || name != owner || Settings.SyncMinutes == 0))
+                    throw new OperationCanceledException();
                 Settings.CacheCharacter(fresh, when);
+                if (automatic && fresh == loaded && State != null && Engine.Running)
+                {
+                    SourceNote = $"{name}, verificado el {when:d/M} a las {when:HH:mm}";
+                    Note("Sin cambios · " + when.ToString("HH:mm"), false, 1);
+                    return;
+                }
                 Note("Calculando…", true, 0.75);
                 reloadSoon.Stop();
                 await LoadFreshBuild(fresh, when);
                 StateChanged();
                 var at = "Actualizado a las " + DateTime.Now.ToString("HH:mm") + ".";
-                bool market = await panel.RefreshMarket((i, n) => Note("Personaje listo. Pasando la guía al market, " + i + " de " + n + "…", true, 0.8 + 0.2 * i / n));
+                bool market = !automatic && await panel.RefreshMarket((i, n) => Note("Personaje listo. Pasando la guía al market, " + i + " de " + n + "…", true, 0.8 + 0.2 * i / n));
                 Note(at + (market ? " Falta recargar el market." : ""), false, 1, market ? NextStep.ReloadMarket : NextStep.None);
             }
             catch (OperationCanceledException) { Note("Cancelado.", false); }
@@ -489,7 +504,13 @@ namespace PobOverlay
                 var why = (e as PobLink.Failed)?.Why ?? PobLink.Why.Other;
                 Note(e.Message, false, 0, why == PobLink.Why.Login ? NextStep.Login : why == PobLink.Why.NotListening ? NextStep.Connect : NextStep.None, true);
             }
-            LookAtPob();
+            finally
+            {
+                hiddenImport = false;
+                sync.Schedule(DateTime.UtcNow, Settings.SyncMinutes, ImportFailed, ImportNext == NextStep.Login);
+                LookAtPob();
+                panel.UpdateConnection();
+            }
         }
 
         /// <summary>Lo cierra como con su cruz y lo vuelve a abrir desde acá. Si venís del juego, queda minimizado.</summary>
@@ -706,6 +727,7 @@ namespace PobOverlay
         public void Quit()
         {
             Quitting = true;
+            CancelImport();
             dock.Close();
             tray.Visible = false;
             tray.Dispose();

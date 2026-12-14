@@ -8,6 +8,8 @@ namespace PobOverlay
     public class Settings
     {
         public string Theme { get; set; } = "dark";
+        public int SyncMinutes { get; set; } = 10;
+        public List<string> Shortcuts { get; set; } = new List<string> { "Personaje", "Tienda" };
         public string PanelKey { get; set; } = "Alt+B";
         public bool CompactCompare { get; set; }
         public bool CompactPanel { get; set; }
@@ -66,6 +68,8 @@ namespace PobOverlay
             s.FullDpsSkills = s.FullDpsSkills ?? new Dictionary<string, List<string>>();
             s.Acts = s.Acts ?? new Dictionary<string, int>();
             s.TradeWeights = s.TradeWeights ?? new Dictionary<string, Dictionary<string, double>>();
+            s.SyncMinutes = SyncSchedule.Interval(s.SyncMinutes);
+            if (s.Shortcuts == null) s.Shortcuts = new List<string> { "Personaje", "Tienda" };
             s.Opacity = Math.Max(50, Math.Min(100, s.Opacity));
             if (s.DockSide != "left") s.DockSide = "right";
             s.DockAt = DockMath.Clamp(s.DockAt);

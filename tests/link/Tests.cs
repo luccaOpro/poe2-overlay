@@ -42,11 +42,21 @@ namespace PobOverlay
             try
             {
                 var marker = Path.Combine(dir, "conectado");
-                File.WriteAllText(marker, Process.GetCurrentProcess().Id + "|2");
-                Check(PobLink.StateOf(root) == PobLink.State.Connected, "protocolo actual");
+                void Pulse() => File.WriteAllText(marker, Process.GetCurrentProcess().Id + "|3");
                 bool hidden = false;
                 Task<string> Import() => PobLink.Import(root, "Demo", CancellationToken.None, () => hidden = true);
+                File.WriteAllText(marker, Process.GetCurrentProcess().Id + "|2");
+                Check(PobLink.StateOf(root) == PobLink.State.Separate, "un marcador sin pulso no indica conexión");
                 var call = Import();
+                await Reply(dir, Body("Demo"));
+                Check((await call).Contains("Demo") && !hidden, "una ventana abierta con el enlace anterior puede importar");
+                Pulse();
+                Check(PobLink.StateOf(root) == PobLink.State.Connected, "pulso vigente del proceso visible");
+                File.SetLastWriteTimeUtc(marker, DateTime.UtcNow.AddSeconds(-10));
+                Check(PobLink.StateOf(root) == PobLink.State.Separate, "pulso vencido tras inactividad");
+                Pulse();
+                Check(PobLink.StateOf(root) == PobLink.State.Connected, "un pulso nuevo restaura el enlace");
+                call = Import();
                 await Reply(dir, Body("Demo"));
                 Check((await call).Contains("Demo") && !hidden, "respuesta de la ventana visible");
                 foreach (string bad in new[] { Body("Otro"), "ok\n{}", "ok\n{\"character\":{\"name\":\"Demo\"}}", "sesion" })
@@ -57,12 +67,23 @@ namespace PobOverlay
                     try { await call; } catch (PobLink.Failed) { failed = true; }
                     Check(failed && !hidden, "rechaza respuesta inválida sin duplicar");
                 }
+                Pulse();
+                call = Import();
+                var second = Import();
+                await Reply(dir, Body("Demo"));
+                await call;
+                await Reply(dir, Body("Demo"));
+                Check((await second).Contains("Demo") && !hidden, "las importaciones concurrentes conservan sus pedidos");
                 using (var cancel = new CancellationTokenSource(120))
                 {
                     try { await PobLink.Import(root, "Demo", cancel.Token, () => hidden = true); throw new Exception(); }
                     catch (OperationCanceledException) { Check(!File.Exists(Path.Combine(dir, "pedido")), "cancelación limpia"); }
                 }
-                Check((await Import()).Contains("Demo") && hidden && !File.Exists(Path.Combine(dir, "pedido")), "reconexión tras inactividad");
+                Pulse();
+                Check((await Import()).Contains("Demo") && hidden && !File.Exists(Path.Combine(dir, "pedido")), "recuperación sin acuse de la ventana visible");
+                hidden = false;
+                File.SetLastWriteTimeUtc(marker, DateTime.UtcNow.AddSeconds(-10));
+                Check((await Import()).Contains("Demo") && hidden, "recuperación con pulso vencido");
                 hidden = false;
                 File.Delete(marker);
                 Check((await Import()).Contains("Demo") && hidden, "ventana separada");

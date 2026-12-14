@@ -35,6 +35,7 @@ namespace PobOverlay
         readonly Grid nav = new Grid { Margin = new Thickness(10, 0, 10, 8) };
         readonly TextBlock status = Ui.Text("", "Soft", 12);
         readonly Button reattach, refresh;
+        readonly TextBlock refreshConnection = Ui.Text("", "Soft", 11, true);
         readonly Border importBar = new Border { Height = 3, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(1.5) }.Res(Border.BackgroundProperty, "Good");
         readonly DispatcherTimer look = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(3) };
         bool news;
@@ -78,7 +79,16 @@ namespace PobOverlay
             head.Children.Add(reattach);
             DockPanel.SetDock(refresh = Ui.Icon("\uE72C", "Actualizar mi personaje", app.Import), Dock.Right);
             head.Children.Add(refresh);
+            refreshConnection.Margin = new Thickness(8, 0, 8, 0);
+            refreshConnection.VerticalAlignment = VerticalAlignment.Center;
+            refreshConnection.MaxWidth = 158;
+            refreshConnection.TextWrapping = TextWrapping.NoWrap;
+            refreshConnection.TextTrimming = TextTrimming.CharacterEllipsis;
+            DockPanel.SetDock(refreshConnection, Dock.Right);
+            head.Children.Add(refreshConnection);
             var title = Ui.Text("Path of Building", "Text", 14, true);
+            title.TextWrapping = TextWrapping.NoWrap;
+            title.TextTrimming = TextTrimming.CharacterEllipsis;
             title.VerticalAlignment = VerticalAlignment.Center;
             head.Children.Add(title);
             var drag = new Border { Child = head, Background = Brushes.Transparent };
@@ -236,9 +246,23 @@ namespace PobOverlay
         /// <summary>Solo para las capturas de desarrollo: arma el filtro de loot en otra ruta, sin tocar la carpeta del juego.</summary>
         public Task<FilterResult> MakeFilter(string file) => guide.MakeFilter(file, null);
 
+        public void UpdateConnection()
+        {
+            void Apply(TextBlock indicator)
+            {
+                if (indicator == null) return;
+                indicator.Text = app.ConnectionLabel;
+                indicator.ToolTip = app.ConnectionTip;
+                indicator.Res(TextBlock.ForegroundProperty, app.ConnectionColor);
+            }
+            Apply(refreshConnection);
+            refresh.ToolTip = "Actualizar mi personaje · " + app.ConnectionLabel;
+        }
+
         void Draw()
         {
             Icons.Scale = Dpi;
+            if (!tabs.Contains(tab)) tab = "Personaje";
             nav.Children.Clear();
             var shown = tabs;
             for (int i = 0; i < shown.Length; i++)
@@ -250,6 +274,7 @@ namespace PobOverlay
                 b.MinHeight = 30;
                 b.ToolTip = name;
                 System.Windows.Automation.AutomationProperties.SetName(b, "Ir a " + name);
+                System.Windows.Automation.AutomationProperties.SetHelpText(b, name == tab && !news ? "Pestaña actual" : "");
                 if (name == tab && !news)
                 {
                     b.FontWeight = FontWeights.SemiBold;
@@ -260,11 +285,11 @@ namespace PobOverlay
                 nav.Children.Add(b);
             }
             body.Children.Clear();
+            UpdateConnection();
             refresh.IsEnabled = !app.Importing; refresh.Visibility = app.Settings.Source == "" ? Visibility.Visible : Visibility.Collapsed;
             if (news) { News.Draw(body, () => { NewsRead(); tab = "Personaje"; scroll.ScrollToTop(); Draw(); }); return; }
             DrawUpdate();
             if (tab != "Precios") prices.Leave();
-            if (tab == "Precios" && !app.Settings.Prices) tab = "Personaje";
             if (tab == "Precios") { prices.Draw(body); return; }
             if (tab == "Ajustes") { DrawSettings(); return; }
             if (tab == "Comparados") { DrawHistory(); return; }
@@ -327,9 +352,6 @@ namespace PobOverlay
                 p.Children.Add(new Border { Child = importBar, Width = BarWidth, Height = 3, CornerRadius = new CornerRadius(1.5), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) }.Res(Border.BackgroundProperty, "Line"));
             }
             if (app.ImportNote != "") Under(p, Ui.Text(app.ImportNote, app.ImportFailed ? "Bad" : "Text", 12));
-            else if (app.Pob == PobLink.State.Connected) Under(p, Ui.Dot("Good", "Path of Building conectado"));
-            else if (app.Pob == PobLink.State.Closed) Under(p, Ui.Dot("Soft", "Path of Building cerrado: tarda unos 15 segundos"));
-            else if (apart) Under(p, Ui.Dot("Soft", "PoB abierto por separado · se actualizará en segundo plano"));
             return p;
         }
 
@@ -353,35 +375,45 @@ namespace PobOverlay
             System.Windows.Automation.AutomationProperties.SetName(levelBadge, "Nivel " + level);
             DockPanel.SetDock(levelBadge, Dock.Right);
             identity.Children.Add(levelBadge);
-            var characterName = Ui.Text(asc != "" && asc != "None" ? asc : s["class"].Text, "Text", 17, true);
+            var characterName = Ui.Text(asc != "" && asc != "None" ? asc : s["class"].Text, "Text", 22, true);
+            characterName.TextWrapping = TextWrapping.NoWrap;
             characterName.TextTrimming = TextTrimming.CharacterEllipsis;
             characterName.VerticalAlignment = VerticalAlignment.Center;
             identity.Children.Add(characterName);
             title.Children.Add(identity);
+            if (app.Settings.Source == "")
+            {
+                var minutes = app.Settings.SyncMinutes;
+                var cadence = Ui.Text(minutes == 0 ? "Actualización manual" : "Actualización automática · " + minutes + " min", "Soft", 12);
+                cadence.ToolTip = "Se configura en Ajustes. Solo se ejecuta mientras jugás con el panel cerrado.";
+                title.Children.Add(cadence);
+            }
             var sum = s["summary"];
             var kind = DpsKind(sum);
             var main = s["skills"].FirstOrDefault(k => k["index"].Int == s["mainSkill"].Int);
-            title.Children.Add(Ui.Text(kind == "total" ? "Daño de las habilidades que elegiste sumar" : "Daño calculado con: " + (main?["label"].Text ?? "ninguna habilidad"), "Soft"));
             if (!string.IsNullOrEmpty(app.SourceNote)) Under(title, Ui.Text(app.SourceNote, "Soft", 12));
             if (app.Settings.Source == "") title.Children.Add(ImportRow());
             body.Children.Add(Ui.Card(title));
             foreach (var w in s["warnings"]) { var t = Ui.Text(w.Text, "Bad", 12); t.Margin = new Thickness(0, 4, 0, 0); body.Children.Add(t); }
 
-            var figures = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+            var figures = new Grid { Margin = new Thickness(0, 3, 0, 0) };
             figures.ColumnDefinitions.Add(new ColumnDefinition());
             figures.ColumnDefinitions.Add(new ColumnDefinition());
-            var dpsLabel = kind == "minion" ? "Daño por segundo del esbirro" : kind == "total" ? "Daño total" : "Daño por segundo";
-            figures.Children.Add(Figure(dpsLabel, N(sum["dps"].Number), 0));
-            figures.Children.Add(Figure("Vida efectiva", N(sum["ehp"].Number), 1));
+            var dpsLabel = kind == "minion" ? "DPS del esbirro" : kind == "total" ? "DPS total" : "Daño por segundo";
+            var dpsSource = kind == "total" ? "Habilidades seleccionadas" : main?["label"].Text ?? "Sin habilidad principal";
+            figures.Children.Add(Figure(dpsLabel, N(sum["dps"].Number), dpsSource, "Good", 0));
+            figures.Children.Add(Figure("Vida efectiva", N(sum["ehp"].Number), "Aguante estimado por PoB", "Text", 1));
             body.Children.Add(figures);
-            if ((sum["dps"].Number ?? 0) == 0) body.Children.Add(Ui.Text("No hace daño por sí sola. Elegí otra en Habilidades.", "Soft"));
+            if ((sum["dps"].Number ?? 0) == 0) body.Children.Add(Ui.Row(
+                Ui.Text("No hay daño calculado.", "Soft"), Ui.Button("Ver habilidades", () => Select("Habilidades"), true)));
 
+            body.Children.Add(Ui.Title("Resistencias"));
             var cells = new UniformGrid { Columns = 4, Margin = new Thickness(-3, 0, -3, 5) };
             for (int i = 0; i < 4; i++) cells.Children.Add(ResistCell(resistNames[i], resistKeys[i], sum[resists[i]].Number));
             body.Children.Add(cells);
             if (Compact) return;
-            DrawPriorities(sum);
             DrawAct(s["act"]);
+            DrawPriorities(sum);
 
             var rows = s["stats"].Where(x => !IsResist(x["label"].Text) && x["label"].Text != "Effective Hit Pool").ToList();
             var minion = rows.Where(x => x["section"].Text == "minion").ToList();
@@ -413,11 +445,16 @@ namespace PobOverlay
 
         static bool IsResist(string label) => label == "Fire Resistance" || label == "Cold Resistance" || label == "Lightning Resistance" || label == "Chaos Resistance";
 
-        static UIElement Figure(string label, string value, int column)
+        static UIElement Figure(string label, string value, string detail, string color, int column)
         {
             var p = new StackPanel { Margin = new Thickness(column == 0 ? 0 : 6, 0, column == 0 ? 6 : 0, 0) };
             p.Children.Add(Ui.Text(label, "Soft", 12));
-            p.Children.Add(Ui.Text(value, "Text", 26, true));
+            p.Children.Add(Ui.Text(value, color, 26, true));
+            var caption = Ui.Text(detail, "Soft", 11);
+            caption.TextWrapping = TextWrapping.NoWrap;
+            caption.TextTrimming = TextTrimming.CharacterEllipsis;
+            caption.ToolTip = detail;
+            p.Children.Add(caption);
             var c = Ui.Card(p, 8);
             Grid.SetColumn(c, column);
             c.Margin = new Thickness(column == 0 ? 0 : 3, 0, column == 0 ? 3 : 0, 8);
@@ -651,6 +688,7 @@ namespace PobOverlay
             density.Children.Add(Ui.Chip("Completo", !c.CompactPanel, () => { c.CompactPanel = false; c.Save(); Draw(); }));
             density.Children.Add(Ui.Chip("Compacto", c.CompactPanel, () => { c.CompactPanel = true; c.Save(); Draw(); }));
             body.Children.Add(density);
+            body.Children.Add(app.SyncSettings());
             Label("Personaje", null);
             var builds = Settings.Builds();
             int current = Array.FindIndex(builds, f => f.FullName == c.Source);

@@ -15,6 +15,21 @@ namespace PobOverlay
 
         static int Main()
         {
+            var sync = new SyncSchedule();
+            var now = DateTime.UtcNow;
+            sync.Schedule(now, 10);
+            Ok(!sync.Ready(now.AddMinutes(9), 10, true, false), "espera el intervalo");
+            Ok(sync.Ready(now.AddMinutes(10), 10, true, false), "actualiza al vencer");
+            Ok(!sync.Ready(now.AddHours(1), 0, true, false), "manual");
+            Ok(!sync.Ready(now.AddHours(1), 10, false, false), "juego inactivo");
+            Ok(!sync.Ready(now.AddHours(1), 10, true, true), "sin superposición");
+            sync.Schedule(now, 10, error: true);
+            Ok(sync.Due == now.AddMinutes(20), "espacia los reintentos");
+            sync.Schedule(now, 10, error: true, login: true);
+            Ok(!sync.Ready(now.AddDays(1), 10, true, false), "espera al usuario si falta acceso");
+            sync.Schedule(now, 5);
+            Ok(sync.Ready(now.AddMinutes(5), 5, true, false), "se reanuda tras importar");
+            Ok(SyncSchedule.Interval(-1) == 10 && SyncSchedule.Interval(0) == 0, "valida preferencia");
             // monitor, tamaño de la solapa y del panel (ya en píxeles físicos)
             var screens = new[]
             {
