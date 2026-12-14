@@ -412,7 +412,7 @@ namespace PobOverlay
                         }
                     if (!any) card.Children.Add(Ui.Text("Sin propiedades.", "Soft"));
                     var w = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-                    var shop = Ui.Button("Buscar en la tienda", () => OpenTrade(slot, null));
+                    var shop = Ui.Button("Buscar", () => OpenTrade(slot, null));
                     shop.Margin = new Thickness(0, 0, 8, 4);
                     w.Children.Add(shop);
                     if (AdviceView.HasRunes(slot)) w.Children.Add(Tip(slot, "Runas", "runes"));
@@ -517,7 +517,7 @@ namespace PobOverlay
                 p.Children.Add(Ui.Row(Ui.Text("Daño"), Delta(h.Dps)));
                 p.Children.Add(Ui.Row(Ui.Text("Vida efectiva"), Delta(h.Ehp)));
                 var w = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-                var buy = Ui.Button("Buscar en la tienda", () => OpenTrade(h.Slot, h.Text));
+                var buy = Ui.Button("Buscar", () => OpenTrade(h.Slot, h.Text));
                 buy.Margin = new Thickness(0, 0, 8, 0);
                 w.Children.Add(buy);
                 w.Children.Add(Ui.Button("Quitar", () => { app.History.Remove(h); Draw(); }, true));

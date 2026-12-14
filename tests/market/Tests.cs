@@ -30,6 +30,20 @@ namespace PobOverlay
                 Ok(File.ReadAllBytes(At(1))[0] == '{', "sin BOM");
                 MarketSaves.Clear(dir);
                 Ok(Directory.GetFiles(dir).Length == 4 && File.ReadAllText(At(0)) == mine, "quitar saca solo los nuestros");
+                for (int i = 0; i < 14; i++) MarketSaves.Add(dir, "PoB Casco " + i, Search("PoB Casco " + i));
+                MarketSaves.Add(dir, "PoB Buscar Arma", Search("PoB Buscar Arma"));
+                MarketSaves.Add(dir, "PoB Buscar Arma", Search("PoB Buscar Arma"));
+                Ok(Directory.GetFiles(dir).Length == 19, "repetir una búsqueda reemplaza la anterior");
+                MarketSaves.Add(dir, "PoB Buscar Botas", Search("PoB Buscar Botas"));
+                MarketSaves.Add(dir, "PoB Buscar Anillo", Search("PoB Buscar Anillo"));
+                string all = string.Join(" ", Directory.GetFiles(dir).Select(File.ReadAllText));
+                Ok(Directory.GetFiles(dir).Length == 20 && all.Contains("Anillo") && all.Contains("Botas") && !all.Contains("Buscar Arma") && all.Contains("PoB Casco 13"), "lleno: sale la búsqueda nuestra más vieja");
+                Ok(MarketSaves.Write(dir, new[] { Search("PoB Guantes") }) == 1 && Directory.GetFiles(dir).Length == 7 && File.ReadAllText(At(0)) == mine, "pasar la guía deja las búsquedas sueltas y lo del jugador");
+                var w = Json.Read(MarketSaves.FromQuery("{\"stats\":[{\"type\":\"and\",\"filters\":[]},{\"type\":\"weight\",\"value\":{\"min\":0},\"filters\":[{\"id\":\"a\",\"value\":{\"weight\":5.25}}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}}}}", "PoB Buscar X"));
+                var group = w["query"]["stats"].First();
+                Ok(w["query"]["stats"].Count == 1 && group["filters"].First()["value"]["weight"].Number == 5.25 && group["filters"].First()["disabled"].Exists && w["sort"]["statgroup.0"].Text == "desc" && w["query"]["filters"]["type_filters"]["filters"]["rarity"]["disabled"].Exists, "con pesos: ordena por la suma y saca los grupos vacíos");
+                var s = Json.Read(MarketSaves.FromQuery("{\"type\":\"Ruby Ring\",\"stats\":[{\"type\":\"and\",\"filters\":[]}]}", "PoB Buscar X"));
+                Ok(s["query"]["stats"].Count == 1 && s["sort"]["price"].Text == "asc" && s["query"]["type"].Text == "Ruby Ring", "sin pesos: ordena por precio");
                 Ok(MarketSaves.NameFor("Cinturón", "Fine Belt") == "PoB Cinturon: Fine Belt", "nombre sin tildes");
                 Ok(MarketSaves.NameFor("Arma", new string('x', 90)).Length == MarketSaves.MaxName, "nombre corto");
             }

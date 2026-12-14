@@ -296,11 +296,30 @@ namespace PobOverlay
 
         UIElement Open()
         {
-            var b = Ui.Primary("Abrir en la tienda", Search);
-            b.IsEnabled = !searching && (mode != "specific" || choices.Chosen != null);
-            b.Margin = new Thickness(0, 8, 0, 0);
-            b.HorizontalAlignment = HorizontalAlignment.Left;
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            var b = Ui.Primary("Pasar al market", () => Search(true));
+            var web = Ui.Icon("\uE774", "Abrir en la web", () => Search(false));
+            b.IsEnabled = web.IsEnabled = !searching && (mode != "specific" || choices.Chosen != null);
+            b.Margin = new Thickness(0, 0, 8, 0);
+            row.Children.Add(b);
+            row.Children.Add(Reload(app));
+            row.Children.Add(web);
+            return row;
+        }
+
+        /// <summary>Después de pasar búsquedas, el juego las lee al volver a entrar con el personaje.</summary>
+        public static Button Reload(App app)
+        {
+            var b = Ui.Button("Recargar market", app.ReloadMarket);
+            b.ToolTip = "Escribe /exit en el chat del juego. Después entrá de nuevo con tu personaje. No guardes favoritos antes: el juego pisaría los nuevos.";
+            b.Margin = new Thickness(0, 0, 8, 0);
             return b;
+        }
+
+        string MarketName()
+        {
+            var what = mode == "upgrades" ? "mejoras" : choices.Chosen?.Name ?? (data != null ? data["item"]["name"].Text : "");
+            return MarketSaves.NameFor(MarketSaves.SearchPrefix.Substring(MarketSaves.Prefix.Length) + Names.Slot(slot), what);
         }
 
         static TextBlock Label(string s) { var t = Ui.Text(s, "Soft", 12); t.Margin = new Thickness(0, 8, 0, 3); return t; }
@@ -601,7 +620,7 @@ namespace PobOverlay
             a[key] = integer ? (object)(int)n.Value : n.Value;
         }
 
-        async void Search()
+        async void Search(bool market)
         {
             var c = app.Settings;
             c.Save();
@@ -658,7 +677,7 @@ namespace PobOverlay
             }
             searching = true;
             redraw();
-            await app.RunTrade(cmd, a, league.Trim());
+            await app.RunTrade(cmd, a, league.Trim(), market ? MarketName() : null);
             searching = false;
             redraw();
         }

@@ -466,11 +466,27 @@ namespace PobOverlay
             StateChanged();
         }
 
-        public async Task RunTrade(string cmd, Dictionary<string, object> args, string leagueOverride)
+        /// <summary>Un clic, un "/exit": al volver a entrar con el personaje, el juego lee los favoritos nuevos.</summary>
+        public async void ReloadMarket()
+        {
+            try { await GameChat.Exit(gameWindow); panel.Status("Entrá de nuevo con tu personaje."); }
+            catch (Exception e) { Log.Write("recargar: " + e.Message); panel.Status(e.Message); }
+        }
+
+        /// <summary>Manda la búsqueda al market del juego (con nombre) o la abre en la web (sin nombre).</summary>
+        public async Task RunTrade(string cmd, Dictionary<string, object> args, string leagueOverride, string market)
         {
             panel.Status("Armando la búsqueda…");
             try
             {
+                if (market != null)
+                {
+                    if (!System.IO.Directory.Exists(LootView.GameFolder)) throw new System.IO.IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
+                    var query = (await Engine.Call(cmd, args))["query"].Text;
+                    MarketSaves.Add(MarketSaves.Folder, market, MarketSaves.FromQuery(query, market));
+                    panel.Status("Lista en favoritos: " + market + ". Falta recargar.");
+                    return;
+                }
                 var league = leagueOverride != "" ? leagueOverride : League;
                 Trade.Open((await Engine.Call(cmd, args))["query"].Text, league);
                 panel.Status("Búsqueda abierta en el navegador, liga " + league + ".");

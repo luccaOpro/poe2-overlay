@@ -282,7 +282,7 @@ namespace PobOverlay
                     else line.Children.Add(Ui.Text("nada", "Bad", 12));
                     row.Children.Add(line);
                     var go = new WrapPanel { Margin = new Thickness(10, 4, 0, 0) };
-                    var search = Ui.Button("Buscar en la tienda", () => { var _ = trade(Args(s), false); });
+                    var search = Ui.Button("Buscar", () => { var _ = trade(Args(s), false); });
                     search.Margin = new Thickness(0, 0, 6, 0);
                     go.Children.Add(search);
                     if (target != "") go.Children.Add(Ui.Icon("\uE8C8", "Copiar el nombre, para pegarlo en el market", () => Copy(target)));
@@ -306,12 +306,12 @@ namespace PobOverlay
             var go = Ui.Button("Pasar al market", () => SaveMarket(slots));
             go.ToolTip = "Guarda estas piezas como favoritos del market del juego";
             go.IsEnabled = !marketBusy;
+            go.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(go);
+            row.Children.Add(TradeView.Reload(app));
             if (MarketSaves.Mine(MarketSaves.Folder).Count > 0)
             {
-                var clear = Ui.Icon("\uE74D", "Sacarlas del market", ClearMarket);
-                clear.Margin = new Thickness(6, 0, 0, 0);
-                row.Children.Add(clear);
+                row.Children.Add(Ui.Icon("\uE74D", "Sacar del market lo que pasó la app", ClearMarket));
             }
             p.Children.Add(row);
             if (marketNote != "") { var t = Ui.Text(marketNote, "Text", 12); t.Margin = new Thickness(0, 4, 0, 0); p.Children.Add(t); }
@@ -326,8 +326,7 @@ namespace PobOverlay
                 if (!Directory.Exists(LootView.GameFolder)) throw new IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
                 var list = await MarketSearches(app, slots);
                 int n = MarketSaves.Write(MarketSaves.Folder, list);
-                marketNote = (n < list.Count ? "Entraron " + n + " de " + list.Count + ": no quedan lugares." : n + " piezas listas.") +
-                    " Volvé a la selección de personajes y entrá. Antes no guardes favoritos: el juego pisaría estos.";
+                marketNote = (n < list.Count ? "Entraron " + n + " de " + list.Count + ": no quedan lugares." : n + " piezas listas.") + " Falta recargar.";
             }
             catch (Exception e) { marketNote = e.Message; Log.Write("market: " + e.Message); }
             marketBusy = false;
@@ -348,7 +347,7 @@ namespace PobOverlay
 
         void ClearMarket()
         {
-            try { MarketSaves.Clear(MarketSaves.Folder); marketNote = "Las sacamos. Se ve al volver a entrar con el personaje."; }
+            try { MarketSaves.Clear(MarketSaves.Folder); marketNote = "Listo. Falta recargar."; }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { marketNote = e.Message; Log.Write("market: " + e.Message); }
             redraw();
         }

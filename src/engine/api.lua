@@ -413,7 +413,11 @@ end
 function api.marketSaves(p)
 	need()
 	local list = arr {}
-	for i, g in ipairs(p.slots) do list[i] = json.encode(tradeModule().marketSave(g, g.name)) end
+	for _, g in ipairs(p.slots) do
+		-- una base sola, sin nada para filtrar (frascos, charms), no gasta uno de los 20 lugares
+		local save = tradeModule().marketSave(g, g.name)
+		if save.query.name or #save.query.stats[1].filters > 0 then list[#list + 1] = json.encode(save) end
+	end
 	return { list = list }
 end
 
