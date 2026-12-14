@@ -44,6 +44,17 @@ namespace PobOverlay
 
         string ModsType => Chosen == null ? "" : Chosen.Unique ? Chosen.BaseType ?? "" : Chosen.Name;
 
+        public bool RequireMinimum(string id, string text, int min)
+        {
+            var list = Of(required);
+            var prop = list.FirstOrDefault(x => x.Id == id);
+            if (prop == null && list.Count >= MaxProps) return false;
+            if (Of(blocked).Any(x => x.Id == id)) return false;
+            if (prop == null) list.Add(prop = new Prop { Id = id, Text = text, Kind = "pseudo" });
+            prop.Min = Math.Max(TradeView.Num(prop.Min) ?? 0, min).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return true;
+        }
+
         public void Require(string id, string text, string kind)
         {
             var list = Of(required);

@@ -14,23 +14,29 @@ namespace PobOverlay
     class Engine : IDisposable
     {
         readonly Func<string> pobDir;
-        readonly ConcurrentDictionary<int, TaskCompletionSource<Node>> waiting = new ConcurrentDictionary<int, TaskCompletionSource<Node>>();
         readonly object gate = new object();
-        Process process;
-        StreamWriter input;
-        TaskCompletionSource<bool> ready;
+        Session current;
         int lastId;
 
-        public Engine(Func<string> pobDir) { this.pobDir = pobDir; }
-        public bool Running => process != null;
+        sealed class Session
+        {
+            public Process Process;
+            public StreamWriter Input;
+            public readonly SemaphoreSlim Writing = new SemaphoreSlim(1);
+            public readonly TaskCompletionSource<bool> Ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            public readonly ConcurrentDictionary<int, TaskCompletionSource<Node>> Waiting = new ConcurrentDictionary<int, TaskCompletionSource<Node>>();
+        }
 
-        public Task Start()
+        public Engine(Func<string> pobDir) { this.pobDir = pobDir; }
+        public bool Running { get { lock (gate) return current != null; } }
+        public event Action Failed;
+
+        Session Start()
         {
             lock (gate)
             {
-                if (process != null) return ready.Task;
+                if (current != null) return current;
                 var pob = pobDir() ?? throw new InvalidOperationException("No encontramos Path of Building (PoE2) instalado.");
-                var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 var p = new Process
                 {
                     StartInfo = new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, $"--engine \"{pob}\" \"{Path.Combine(Settings.Folder, "engine")}\"")
@@ -40,61 +46,118 @@ namespace PobOverlay
                     },
                     EnableRaisingEvents = true,
                 };
-                p.OutputDataReceived += (s, e) => { if (e.Data != null) Receive(e.Data, started); };
-                p.Exited += (s, e) => Ended(p, started);
-                p.Start();
-                input = new StreamWriter(p.StandardInput.BaseStream, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
-                p.BeginOutputReadLine();
-                process = p;
-                ready = started;
-                return started.Task;
+                var session = new Session { Process = p };
+                p.OutputDataReceived += (s, e) => { if (e.Data != null) Receive(session, e.Data); };
+                p.Exited += (s, e) => Close(session, new IOException("El motor se cerró."), true);
+                try
+                {
+                    p.Start();
+                    session.Input = new StreamWriter(p.StandardInput.BaseStream, new UTF8Encoding(false)) { NewLine = "\n" };
+                    current = session;
+                    p.BeginOutputReadLine();
+                    return session;
+                }
+                catch
+                {
+                    current = null;
+                    Terminate(session);
+                    throw;
+                }
             }
         }
 
-        void Receive(string line, TaskCompletionSource<bool> started)
+        void Receive(Session session, string line)
         {
             Node m;
             try { m = Json.Read(line); } catch (Exception) { return; }
-            if (m["event"].Text == "ready") started.TrySetResult(true);
-            else if (m["event"].Text == "fatal") { Log.Write("motor: " + m["error"].Text); started.TrySetException(new Exception(m["error"].Text)); }
-            else if (waiting.TryRemove(m["id"].Int, out var t))
+            if (m["event"].Text == "ready") session.Ready.TrySetResult(true);
+            else if (m["event"].Text == "fatal") Close(session, new IOException(m["error"].Text), true);
+            else if (session.Waiting.TryRemove(m["id"].Int, out var t))
             {
                 if (m["error"].Exists) t.TrySetException(new Exception(m["error"].Text));
                 else t.TrySetResult(m["result"]);
             }
         }
 
-        void Ended(Process p, TaskCompletionSource<bool> started)
+        void Close(Session session, Exception error, bool failed)
         {
-            lock (gate) { if (process == p) process = null; }
-            var gone = new Exception("El motor se cerró.");
-            started.TrySetException(gone);
-            foreach (var id in new List<int>(waiting.Keys)) if (waiting.TryRemove(id, out var t)) t.TrySetException(gone);
+            lock (gate)
+            {
+                if (current != session) return;
+                current = null;
+                if (failed) Failed?.Invoke();
+            }
+            session.Ready.TrySetException(error);
+            foreach (var id in session.Waiting.Keys)
+                if (session.Waiting.TryRemove(id, out var t)) t.TrySetException(error);
+            Terminate(session);
+        }
+
+        static void Terminate(Session session)
+        {
+            try
+            {
+                if (!session.Process.HasExited)
+                {
+                    session.Process.Kill();
+                    session.Process.WaitForExit(500);
+                }
+            }
+            catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception) { }
+            try { session.Input?.BaseStream.Dispose(); } catch (IOException) { }
+            session.Process.Dispose();
+        }
+
+        async Task<T> Within<T>(Session session, Task<T> work, int seconds, string message)
+        {
+            using (var timer = new CancellationTokenSource())
+            {
+                if (await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(seconds), timer.Token)).ConfigureAwait(false) != work)
+                    Close(session, new TimeoutException(message), true);
+                timer.Cancel();
+                return await work.ConfigureAwait(false);
+            }
+        }
+
+        async Task Write(Session session, string text)
+        {
+            await session.Writing.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await session.Input.WriteLineAsync(text).ConfigureAwait(false);
+                await session.Input.FlushAsync().ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is IOException || e is InvalidOperationException)
+            {
+                Close(session, e, true);
+            }
+            finally { session.Writing.Release(); }
         }
 
         public async Task<Node> Call(string cmd, Dictionary<string, object> args = null)
         {
-            await Start().ConfigureAwait(false);
+            var session = Start();
+            await Within(session, session.Ready.Task, 35, "El motor tardó demasiado en iniciar. Probá de nuevo.").ConfigureAwait(false);
             var m = args == null ? new Dictionary<string, object>() : new Dictionary<string, object>(args);
             int id = Interlocked.Increment(ref lastId);
             m["id"] = id;
             m["cmd"] = cmd;
             var t = new TaskCompletionSource<Node>(TaskCreationOptions.RunContinuationsAsynchronously);
-            waiting[id] = t;
+            var text = Json.Write(m);
             lock (gate)
             {
-                if (process == null) { waiting.TryRemove(id, out _); throw new Exception("El motor se cerró."); }
-                input.WriteLine(Json.Write(m));
+                if (current != session) throw new IOException("El motor se cerró.");
+                session.Waiting[id] = t;
             }
-            return await t.Task.ConfigureAwait(false);
+            _ = Write(session, text);
+            return await Within(session, t.Task, 90, "El motor tardó demasiado en responder. Probá de nuevo.").ConfigureAwait(false);
         }
 
         public void Stop()
         {
-            Process p;
-            lock (gate) { p = process; process = null; }
-            if (p == null) return;
-            try { input.Close(); if (!p.WaitForExit(500)) p.Kill(); } catch (Exception) { }
+            Session session;
+            lock (gate) session = current;
+            if (session != null) Close(session, new IOException("El motor se cerró."), false);
         }
 
         public void Dispose() => Stop();

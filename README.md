@@ -3,7 +3,7 @@
 Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al instante cuánto cambia tu personaje.
 
 - **Comparar:** mouse sobre el item y Ctrl+C. Aparece un puntaje para tu personaje (0 es igual que ahora, más alto es mejor) y el mismo detalle que muestra Path of Building. El puntaje usa los pesos que elegís en Tienda. Se cierra al mover el mouse.
-- **Personaje:** se toma de la última importación hecha en Path of Building, sin guardar la build. **Actualizar** la pide sin salir del juego: la hace tu propio Path of Building, con la sesión que ya tiene, así que la app no la lee ni se conecta a GGG. Si lo abrís desde la app puede quedar abierto y tarda un instante; si está cerrado, se abre sin ventana y se cierra solo (unos 15 segundos); si lo abriste por tu cuenta, el mismo botón lo cierra, lo vuelve a abrir conectado y sigue.
+- **Personaje:** se toma de la última importación hecha en Path of Building, sin guardar la build. **Actualizar** la pide sin salir del juego: la hace tu propio Path of Building, con la sesión que ya tiene, así que la app no la lee ni se conecta a GGG. Si lo abrís desde la app puede quedar abierto y tarda un instante; si está cerrado, se abre sin ventana y se cierra solo (unos 15 segundos); si lo abriste por tu cuenta o no toma el pedido, el overlay intenta importar en segundo plano sin cerrar tu ventana. La sesión debe estar vigente.
 - **Solapa:** siempre visible en el borde de la pantalla. Un clic despliega el panel (también Alt+B); manteniendo apretado se mueve a lo largo del borde o al otro lado.
 - **Habilidades:** elegís una o varias y el daño se calcula con la suma.
 - **Tienda:** buscás un item exacto, parecidos a uno o mejoras para tu personaje con el peso que le des a cada estadística. Podés pedir propiedades que tiene que tener o que no puede tener, y se abre la búsqueda oficial.
@@ -17,6 +17,14 @@ Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al
 
 Los cálculos los hace el motor de [Path of Building Community](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2), que tiene que estar instalado. La app no modifica esa instalación.
 
+## Vista previa 0.8.0
+
+- En **Ajustes** podés elegir **Resumen** o **Detalle de PoB** para Ctrl+C. Ambos usan el puntaje con los pesos de Tienda. El panel compacto de Personaje se activa por separado.
+- En **Comparados**, fijá dos objetos distintos y elegí **Probar juntas**. La selección es temporal. PoB calcula ambos reemplazos juntos.
+- En **Personaje**, elegí una resistencia y una ranura para preparar una búsqueda con un mínimo editable. La referencia es 75 %. Comprobá el resultado real con Ctrl+C antes de comprar, porque la pieza equipada puede aportar resistencias. Progresión resume la guía seleccionada.
+- En **Tienda**, elegí moneda y presupuesto. **Recientes** permite abrir en la web las últimas búsquedas pasadas al market en esta sesión. Al cambiar los datos de la build se limpia la lista. Guardar en disco no confirma que el juego haya releído los favoritos. Si ya abriste el market, podés usar la web o volver a entrar al personaje.
+- Para verificar el protocolo sin PoB ni red, ejecutá el proyecto tests/link en Windows. Simula el proceso conectado y la instancia auxiliar con datos ficticios.
+
 ## Instalar
 
 1. Instalá [Path of Building Community para PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases) e importá tu personaje en Import/Export.
@@ -27,7 +35,7 @@ Windows puede avisar que no conoce el programa, porque no está firmado. El jueg
 
 ## Qué hace y qué no con el juego
 
-Lee el portapapeles cuando el jugador aprieta Ctrl+C con el juego adelante. Escribe en el juego una sola cosa, y solo cuando apretás "Recargar market": `/exit` en el chat, una vez por clic. No lee la memoria del juego y no cambia archivos tuyos. Solo si lo pedís, crea los suyos: `PoB Overlay.filter` en la carpeta de filtros y favoritos del market que empiezan con "PoB ".
+Lee el portapapeles cuando el jugador aprieta Ctrl+C con el juego adelante. Escribe en el juego una sola cosa, y solo cuando apretás "Salir al selector": `/exit` en el chat, una vez por clic. No lee la memoria del juego y no cambia archivos tuyos. Solo si lo pedís, crea los suyos: `PoB Overlay.filter` en la carpeta de filtros y favoritos del market que empiezan con "PoB " y un índice de propiedad en LocalSave/.pob-overlay. Los favoritos anteriores a esta versión quedan protegidos como manuales. Si esos favoritos ocupan todos los lugares, revisalos en el juego antes de pasar una guía nueva.
 
 A la red sale para buscar versiones nuevas en GitHub, bajar los iconos y consultar precios en poe.ninja. No manda datos tuyos. Las búsquedas van al market del juego o, si preferís, se abren en el navegador.
 

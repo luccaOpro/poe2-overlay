@@ -40,7 +40,11 @@ namespace PobOverlay
         static State StateOf(Process[] all)
         {
             if (all.Length == 0) return State.Closed;
-            try { if (int.TryParse(File.ReadAllText(At("conectado")).Trim(), out var id) && all.Length == 1 && all[0].Id == id) return State.Connected; }
+            try
+            {
+                var marker = File.ReadAllText(At("conectado")).Trim().Split('|');
+                if (marker.Length == 2 && marker[1] == "2" && int.TryParse(marker[0], out var id) && all.Any(p => p.Id == id)) return State.Connected;
+            }
             catch (IOException) { }
             return State.Separate;
         }
@@ -118,32 +122,58 @@ namespace PobOverlay
         }
 
         /// <summary>Importa el personaje. Vuelve cuando el archivo ya está; si no se pudo, avisa con una excepción.</summary>
-        public static async Task Import(string pob, string character)
+        public static async Task<string> Import(string pob, string character, CancellationToken stop, Action usingHidden)
         {
             var state = StateOf(pob);
-            if (state == State.Separate) throw new Failed("Path of Building está abierto sin conectar.", Why.NotListening);
-            Directory.CreateDirectory(dir);
-            foreach (var f in new[] { "respuesta", "recibido" }) File.Delete(At(f));
-            // El número evita tomar por buena la respuesta tardía de un pedido anterior.
+            if (state == State.Connected)
+            {
+                try { return await ImportOnce(pob, character, false, false, stop); }
+                catch (Failed e) when (e.Why == Why.NotListening) { }
+            }
+            usingHidden();
+            return await ImportOnce(pob, character, true, state != State.Closed, stop);
+        }
+
+        static async Task<string> ImportOnce(string pob, string character, bool hidden, bool keepSession, CancellationToken stop)
+        {
             var id = Guid.NewGuid().ToString("N");
-            File.WriteAllText(At("pedido.tmp"), id + "|" + character);
-            File.Delete(At("pedido"));
-            File.Move(At("pedido.tmp"), At("pedido"));
+            var requestDir = hidden ? Path.Combine(dir, id) : dir;
+            Directory.CreateDirectory(requestDir);
+            var request = Path.Combine(requestDir, "pedido");
+            var received = Path.Combine(requestDir, "recibido." + id);
+            var response = Path.Combine(requestDir, "respuesta." + id);
             Process own = null;
             var desktop = IntPtr.Zero;
             try
             {
-                if (state == State.Closed) own = StartHidden(pob, out desktop);
-                var began = DateTime.UtcNow;
+                stop.ThrowIfCancellationRequested();
+                File.WriteAllText(request + ".tmp", id + "|" + character);
+                File.Delete(request);
+                File.Move(request + ".tmp", request);
+                if (hidden) own = StartHidden(pob, requestDir, keepSession, out desktop);
+                var waited = Stopwatch.StartNew();
                 string r;
-                while ((r = Answer(id)) == null)
+                while ((r = Read(response)) == null)
                 {
-                    var waited = (DateTime.UtcNow - began).TotalSeconds;
-                    if (own == null && waited > 12 && !File.Exists(At("recibido"))) throw new Failed("Path of Building no está respondiendo.", Why.NotListening);
-                    if (waited > (own != null ? 100 : 60) || own != null && own.HasExited) throw new Failed("Path of Building no contestó. Probá de nuevo.", own != null ? Why.Other : Why.NotListening);
-                    await Task.Delay(150);
+                    if (waited.Elapsed.TotalSeconds > (hidden ? 90 : 45) || own != null && own.HasExited && (r = Read(response)) == null)
+                        throw new Failed("Path of Building no contestó. Probá de nuevo.");
+                    if (r != null) break;
+                    if (!hidden && waited.Elapsed.TotalSeconds > 5 && !File.Exists(received))
+                    {
+                        // Si no llegó a tomar el pedido, lo retiramos antes de arrancar el otro proceso.
+                        try { File.Delete(request); } catch (IOException) { await Task.Delay(150, stop); continue; }
+                        if (!File.Exists(received)) throw new Failed("Path of Building no está respondiendo.", Why.NotListening);
+                    }
+                    await Task.Delay(150, stop);
                 }
-                if (r == "ok") return;
+                if (r.StartsWith("ok\n", StringComparison.Ordinal))
+                {
+                    var text = r.Substring(3);
+                    var c = Json.Read(text)["character"];
+                    if (!c["equipment"].Exists || !c["passives"].Exists || !string.Equals(c["name"].Text, character, StringComparison.OrdinalIgnoreCase))
+                        throw new Failed("Path of Building devolvió datos incompletos o de otro personaje.");
+                    return text;
+                }
                 if (r == "sesion") throw new Failed("Tu sesión venció. Entrá en Path of Building, en Import/Export.", Why.Login);
                 if (r == "demora") throw new Failed("GGG no contesta. Probá en un rato.");
                 if (r.StartsWith("espera ")) throw new Failed("GGG pide esperar " + r.Substring(7) + " segundos.");
@@ -155,25 +185,24 @@ namespace PobOverlay
             }
             finally
             {
-                File.Delete(At("pedido"));
                 if (own != null)
                 {
                     // Se cierra solo; si se colgó, se cierra el que abrimos nosotros.
-                    for (int i = 0; i < 25 && !own.HasExited; i++) await Task.Delay(200);
+                    for (int i = 0; i < 5 && !stop.IsCancellationRequested && !own.HasExited; i++) await Task.Delay(100);
                     try { if (!own.HasExited) own.Kill(); } catch (Exception e) when (e is InvalidOperationException || e is Win32Exception) { }
                     own.Dispose();
                 }
                 if (desktop != IntPtr.Zero) CloseDesktop(desktop);
+                foreach (var f in new[] { request, request + ".tmp", received, received + ".tmp", response, response + ".tmp" })
+                    try { File.Delete(f); } catch (IOException) { }
+                if (hidden)
+                    try { Directory.Delete(requestDir); } catch (IOException) { }
             }
         }
 
-        static string Answer(string id)
+        static string Read(string file)
         {
-            try
-            {
-                var r = File.ReadAllText(At("respuesta"));
-                return r.StartsWith(id + "|") ? r.Substring(id.Length + 1) : null;
-            }
+            try { return File.ReadAllText(file); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return null; }
         }
 
@@ -197,15 +226,16 @@ namespace PobOverlay
         [DllImport("kernel32")] static extern bool CloseHandle(IntPtr h);
 
         /// <summary>El escritorio queda abierto hasta el final: si se libera antes de que el programa entre, se cierra al arrancar.</summary>
-        static Process StartHidden(string pob, out IntPtr desktop)
+        static Process StartHidden(string pob, string requestDir, bool keepSession, out IntPtr desktop)
         {
             const string name = "PobOverlay";
             desktop = CreateDesktopW(name, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);
             if (desktop == IntPtr.Zero) throw new Win32Exception();
             var exe = Exe(pob);
             var env = Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>().ToDictionary(x => (string)x.Key, x => (string)x.Value, StringComparer.OrdinalIgnoreCase);
-            env["POB_OVERLAY_DIR"] = dir;
+            env["POB_OVERLAY_DIR"] = requestDir;
             env["POB_OVERLAY_ONCE"] = "1";
+            env["POB_OVERLAY_KEEP_SESSION"] = keepSession ? "1" : "0";
             var block = string.Concat(env.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase).Select(x => x.Key + "=" + x.Value + "\0")) + "\0";
             var si = new STARTUPINFO { Desktop = name };
             si.Size = Marshal.SizeOf(typeof(STARTUPINFO));

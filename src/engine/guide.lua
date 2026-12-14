@@ -177,11 +177,12 @@ end
 
 local function passiveList(build, guide, level)
 	local tree, spec = build.spec.tree, build.spec
-	local inGuide, planned, unknown = {}, {}, 0
+	local inGuide, planned, unknown, unresolved = {}, {}, 0, arr {}
 	for i, p in ipairs(guide.passives or {}) do
 		local node = findPassive(tree, guide, i)
 		if not node then
 			unknown = unknown + 1
+			unresolved[#unresolved + 1] = tostring(p.id or i)
 		else
 			inGuide[node.id] = true
 			if within(p.level_interval, level) then
@@ -213,7 +214,7 @@ local function passiveList(build, guide, level)
 	end)
 	local names = arr {}
 	for i = 1, math.min(10, #extra) do names[i] = extra[i].name end
-	return { taken = taken, total = #planned, next = nextList, extra = names, unknown = unknown }
+	return { taken = taken, total = #planned, next = nextList, extra = names, unknown = unknown, unresolved = unresolved }
 end
 
 function M.run(build, p)

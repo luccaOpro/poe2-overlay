@@ -44,6 +44,7 @@ namespace PobOverlay
         public Node State { get; internal set; }
         /// <summary>Sube cada vez que se carga un personaje: las vistas que dependen de él se enteran.</summary>
         public int StateVersion { get; private set; }
+        public string SourceNote { get; private set; } = "";
         string stateLeague = "";
         public string Problem { get; private set; }
         public bool Quitting { get; private set; }
@@ -71,7 +72,8 @@ namespace PobOverlay
         Native.WinEventProc onForeground;
         IntPtr hook;
         bool hotkeyOn;
-        int loadId, compareId;
+        int compareId;
+        readonly SemaphoreSlim loadGate = new SemaphoreSlim(1);
 
         readonly string[] shots;
 
@@ -80,6 +82,14 @@ namespace PobOverlay
             this.anyWindow = anyWindow;
             this.shots = shots;
             Engine = new Engine(Settings.FindPob);
+            Engine.Failed += () => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (Quitting) return;
+                bool recover = State != null && !Importing && (panel.IsVisible || Native.GameRunning());
+                InvalidateState();
+                StateChanged();
+                if (recover) { reloadSoon.Stop(); reloadSoon.Start(); }
+            }));
             Prices = new Prices(() => League, () => Settings.Prices);
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
         }
@@ -110,10 +120,10 @@ namespace PobOverlay
             tray.ContextMenuStrip.Items.Add("Cerrar", null, (s, x) => Quit());
             tray.MouseClick += (s, x) => { if (x.Button == Forms.MouseButtons.Left) ShowPanel(true); };
 
-            reloadSoon.Tick += (s, x) => { reloadSoon.Stop(); if (Engine.Running) Reload(); };
+            reloadSoon.Tick += (s, x) => { reloadSoon.Stop(); if (!Importing && (Engine.Running || panel.IsVisible || Native.GameRunning())) Reload(); };
             gameCheck.Tick += (s, x) =>
             {
-                if (Engine.Running && !panel.IsVisible && !anyWindow && !Native.GameRunning()) { State = null; Engine.Stop(); }
+                if (Engine.Running && !Importing && !panel.IsVisible && !anyWindow && !Native.GameRunning()) { Engine.Stop(); InvalidateState(); }
             };
             gameCheck.Start();
             Watch(Settings.BuildsFolder, "*.xml", true);
@@ -157,7 +167,7 @@ namespace PobOverlay
             tray.Visible = false;
             if (Updater.ApplyAndRestart()) return;
             tray.Visible = true;
-            State = null;
+            InvalidateState();
             Reload();
         }
 
@@ -173,7 +183,12 @@ namespace PobOverlay
         {
             if (folder == null || !Directory.Exists(folder)) return;
             var watcher = new FileSystemWatcher(folder, filter) { IncludeSubdirectories = deep };
-            FileSystemEventHandler changed = (s, x) => Dispatcher.BeginInvoke(new Action(() => { reloadSoon.Stop(); reloadSoon.Start(); }));
+            FileSystemEventHandler changed = (s, x) => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (Importing) return;
+                reloadSoon.Stop();
+                reloadSoon.Start();
+            }));
             watcher.Changed += changed;
             watcher.Created += changed;
             watcher.Renamed += (s, x) => changed(s, x);
@@ -307,14 +322,22 @@ namespace PobOverlay
             try
             {
                 if (State == null) { compare.Message(at, "Cargando tu personaje…"); await LoadBuild(); if (id != compareId) return; }
+                int version = StateVersion;
                 var r = await Engine.Call("compare", CompareArgs(text));
-                if (id != compareId) return;
+                if (id != compareId || version != StateVersion) return;
                 if (!r["recognized"].True) { await ShowPrice(text, at, id); return; }
                 Remember(text, r);
-                compare.Result(at, r);
+                compare.Result(at, r, compact: Settings.CompactCompare);
                 if (r["item"]["rarity"].Text == "UNIQUE") UniquePrice(text, id);
             }
             catch (Exception e) { Log.Write("comparar: " + e.Message); if (id == compareId) compare.Message(at, e.Message); }
+        }
+
+        public void ShowPair(Node result)
+        {
+            ++compareId;
+            Native.GetCursorPos(out var at);
+            compare.Result(at, result, compact: Settings.CompactCompare);
         }
 
         /// <summary>PoB no reconoce el item: si es moneda, runa, gema o algo con precio en poe.ninja, se muestra el precio.</summary>
@@ -359,6 +382,13 @@ namespace PobOverlay
         {
             dock.SetLevel(State?["level"].Int ?? 0);
             panel.Changed();
+        }
+
+        void InvalidateState()
+        {
+            State = null;
+            SourceNote = "";
+            StateVersion++;
         }
 
         public void Remember(string text, Node r)
@@ -421,23 +451,31 @@ namespace PobOverlay
         public async void Import()
         {
             if (Importing) return;
+            using var attempt = new CancellationTokenSource();
+            cancel = attempt;
             Note("Importando…", true, 0.05);
             try
             {
                 var pob = PobDir();
                 var text = Settings.ReadCharacter(out _) ?? throw new PobLink.Failed("La primera vez, importá tu personaje desde Path of Building, en Import/Export.", PobLink.Why.Login);
                 var name = Json.Read(text)["character"]["name"].Text;
-                var state = await Task.Run(() => PobLink.StateOf(pob));
-                if (state == PobLink.State.Separate) { await Connect(pob); state = PobLink.State.Connected; }
-                Note(state == PobLink.State.Connected ? "Importando a " + name + "…" : "Importando a " + name + ", unos 15 segundos…", true, state == PobLink.State.Connected ? 0.4 : 0.1);
-                var work = PobLink.Import(pob, name);
-                if (state == PobLink.State.Closed)
-                    for (int i = 1; !work.IsCompleted; i++) { await Task.WhenAny(work, Task.Delay(500)); ImportDone = Math.Min(0.7, 0.1 + i * 0.02); panel.ImportPart(); }
-                await work;
+                if (string.IsNullOrWhiteSpace(name)) throw new PobLink.Failed("Importá tu personaje desde Path of Building, en Import/Export.", PobLink.Why.Login);
+                Note("Importando a " + name + "…", true, 0.15);
+                var work = PobLink.Import(pob, name, attempt.Token, () => Note("Importando a " + name + " con Path of Building en segundo plano…", true, 0.25));
+                for (int i = 1; !work.IsCompleted; i++)
+                {
+                    await Task.WhenAny(work, Task.Delay(500));
+                    ImportDone = Math.Max(ImportDone, Math.Min(0.7, 0.15 + i * 0.02));
+                    panel.ImportPart();
+                }
+                var fresh = await work;
+                attempt.Token.ThrowIfCancellationRequested();
+                cancel = null;
+                var when = DateTime.Now;
+                Settings.CacheCharacter(fresh, when);
                 Note("Calculando…", true, 0.75);
-                await Task.Delay(400); // el aviso de que cambió el archivo llega antes que esto y lo cubre la carga de abajo
                 reloadSoon.Stop();
-                await LoadBuild();
+                await LoadFreshBuild(fresh, when);
                 StateChanged();
                 var at = "Actualizado a las " + DateTime.Now.ToString("HH:mm") + ".";
                 bool market = await panel.RefreshMarket((i, n) => Note("Personaje listo. Pasando la guía al market, " + i + " de " + n + "…", true, 0.8 + 0.2 * i / n));
@@ -503,15 +541,24 @@ namespace PobOverlay
             StateChanged();
         }
 
-        public async Task LoadBuild()
+        public Task LoadBuild() => LoadFreshBuild(null, default(DateTime));
+
+        async Task LoadFreshBuild(string fresh, DateTime importedAt)
         {
-            int id = ++loadId;
+            await loadGate.WaitAsync();
+            try { await LoadBuildCore(fresh, importedAt); }
+            finally { loadGate.Release(); }
+        }
+
+        async Task LoadBuildCore(string fresh, DateTime importedAt)
+        {
             panel.Status("Actualizando tu personaje…");
             Node s;
             string key, text, note;
             var args = new Dictionary<string, object>();
             if (Settings.Source != "" && File.Exists(Settings.Source))
             {
+                if (fresh != null) throw new InvalidOperationException("Guardamos el personaje actualizado. Seleccionalo para ver sus datos.");
                 var file = key = Settings.Source;
                 using (var f = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))) text = await f.ReadToEndAsync();
                 var name = Path.GetFileNameWithoutExtension(file);
@@ -522,20 +569,21 @@ namespace PobOverlay
             }
             else
             {
-                text = Settings.ReadCharacter(out var when) ?? throw new Exception("Todavía no hay un personaje importado. En Path of Building, entrá a Import/Export e importá tu personaje. No hace falta guardarlo.");
+                var when = importedAt;
+                text = fresh ?? Settings.ReadCharacter(out when) ?? throw new Exception("Todavía no hay un personaje importado. En Path of Building, entrá a Import/Export e importá tu personaje. No hace falta guardarlo.");
                 key = Json.Read(text)["character"]["name"].Text;
                 note = $"{key}, importado en PoB el {when:d/M} a las {when:HH:mm}";
                 args["json"] = text;
                 Remembered(key, args);
                 s = await Engine.Call("loadCharacter", args);
             }
-            if (id != loadId) return;
             State = s;
             StateVersion++;
             stateLeague = s["league"].Text;
             owner = key;
-            if (loaded != text) { History.Clear(); loaded = text; } // se midieron contra otro equipo
+            if (loaded != text) { History.Clear(); RecentTrades.Clear(); loaded = text; } // se midieron contra otro equipo
             Problem = null;
+            SourceNote = note;
             panel.Status(note);
         }
 
@@ -554,6 +602,7 @@ namespace PobOverlay
             try
             {
                 State = await Engine.Call("setAct", new Dictionary<string, object> { ["act"] = act, ["league"] = stateLeague });
+                StateVersion++;
                 Settings.Acts[owner] = act;
                 Settings.Save();
                 History.Clear(); // se midieron con otras resistencias
@@ -565,6 +614,7 @@ namespace PobOverlay
         async Task SetSkill(int index)
         {
             State = await Engine.Call("setMainSkill", new Dictionary<string, object> { ["index"] = index, ["league"] = stateLeague });
+            StateVersion++;
         }
 
         /// <summary>Mide solo esta habilidad y se olvida de las que se sumaban.</summary>
@@ -590,6 +640,7 @@ namespace PobOverlay
             try
             {
                 State = await Engine.Call("setFullDps", new Dictionary<string, object> { ["indexes"] = indexes.Cast<object>().ToList(), ["league"] = stateLeague });
+                StateVersion++;
                 Settings.FullDpsSkills[owner] = State["skills"].Where(x => indexes.Contains(x["index"].Int)).Select(x => x["label"].Text).ToList();
                 Settings.Save();
                 History.Clear();
@@ -607,6 +658,15 @@ namespace PobOverlay
         }
 
         /// <summary>Manda la búsqueda al market del juego (con nombre) o la abre en la web (sin nombre).</summary>
+        public readonly List<(string Name, string Query, string League)> RecentTrades = new List<(string, string, string)>();
+        public void TradeStatus(string text) => panel.Status(text);
+        public void RememberTrade(string name, string query, string league)
+        {
+            RecentTrades.RemoveAll(t => t.Name == name && t.League == league);
+            RecentTrades.Insert(0, (name, query, league));
+            if (RecentTrades.Count > 20) RecentTrades.RemoveAt(20);
+        }
+
         public async Task RunTrade(string cmd, Dictionary<string, object> args, string leagueOverride, string market)
         {
             panel.Status("Armando la búsqueda…");
@@ -617,7 +677,8 @@ namespace PobOverlay
                     if (!System.IO.Directory.Exists(LootView.GameFolder)) throw new System.IO.IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
                     var query = (await Engine.Call(cmd, args))["query"].Text;
                     MarketSaves.Add(MarketSaves.Folder, market, MarketSaves.FromQuery(query, market));
-                    panel.Status("Lista en favoritos: " + market + ". Falta recargar.");
+                    RememberTrade(market, query, leagueOverride != "" ? leagueOverride : League);
+                    panel.Status("Guardada. Si ya abriste el market, usá Recientes o volvé a entrar.");
                     return;
                 }
                 var league = leagueOverride != "" ? leagueOverride : League;

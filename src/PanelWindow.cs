@@ -25,7 +25,7 @@ namespace PobOverlay
         public static string Slot(string s) => slots.TryGetValue(s, out var es) ? es : s.StartsWith("Jewel ") ? "Joya" : s;
     }
 
-    class PanelWindow : Window
+    partial class PanelWindow : Window
     {
         static readonly string[] allTabs = { "Personaje", "Items", "Habilidades", "Comparados", "Tienda", "Guía", "Precios", "Ajustes" };
         string[] tabs => app.Settings.Prices ? allTabs : allTabs.Where(t => t != "Precios").ToArray();
@@ -144,7 +144,7 @@ namespace PobOverlay
         /// <summary>Muestra el panel. Pegado a la solapa lo acomoda la app; suelto, vuelve a donde lo dejó el jugador.</summary>
         public void Present(bool detached)
         {
-            Height = Math.Min(PanelHeight, Math.Max(360, SystemParameters.WorkArea.Height - 16));
+            Height = Math.Min(Compact ? 450 : PanelHeight, Math.Max(360, SystemParameters.WorkArea.Height - 16));
             reattach.Visibility = detached ? Visibility.Visible : Visibility.Collapsed;
             if (detached)
             {
@@ -166,7 +166,7 @@ namespace PobOverlay
         public void Redraw() { if (IsVisible) Draw(); }
         public void Status(string s) => status.Text = s;
         public List<object> Weights() => trade.WeightArgs();
-        public void Select(string name) { if (news) NewsRead(); tab = name; scroll.ScrollToTop(); Draw(); }
+        public void Select(string name) { if (news) NewsRead(); tab = name; scroll.ScrollToTop(); Draw(); app.Arrange(); }
 
         /// <summary>Abre el editor de búsqueda de la tienda para un item.</summary>
         public Task OpenTrade(string slot, string text)
@@ -299,8 +299,8 @@ namespace PobOverlay
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             void Add(Button b) { b.Margin = new Thickness(0, 0, 8, 0); row.Children.Add(b); }
             bool apart = app.Pob == PobLink.State.Separate;
-            var go = Ui.Primary(app.Importing ? "Actualizando…" : apart ? "Conectar y actualizar" : "Actualizar", app.Import);
-            go.ToolTip = apart ? "Cierra Path of Building, lo vuelve a abrir conectado y trae tu personaje. Si tenés cambios sin guardar, te pregunta." : "Trae tu personaje de ahora con Path of Building";
+            var go = Ui.Primary(app.Importing ? "Actualizando…" : "Actualizar", app.Import);
+            go.ToolTip = apart ? "Usa otra instancia en segundo plano sin cerrar tu ventana." : "Trae tu personaje de ahora con Path of Building";
             go.IsEnabled = !app.Importing;
             Add(go);
             if (app.Importing) { if (app.CanCancel) Add(Ui.Button("Cancelar", app.CancelImport)); }
@@ -321,7 +321,7 @@ namespace PobOverlay
             if (app.ImportNote != "") Under(p, Ui.Text(app.ImportNote, app.ImportFailed ? "Bad" : "Text", 12));
             else if (app.Pob == PobLink.State.Connected) Under(p, Ui.Dot("Good", "Path of Building conectado"));
             else if (app.Pob == PobLink.State.Closed) Under(p, Ui.Dot("Soft", "Path of Building cerrado: tarda unos 15 segundos"));
-            else if (apart) Under(p, Ui.Dot("Bad", "Path of Building abierto, sin conectar"));
+            else if (apart) Under(p, Ui.Dot("Soft", "PoB abierto por separado · se actualizará en segundo plano"));
             return p;
         }
 
@@ -338,6 +338,7 @@ namespace PobOverlay
             var kind = DpsKind(sum);
             var main = s["skills"].FirstOrDefault(k => k["index"].Int == s["mainSkill"].Int);
             title.Children.Add(Ui.Text(kind == "total" ? "Daño de las habilidades que elegiste sumar" : "Daño calculado con: " + (main?["label"].Text ?? "ninguna habilidad"), "Soft"));
+            if (!string.IsNullOrEmpty(app.SourceNote)) Under(title, Ui.Text(app.SourceNote, "Soft", 12));
             if (app.Settings.Source == "") title.Children.Add(ImportRow());
             body.Children.Add(Ui.Card(title));
             foreach (var w in s["warnings"]) { var t = Ui.Text(w.Text, "Bad", 12); t.Margin = new Thickness(0, 4, 0, 0); body.Children.Add(t); }
@@ -354,6 +355,8 @@ namespace PobOverlay
             var cells = new UniformGrid { Columns = 4, Margin = new Thickness(-3, 0, -3, 5) };
             for (int i = 0; i < 4; i++) cells.Children.Add(ResistCell(resistNames[i], resistKeys[i], sum[resists[i]].Number));
             body.Children.Add(cells);
+            if (Compact) return;
+            DrawPriorities(sum);
             DrawAct(s["act"]);
 
             var rows = s["stats"].Where(x => !IsResist(x["label"].Text) && x["label"].Text != "Effective Hit Pool").ToList();
@@ -566,6 +569,7 @@ namespace PobOverlay
         void DrawHistory()
         {
             if (app.History.Count == 0) { body.Children.Add(Ui.Text("Nada comparado. En el juego: mouse sobre un item y Ctrl+C.", "Soft")); return; }
+            DrawPair();
             foreach (var h in app.History.OrderByDescending(x => x.Score).ToList())
             {
                 var p = new StackPanel();
@@ -581,6 +585,7 @@ namespace PobOverlay
                 var buy = Ui.Button("Buscar", () => OpenTrade(h.Slot, h.Text));
                 buy.Margin = new Thickness(0, 0, 8, 0);
                 w.Children.Add(buy);
+                w.Children.Add(Ui.Chip(pair.Contains(h) ? "Fijado ✓" : "Fijar", pair.Contains(h), () => TogglePair(h)));
                 w.Children.Add(Ui.Button("Quitar", () => { app.History.Remove(h); Draw(); }, true));
                 p.Children.Add(w);
                 body.Children.Add(Ui.Card(p, 6));
@@ -612,6 +617,16 @@ namespace PobOverlay
         void DrawSettings()
         {
             var c = app.Settings;
+            Label("Comparación al copiar", "Las dos vistas usan el mismo puntaje y los pesos de Tienda.");
+            var comparison = new WrapPanel();
+            comparison.Children.Add(Ui.Chip("Detalle de PoB", !c.CompactCompare, () => { c.CompactCompare = false; c.Save(); Draw(); }));
+            comparison.Children.Add(Ui.Chip("Resumen", c.CompactCompare, () => { c.CompactCompare = true; c.Save(); Draw(); }));
+            body.Children.Add(comparison);
+            Label("Panel de personaje", "La vista compacta conserva daño, vida efectiva y resistencias.");
+            var density = new WrapPanel();
+            density.Children.Add(Ui.Chip("Completo", !c.CompactPanel, () => { c.CompactPanel = false; c.Save(); Draw(); }));
+            density.Children.Add(Ui.Chip("Compacto", c.CompactPanel, () => { c.CompactPanel = true; c.Save(); Draw(); }));
+            body.Children.Add(density);
             Label("Personaje", null);
             var builds = Settings.Builds();
             int current = Array.FindIndex(builds, f => f.FullName == c.Source);

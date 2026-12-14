@@ -103,6 +103,18 @@ namespace PobOverlay
                 compare.Result(new Native.POINT { X = 200, Y = 200 }, r, false);
                 await Idle(app);
                 Save(compare, Path.Combine(folder, theme + "-comparar.png"));
+                compare.Result(new Native.POINT { X = 200, Y = 200 }, r, false, compact: true);
+                await Idle(app);
+                Save(compare, Path.Combine(folder, theme + "-resumen.png"));
+                var argsPair = app.CompareArgs(text);
+                argsPair["secondText"] = unique;
+                var pair = await app.Engine.Call("comparePair", argsPair);
+                if (pair["results"].Count > 0)
+                {
+                    compare.Result(new Native.POINT { X = 200, Y = 200 }, pair, false, compact: true);
+                    await Idle(app);
+                    Save(compare, Path.Combine(folder, theme + "-conjunto.png"));
+                }
                 compare.Result(new Native.POINT { X = 200, Y = 200 }, sceptre, false);
                 await Idle(app);
                 Save(compare, Path.Combine(folder, theme + "-comparar-cetro.png"));

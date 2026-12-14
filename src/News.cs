@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.7.0";
+        public const string Version = "0.8.0";
 
         const string Refresh = "", OpenGlyph = "", Pack = "", Fast = "", Person = "";
 
@@ -23,9 +23,9 @@ namespace PobOverlay
             how.Children.Add(Line(Refresh, "Tocá Actualizar y tu personaje llega sin salir del juego. También está arriba, en todas las pestañas."));
             how.Children.Add(Ui.Rule(6));
             how.Children.Add(Ui.Title("Cuánto tarda, según tu Path of Building"));
-            how.Children.Add(Case("Good", "Conectado", "Menos de un segundo."));
+            how.Children.Add(Case("Good", "Conectado", "Usamos la conexión abierta. Si no responde, probamos en segundo plano."));
             how.Children.Add(Case("Soft", "Cerrado", "Unos 15 segundos. Se abre sin ventana y se cierra solo."));
-            how.Children.Add(Case("Bad", "Sin conectar", "Lo abriste por tu cuenta. El botón lo cierra, lo vuelve a abrir conectado y sigue solo. Si tenés cambios sin guardar, te pregunta."));
+            how.Children.Add(Case("Soft", "Abierto por separado", "Podés seguir trabajando en tu build. La importación usa otra instancia en segundo plano."));
             how.Children.Add(Ui.Rule(6));
             how.Children.Add(Line(OpenGlyph, "Abrilo siempre con este icono y ya queda conectado."));
             how.Children.Add(Line(Person, "Trae el último personaje que importaste. Para cambiar a otro, importalo una vez en Path of Building."));
@@ -33,8 +33,8 @@ namespace PobOverlay
 
             var more = new StackPanel();
             more.Children.Add(Ui.Title("Además", "Text"));
-            more.Children.Add(Line(Pack, "Al actualizar, las piezas de la guía que ya pasaste al market se ponen al día. Después tocá Recargar market."));
-            more.Children.Add(Line(Fast, "Arranca en la mitad del tiempo, y podés comparar items mientras se arma el market."));
+            more.Children.Add(Line(Pack, "Fijá dos objetos en Comparados para probarlos juntos. En Personaje, elegí una resistencia para buscar mejoras."));
+            more.Children.Add(Line(Fast, "En Ajustes podés elegir el resumen de cada comparación y la vista compacta de Personaje."));
             body.Children.Add(Ui.Card(more));
 
             var ok = Ui.Primary("Entendido", done);

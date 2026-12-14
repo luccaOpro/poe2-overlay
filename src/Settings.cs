@@ -9,6 +9,8 @@ namespace PobOverlay
     {
         public string Theme { get; set; } = "dark";
         public string PanelKey { get; set; } = "Alt+B";
+        public bool CompactCompare { get; set; }
+        public bool CompactPanel { get; set; }
         /// <summary>Vacío: el personaje importado en PoB. Si no, la ruta de una build guardada.</summary>
         public string Source { get; set; } = "";
         /// <summary>Habilidad elegida para medir el daño, por personaje.</summary>
@@ -74,7 +76,7 @@ namespace PobOverlay
         {
             Directory.CreateDirectory(Folder);
             var tmp = File_ + ".tmp";
-            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, Prices, FilterBase, FilterBases, FilterUniques, FilterValuable, FilterMin, GuideFile, NewsSeen, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
+            File.WriteAllText(tmp, Json.Write(new { Theme, PanelKey, CompactCompare, CompactPanel, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, Prices, FilterBase, FilterBases, FilterUniques, FilterValuable, FilterMin, GuideFile, NewsSeen, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
             if (File.Exists(File_)) File.Replace(tmp, File_, null); else File.Move(tmp, File_);
         }
 
@@ -107,7 +109,8 @@ namespace PobOverlay
             var source = pob == null ? null : Path.Combine(pob, ImportFile);
             try
             {
-                if (source != null && File.Exists(source))
+                if (source != null && File.Exists(source) &&
+                    (!File.Exists(LastCharacter) || File.GetLastWriteTime(source) > File.GetLastWriteTime(LastCharacter)))
                 {
                     string text;
                     using (var f = new StreamReader(new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))) text = f.ReadToEnd();
@@ -115,9 +118,7 @@ namespace PobOverlay
                     if (c["equipment"].Exists && c["passives"].Exists)
                     {
                         when = File.GetLastWriteTime(source);
-                        Directory.CreateDirectory(Folder);
-                        File.WriteAllText(LastCharacter, text);
-                        File.SetLastWriteTime(LastCharacter, when);
+                        CacheCharacter(text, when);
                         return text;
                     }
                 }
@@ -127,6 +128,16 @@ namespace PobOverlay
             if (!File.Exists(LastCharacter)) return null;
             when = File.GetLastWriteTime(LastCharacter);
             return File.ReadAllText(LastCharacter);
+        }
+
+        public void CacheCharacter(string text, DateTime when)
+        {
+            Directory.CreateDirectory(Folder);
+            var tmp = LastCharacter + ".tmp";
+            File.WriteAllText(tmp, text);
+            File.SetLastWriteTime(tmp, when);
+            if (File.Exists(LastCharacter)) File.Replace(tmp, LastCharacter, null); else File.Move(tmp, LastCharacter);
+            File.SetLastWriteTime(LastCharacter, when);
         }
     }
 }

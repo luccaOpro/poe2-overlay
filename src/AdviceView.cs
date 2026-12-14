@@ -51,7 +51,7 @@ namespace PobOverlay
             try { e.Result = await app.Engine.Call(cmd, args); }
             catch (Exception x) { e.Error = x.Message; Log.Write(cmd + ": " + x.Message); }
             e.Busy = false;
-            if (v != app.StateVersion) { cache.Remove(key); return; } // el personaje cambió: el resultado ya no vale
+            if (v != app.StateVersion) { if (cache.TryGetValue(key, out var pending) && pending == e) cache.Remove(key); return; } // el personaje cambió: el resultado ya no vale
             redraw();
         }
 

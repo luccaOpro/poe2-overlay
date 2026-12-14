@@ -383,6 +383,28 @@ async function extra(s){
  for(const [a,b] of [["life","Life"],["es","EnergyShield"],["mana","Mana"],["ehp","TotalEHP"],["fire","FireResist"],["cold","ColdResist"]])console.log("  ",b,"motor",s.summary[a],"guardado por PoB",saved[b]);
  const d=await call("skillDamage");console.log("daño por habilidad",Math.round(d.ms),"ms");for(const k of d.skills)console.log("  ",k.index,s.skills[k.index-1].label,Math.round(k.dps),k.minion?"(esbirro)":"");
  const c=await call("compare",{text:ring});assert(c.recognized);assert(c.results.length>=2,"un anillo se compara en los dos lugares");
+ const secondRing=ring2.replace("Prueba Anillo","Segundo Anillo").replace("+60 to maximum Life","+90 to maximum Life");
+ const pair=await call("comparePair",{text:ring,secondText:secondRing,weights:[{stat:"TotalEHP",weight:1}]});
+ assert(pair.recognized&&pair.items.length===2&&pair.tooltip.length>0);
+ assert(pair.results.some(r=>r.slot==="Ring 1"&&r.secondSlot==="Ring 2"));
+ assert(pair.results.some(r=>r.slot==="Ring 2"&&r.secondSlot==="Ring 1"));
+ assert(pair.results.every(r=>r.slot!==r.secondSlot),"el par usa dos lugares diferentes");
+ assert(new Set(pair.tooltip.map(line=>line.block)).size>=pair.results.length,"cada combinación tiene su bloque");
+ for(const r of pair.results)near(r.score,r.ehpPct||0,0.001,"el resultado conjunto usa los pesos elegidos");
+ const reversed=await call("comparePair",{text:secondRing,secondText:ring,weights:[{stat:"TotalEHP",weight:1}]});
+ for(const r of pair.results){
+  const sameSlots=reversed.results.find(x=>x.slot===r.secondSlot&&x.secondSlot===r.slot);
+  assert(sameSlots,"invertir el orden de selección conserva la combinación");
+  near(r.score,sameSlots.score,0.001,"la misma combinación da el mismo puntaje");
+ }
+ const withoutLife=await call("comparePair",{text:ring,secondText:secondRing.replace("+90 to maximum Life\r\n","")});
+ assert(pair.results.every(r=>r.lifePct>withoutLife.results.find(x=>x.slot===r.slot&&x.secondSlot===r.secondSlot).lifePct),"PoB calcula el efecto de la segunda pieza");
+ assert.equal((await call("comparePair",{text:ring,secondText:"hola"})).recognized,false);
+ const amulet=ring.replace("Item Class: Rings","Item Class: Amulets").replace("Ruby Ring","Stellar Amulet");
+ const incompatible=await call("comparePair",{text:amulet,secondText:amulet.replace("Prueba Anillo","Otra pieza")});
+ assert(incompatible.recognized&&incompatible.results.length===0,"dos amuletos no pueden ocupar la misma ranura");
+ const {league,...expectedState}=s;
+ same(await call("state"),expectedState,"comparar dos piezas conserva el personaje");
  console.log("anillo",Math.round(c.ms),"ms");for(const r of c.results)console.log("  ",r.slot,"reemplaza",r.replaces,"|",r.player.slice(0,6).map(x=>(x.good?"▲":"▼")+x.value+" "+x.label).join(", "));
  const tt=c.tooltip,eq=tt.filter(l=>/^Equipping this item in/.test((l.text||"").replace(/\^x[0-9A-F]{6}|\^\d/gi,"")));
  assert(tt.length>0&&tt.every(l=>l.sep||(l.text!==undefined&&l.size>0)),"el cuadro de PoB trae líneas con tamaño");

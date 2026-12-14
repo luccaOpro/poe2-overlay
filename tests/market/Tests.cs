@@ -22,23 +22,38 @@ namespace PobOverlay
                 File.WriteAllText(At(2), "{ roto");
                 File.WriteAllText(At(3), "");
                 File.WriteAllText(At(5), Json.Write(new { display_name = "PoBre" }));
+                File.WriteAllText(At(6), Search("PoB favorito manual"));
                 string mine = File.ReadAllText(At(0));
                 Ok(MarketSaves.Write(dir, new[] { Search("PoB A"), Search("PoB B") }) == 2, "guarda con lugares ocupados");
-                Ok(File.ReadAllText(At(0)) == mine && File.ReadAllText(At(2)) == "{ roto" && File.ReadAllText(At(3)) == "" && File.ReadAllText(At(5)).Contains("PoBre"), "no toca lo del jugador ni lo que no se entiende");
+                Ok(File.ReadAllText(At(0)) == mine && File.ReadAllText(At(2)) == "{ roto" && File.ReadAllText(At(3)) == "" && File.ReadAllText(At(5)).Contains("PoBre") && File.ReadAllText(At(6)).Contains("PoB favorito manual"), "no toca lo del jugador ni lo que no se entiende");
                 Ok(File.ReadAllText(At(1)).Contains("PoB A") && File.ReadAllText(At(4)).Contains("PoB B"), "usa los lugares libres");
-                Ok(MarketSaves.Write(dir, Enumerable.Range(0, 30).Select(i => Search("PoB " + i))) == 16 && Directory.GetFiles(dir).Length == 20, "no pasa de 20");
+                Ok(MarketSaves.Write(dir, Enumerable.Range(0, 30).Select(i => Search("PoB " + i))) == 15 && Directory.GetFiles(dir).Length == 20, "no pasa de 20");
                 Ok(File.ReadAllBytes(At(1))[0] == '{', "sin BOM");
                 MarketSaves.Clear(dir);
-                Ok(Directory.GetFiles(dir).Length == 4 && File.ReadAllText(At(0)) == mine, "quitar saca solo los nuestros");
-                for (int i = 0; i < 14; i++) MarketSaves.Add(dir, "PoB Casco " + i, Search("PoB Casco " + i));
+                Ok(Directory.GetFiles(dir).Length == 5 && File.ReadAllText(At(0)) == mine && File.Exists(At(6)), "quitar saca solo los nuestros");
+                for (int i = 0; i < 13; i++) MarketSaves.Add(dir, "PoB Casco " + i, Search("PoB Casco " + i));
                 MarketSaves.Add(dir, "PoB Buscar Arma", Search("PoB Buscar Arma"));
                 MarketSaves.Add(dir, "PoB Buscar Arma", Search("PoB Buscar Arma"));
                 Ok(Directory.GetFiles(dir).Length == 19, "repetir una búsqueda reemplaza la anterior");
                 MarketSaves.Add(dir, "PoB Buscar Botas", Search("PoB Buscar Botas"));
                 MarketSaves.Add(dir, "PoB Buscar Anillo", Search("PoB Buscar Anillo"));
                 string all = string.Join(" ", Directory.GetFiles(dir).Select(File.ReadAllText));
-                Ok(Directory.GetFiles(dir).Length == 20 && all.Contains("Anillo") && all.Contains("Botas") && !all.Contains("Buscar Arma") && all.Contains("PoB Casco 13"), "lleno: sale la búsqueda nuestra más vieja");
-                Ok(MarketSaves.Write(dir, new[] { Search("PoB Guantes") }) == 1 && Directory.GetFiles(dir).Length == 7 && File.ReadAllText(At(0)) == mine, "pasar la guía deja las búsquedas sueltas y lo del jugador");
+                Ok(Directory.GetFiles(dir).Length == 20 && all.Contains("Anillo") && all.Contains("Botas") && !all.Contains("PoB Buscar Arma") && all.Contains("PoB Casco 12"), "lleno: sale la búsqueda nuestra más vieja");
+                Ok(MarketSaves.Write(dir, new[] { Search("PoB Guantes") }) == 1 && Directory.GetFiles(dir).Length == 8 && File.ReadAllText(At(0)) == mine, "pasar la guía deja las búsquedas sueltas y lo del jugador");
+                System.Collections.Generic.IEnumerable<string> Interrupted()
+                {
+                    yield return Search("PoB prueba");
+                    throw new IOException("interrupción simulada");
+                }
+                var before = Directory.GetFiles(dir).ToDictionary(f => f, File.ReadAllText);
+                bool interrupted = false;
+                try { MarketSaves.Write(dir, Interrupted()); } catch (IOException) { interrupted = true; }
+                Ok(interrupted && before.Count == Directory.GetFiles(dir).Length &&
+                    before.All(p => File.ReadAllText(p.Key) == p.Value) && MarketSaves.HasGuide(dir), "restaura favoritos e índice tras fallo");
+                var changed = MarketSaves.Mine(dir).First();
+                File.WriteAllText(changed, Search("PoB Casco"));
+                MarketSaves.Clear(dir);
+                Ok(File.Exists(changed) && File.ReadAllText(changed) == Search("PoB Casco"), "respeta favorito editado aunque tenga nombre de guía");
                 var w = Json.Read(MarketSaves.FromQuery("{\"stats\":[{\"type\":\"and\",\"filters\":[]},{\"type\":\"weight\",\"value\":{\"min\":0},\"filters\":[{\"id\":\"a\",\"value\":{\"weight\":5.25}}]}],\"filters\":{\"type_filters\":{\"filters\":{\"rarity\":{\"option\":\"nonunique\"}}}}}", "PoB Buscar X"));
                 var group = w["query"]["stats"].First();
                 Ok(w["query"]["stats"].Count == 1 && group["filters"].First()["value"]["weight"].Number == 5.25 && group["filters"].First()["disabled"].Exists && w["sort"]["statgroup.0"].Text == "desc" && w["query"]["filters"]["type_filters"]["filters"]["rarity"]["disabled"].Exists, "con pesos: ordena por la suma y saca los grupos vacíos");

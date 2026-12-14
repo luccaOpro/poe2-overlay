@@ -1,9 +1,10 @@
 #@ SimpleGraphic
 -- Abre Path of Building tal cual, sin cambiar sus archivos, y le suma una sola cosa: importar el personaje cuando la app lo pide.
 -- El pedido lo hace Path of Building con la sesión que ya tiene, igual que su botón de importar. La build abierta no se toca.
--- Se habla por archivos en POB_OVERLAY_DIR: "pedido" (número y personaje), "recibido", "respuesta" (con el mismo número) y "conectado" (número de proceso).
+-- Se habla por archivos en POB_OVERLAY_DIR: "pedido", "recibido.<id>", "respuesta.<id>" y "conectado" (PID y versión).
 -- Con POB_OVERLAY_ONCE atiende un pedido y se cierra sin guardar nada.
 local dir, once = os.getenv("POB_OVERLAY_DIR"), os.getenv("POB_OVERLAY_ONCE") == "1"
+local keepSession = once and os.getenv("POB_OVERLAY_KEEP_SESSION") == "1"
 local pob = GetRuntimePath()
 SetWorkDir(pob)
 GetScriptPath = function() return pob end
@@ -21,10 +22,11 @@ end
 module("Launch")()
 
 local function write(name, text)
-	local f = io.open(dir .. "/" .. name .. ".tmp", "w")
+	local f = io.open(dir .. "/" .. name .. ".tmp", "wb")
 	if not f then return end
-	f:write(text)
-	f:close()
+	local written = f:write(text)
+	local closed = f:close()
+	if not written or not closed then return end
 	os.remove(dir .. "/" .. name)
 	os.rename(dir .. "/" .. name .. ".tmp", dir .. "/" .. name)
 end
@@ -49,7 +51,7 @@ end
 local policy = "character-request-limit-poe2"
 local active, done -- el pedido en curso; done: ya se contestó uno
 local function answer(text)
-	write("respuesta", active.id .. "|" .. text)
+	write("respuesta." .. active.id, text)
 	active, done = nil, true
 end
 
@@ -73,6 +75,8 @@ local function attempt(main)
 	if not main.api then main.api = new("PoEAPI"):PoEAPI(main.lastToken, main.lastRefreshToken, main.tokenExpiry) end
 	local api = main.api
 	if not api.authToken then return answer("sesion") end
+	-- La ventana abierta usa la misma sesión. Si está vencida, que la renueve esa ventana.
+	if keepSession and (not api.tokenExpiry or api.tokenExpiry <= os.time()) then return answer("sesion") end
 	guard(api.rateLimiter)
 	api:DownloadCharacter("poe2", this.name, function(body, err)
 		-- la sesión pudo renovarse en el camino: se guarda como la guarda Path of Building
@@ -83,7 +87,7 @@ local function attempt(main)
 		elseif err and try == 1 and (not err:find("^Response code") or err:find(" 5%d%d")) then this.retryAt = GetTime() + 1500 -- un corte: una vez más
 		elseif err then answer("error " .. tostring(err):gsub("%s+", " "))
 		elseif not body or body == "" or body == "false" then answer("error sin datos")
-		else answer("ok") end
+		else answer("ok\n" .. body) end
 	end)
 end
 
@@ -104,7 +108,7 @@ function launch:OnFrame()
 		if not once then
 			local ffi = require("ffi")
 			pcall(ffi.cdef, "unsigned long GetCurrentProcessId();")
-			write("conectado", tostring(tonumber(ffi.C.GetCurrentProcessId())))
+			write("conectado", tostring(tonumber(ffi.C.GetCurrentProcessId())) .. "|2")
 		end
 	end
 	if once and done then Exit() return end
@@ -121,9 +125,9 @@ function launch:OnFrame()
 	if not f then return end
 	local id, name = (f:read("*l") or ""):match("^(%w+)|(.+)$")
 	f:close()
-	os.remove(dir .. "/pedido")
 	if not id then return end
+	-- El acuse toma posesión del pedido antes de empezar la descarga.
+	if not os.rename(dir .. "/pedido", dir .. "/recibido." .. id) then return end
 	active = { id = id, name = name, tries = 0 }
-	write("recibido", id)
 	guarded(self.main)
 end

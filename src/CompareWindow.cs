@@ -23,7 +23,8 @@ namespace PobOverlay
         List<Entry> lines;
         string note, price;
         List<(string Slot, double Value)> scores = new List<(string, double)>();
-        bool columns;
+        List<Node> ranked = new List<Node>();
+        bool columns, compact;
 
         public CompareWindow()
         {
@@ -60,15 +61,19 @@ namespace PobOverlay
         }
 
         /// <summary>El cuadro de item de PoB tal cual. Si no entra en la pantalla, cada lugar va en su columna.</summary>
-        public void Result(Native.POINT at, Node r, bool place = true, bool sideBySide = false)
+        public void Result(Native.POINT at, Node r, bool place = true, bool sideBySide = false, bool compact = false)
         {
             lines = r["tooltip"].Select(l => new Entry { Sep = l["sep"].True, Text = l["text"].Text, Size = l["size"].Number ?? 14, Block = l["block"].Int }).ToList();
             price = null;
             // El puntaje de cada lugar, el mejor primero. Si ya lo tiene puesto no hay nada que puntuar.
-            scores = r["equippedIn"].Exists ? new List<(string, double)>() : r["results"].Where(x => !x["equipped"].True && x["score"].Number != null)
-                .Select(x => (Names.Slot(x["slot"].Text), x["score"].Number.Value)).OrderByDescending(x => x.Item2).ToList();
-            note = r["equippedIn"].Exists ? "Lo tenés equipado." : r["results"].Count == 0 ? "Este item no se puede comparar con tu personaje." : null;
+            ranked = r["equippedIn"].Exists ? new List<Node>() : r["results"].Where(x => !x["equipped"].True && x["score"].Number != null)
+                .OrderByDescending(x => x["score"].Number.Value).ToList();
+            scores = ranked.Select(x => (SlotLabel(x), x["score"].Number.Value)).ToList();
+            note = r["equippedIn"].Exists ? "Lo tenés equipado." : r["results"].Count == 0
+                ? r["items"].Exists ? "No se pueden equipar juntas con tu personaje." : "Este item no se puede comparar con tu personaje."
+                : null;
             columns = sideBySide;
+            this.compact = compact;
             frame.Background = new SolidColorBrush(Color.FromArgb(PobText.BackAlpha, PobText.Back.R, PobText.Back.G, PobText.Back.B));
             frame.BorderBrush = new SolidColorBrush(Color.FromRgb(58, 63, 71));
             Build();
@@ -106,11 +111,17 @@ namespace PobOverlay
             var rule = PobText.First(lines[0].Text ?? "");
             body.Children.Add(Header(lines.Take(head), rule));
             if (price != null) body.Children.Add(PobText.Line("^xE3D27A" + price, 16, true));
-            for (int i = 0; i < scores.Count; i++)
+            for (int i = 0; i < (compact ? Math.Min(1, scores.Count) : scores.Count); i++)
             {
                 var (place, value) = scores[i];
-                var color = Math.Round(value) == 0 ? "^8" : value > 0 ? "^x33FF77" : "^xDD0022";
+                var color = Math.Round(value) == 0 ? "^8" : ChangeColor(value > 0);
                 body.Children.Add(PobText.Line(color + Points(value) + "  ^7" + place, i == 0 ? 24 : 16, i == 0));
+            }
+            if (compact)
+            {
+                if (ranked.Count > 0) BuildHighlights(ranked[0], rule);
+                if (note != null) body.Children.Add(PobText.Line("^8" + note, 14));
+                return;
             }
             // Lo de antes del primer "Equipping" va arriba, a lo ancho; los lugares después.
             var top = lines.Skip(head).Where(l => l.Block <= 1).ToList();
@@ -135,6 +146,55 @@ namespace PobOverlay
                 body.Children.Add(Rule(rule));
                 body.Children.Add(PobText.Line("^8" + note, 14));
             }
+        }
+
+        static string SlotLabel(Node result)
+        {
+            string first = Names.Slot(result["slot"].Text);
+            return result["secondSlot"].Exists ? first + " + " + Names.Slot(result["secondSlot"].Text) : first;
+        }
+
+        static string ChangeColor(bool good) => good ? "^x33FF77" : "^xDD0022";
+
+        static string HighlightName(string label) => label switch
+        {
+            "Strength" => "Fuerza", "Dexterity" => "Destreza", "Intelligence" => "Inteligencia",
+            "Fire Resistance" => "Res. al fuego", "Cold Resistance" => "Res. al frío",
+            "Lightning Resistance" => "Res. al rayo", "Chaos Resistance" => "Res. al caos",
+            "Phys Max Hit" => "Golpe físico máximo", "Energy Shield" => "Escudo de energía",
+            "Life" => "Vida", "Total Life" => "Vida", _ => label
+        };
+
+        void BuildHighlights(Node result, Color rule)
+        {
+            var changes = new List<string>();
+            bool AddPercent(string label, double? value)
+            {
+                if (!value.HasValue || Math.Abs(value.Value) < 0.05) return false;
+                string number = value.Value.ToString("+0.#;-0.#", System.Globalization.CultureInfo.InvariantCulture);
+                changes.Add(ChangeColor(value.Value > 0) + number + "%  ^7" + label);
+                return true;
+            }
+            bool dps = AddPercent("DPS", result["dpsPct"].Number);
+            bool ehp = AddPercent("Vida efectiva", result["ehpPct"].Number);
+            bool life = AddPercent("Vida", result["lifePct"].Number);
+            bool es = AddPercent("Escudo de energía", result["esPct"].Number);
+
+            var details = result["player"].Concat(result["minion"]).Where(x => x["label"].Exists && x["value"].Exists)
+                .Where(x => !(dps && x["label"].Text.Contains("DPS")) && !(ehp && x["label"].Text == "Effective Hit Pool")
+                    && !(life && x["label"].Text == "Life") && !(es && x["label"].Text == "Energy Shield")).ToList();
+            // Deja lugar a mejoras y pérdidas, incluso cuando PoB lista muchas estadísticas.
+            int remaining = 5 - changes.Count;
+            details = details.OrderByDescending(x => x["label"].Text.Contains("Resistance") && !x["label"].Text.Contains("Over Max")).ToList();
+            bool showLoss = remaining > 0 && details.Any(x => !x["good"].True);
+            var selected = details.Where(x => x["good"].True).Take(remaining - (showLoss ? 1 : 0)).ToList();
+            selected.AddRange(details.Where(x => !x["good"].True).Take(remaining - selected.Count));
+            foreach (var change in selected)
+                changes.Add(ChangeColor(change["good"].True) + change["value"].Text + "  ^7" + HighlightName(change["label"].Text));
+
+            body.Children.Add(Rule(rule));
+            if (changes.Count == 0) body.Children.Add(PobText.Line("^8Sin cambios destacados", 14));
+            else foreach (var change in changes) body.Children.Add(PobText.Line(change, 14));
         }
 
         public static string Points(double v) => (Math.Round(v) > 0 ? "+" : "") + (Math.Round(v) + 0.0).ToString("0", System.Globalization.CultureInfo.InvariantCulture);

@@ -331,8 +331,29 @@ local function scoreOf(weights, base, out, dpsPct)
 	return total
 end
 
--- Corre el cuadro de item original de PoB: el texto sale tal cual y cada comparación se captura estructurada.
--- Así la elección de lugares, frascos, amuletos y joyas es exactamente la de PoB.
+local function comparisonResult(base, out, weights)
+	local env = build.calcsTab.mainEnv
+	local r = { player = diffLines(build.displayStats, env.player, base, out), resists = {} }
+	if env.player.mainSkill.minion and base.Minion and out.Minion then
+		r.minion = diffLines(build.minionDisplayStats, env.minion, base.Minion, out.Minion)
+	end
+	local d0, kind = damageOf(base)
+	local d1 = kind == "total" and out.FullDPS or kind == "minion" and (out.Minion and out.Minion.CombinedDPS or 0) or out.CombinedDPS
+	r.dpsPct, r.ehpPct = pct(d0, d1), pct(base.TotalEHP, out.TotalEHP)
+	r.lifePct, r.esPct = pct(base.Life, out.Life), pct(base.EnergyShield, out.EnergyShield)
+	r.score = num(scoreOf(weights, base, out, r.dpsPct))
+	for _, e in ipairs { "Fire", "Cold", "Lightning", "Chaos" } do
+		r.resists[e:lower()] = { from = num(base[e .. "Resist"]), to = num(out[e .. "Resist"]) }
+	end
+	return r
+end
+
+local function comparisonWeights(request)
+	local ok, weights = pcall(tradeModule().weights, request)
+	return ok and weights or tradeModule().weights()
+end
+
+-- Captura el cuadro original de PoB y cada comparación con sus estadísticas.
 function api.compare(p)
 	need()
 	local item = parseItem(p.text)
@@ -350,27 +371,14 @@ function api.compare(p)
 	build.AddStatComparesToTooltip = original
 	if not ok then error(err, 0) end
 
-	local env, results = build.calcsTab.mainEnv, arr {}
+	local results, weights = arr {}, comparisonWeights(p.weights)
 	-- si un peso guardado ya no existe en PoB, se puntúa con los de siempre
-	local fine, weights = pcall(tradeModule().weights, p.weights)
-	if not fine then weights = tradeModule().weights() end
 	for _, c in ipairs(captured) do
-		local r = { header = c.header }
+		local r = comparisonResult(c.base, c.out, weights)
+		r.header = c.header
 		r.slot = c.header:match("Equipping this item in (.-) will give you") or c.header:match("Removing this item from (.-) will give you")
 		r.replaces = c.header:match("%(replacing (.-)%)%s*$")
 		r.equipped = c.header:match("^Removing") ~= nil
-		if env.player.mainSkill.minion and c.base.Minion and c.out.Minion then
-			r.minion = diffLines(build.minionDisplayStats, env.minion, c.base.Minion, c.out.Minion)
-		end
-		r.player = diffLines(build.displayStats, env.player, c.base, c.out)
-		local d0, kind = damageOf(c.base)
-		local d1 = kind == "total" and c.out.FullDPS or kind == "minion" and (c.out.Minion and c.out.Minion.CombinedDPS or 0) or c.out.CombinedDPS
-		r.dpsPct, r.ehpPct = pct(d0, d1), pct(c.base.TotalEHP, c.out.TotalEHP)
-		r.score = scoreOf(weights, c.base, c.out, r.dpsPct)
-		r.resists = {}
-		for _, e in ipairs { "Fire", "Cold", "Lightning", "Chaos" } do
-			r.resists[e:lower()] = { from = num(c.base[e .. "Resist"]), to = num(c.out[e .. "Resist"]) }
-		end
 		results[#results + 1] = r
 	end
 	-- Equipado: mismo nombre y mismas líneas que la pieza puesta.
@@ -380,6 +388,106 @@ function api.compare(p)
 		if worn and worn.name == item.name and worn.baseName == item.baseName and item.rarity ~= "NORMAL" and item.rarity ~= "MAGIC" then equippedIn = name end
 	end
 	return { recognized = true, item = describe(item), equippedIn = equippedIn, results = results, tooltip = tooltipLines(tip) }
+end
+
+-- Las dos piezas se evalúan juntas, incluso cuando una ranura depende de la otra.
+function api.comparePair(p)
+	need()
+	if type(p.text) ~= "string" or type(p.secondText) ~= "string" then error("Elegí dos piezas", 0) end
+	local first, second = parseItem(p.text), parseItem(p.secondText)
+	if not first or not second then return { recognized = false } end
+	first:BuildModList()
+	second:BuildModList()
+
+	local tab, results = build.itemsTab, arr {}
+	tab:UpdateSockets()
+	local calc, base = build.calcsTab:GetMiscCalculator()
+	local weaponSet = build.calcsTab.mainEnv.weaponSet or tab.activeItemSet.weaponSet
+	local weights = comparisonWeights(p.weights)
+	local tip = new("Tooltip"):Tooltip()
+	local slots = {}
+	for name, slot in pairs(tab.slots) do
+		if not slot.inactive and (not slot.weaponSet or slot.weaponSet == weaponSet) and (slot.weaponSet or slot.shown()) then
+			slots[#slots + 1] = name
+		end
+	end
+	table.sort(slots)
+	local function candidates(item)
+		local names = {}
+		for _, name in ipairs(slots) do
+			if tab:IsItemValidForSlot(item, name) or name:match("^Weapon 2") or (item.type == "Jewel" and name:match("Jewel Socket")) then
+				names[#names + 1] = name
+			end
+		end
+		return names
+	end
+
+	-- PoB solo admite un override. Durante el cálculo se proyectan ambas selecciones
+	-- y luego se restauran los controles y el conjunto equipado, incluso si falla.
+	local function evaluate(a, b)
+		local slotA, slotB = tab.slots[a], tab.slots[b]
+		local oldA, oldB = slotA.selItemId, slotB.selItemId
+		local set = tab.activeItemSet
+		local setA, setB = set[a], set[b]
+		tab.items[-1], tab.items[-2] = first, second
+		slotA.selItemId, slotB.selItemId = -1, -2
+		set[a], set[b] = { selItemId = -1 }, { selItemId = -2 }
+		local ok, out = pcall(function()
+			if not tab:IsItemValidForSlot(first, a) or not tab:IsItemValidForSlot(second, b) then return end
+			local function withinLimit(item)
+				if not item.limit or item.type == "Jewel" then return true end
+				local count = 0
+				for _, name in ipairs(slots) do
+					local other = tab.items[tab.slots[name].selItemId]
+					if other and other.name == item.name then count = count + 1 end
+				end
+				return count <= item.limit
+			end
+			if not withinLimit(first) or not withinLimit(second) then return end
+			local main = a:match("^Weapon 1") and a or b:match("^Weapon 1") and b
+			local override = { repSlotName = main or a, repItem = main == b and second or first }
+			local env = build.calcsTab.calcs.initEnv(build, "CALCULATOR", override)
+			-- El entorno aplica las restricciones de PoB que dependen del conjunto
+			-- entero, como límites de joyas y piezas que deshabilitan otra ranura.
+			local function present(item, name)
+				if item.type == "Flask" or item.type == "Charm" then return env.itemSlotIndex[item] ~= nil end
+				return env.player.itemList[name:gsub(" Swap$", "")] == item
+			end
+			if not present(first, a) or not present(second, b) then return end
+			return calc(override)
+		end)
+		set[a], set[b] = setA, setB
+		slotA.selItemId, slotB.selItemId = oldA, oldB
+		tab.items[-1], tab.items[-2] = nil, nil
+		if not ok then error(out, 0) end
+		return out
+	end
+	local aSlots, bSlots = candidates(first), candidates(second)
+	local items = arr { describe(first), describe(second) }
+	tip:AddLine(17, (colorCodes[first.rarity] or "^7") .. items[1].name)
+	tip:AddLine(17, (colorCodes[second.rarity] or "^7") .. items[2].name)
+	tip:AddSeparator(10)
+	tip:AddLine(14, "^8Comparación de las dos piezas")
+	for _, a in ipairs(aSlots) do
+		for _, b in ipairs(bSlots) do
+			if a ~= b then
+				local out = evaluate(a, b)
+				if out then
+					local r = comparisonResult(base, out, weights)
+					r.slot, r.secondSlot = a, b
+					local header = "^7" .. (tab.slots[a].label or a) .. " + " .. (tab.slots[b].label or b)
+					tip:AddSeparator(10)
+					tip.blocks[#tip.blocks + 1] = { height = 0 }
+					if build:AddStatComparesToTooltip(tip, base, out, header) == 0 then
+						tip:AddLine(14, header)
+						tip:AddLine(14, "^8Sin cambios en las estadísticas")
+					end
+					results[#results + 1] = r
+				end
+			end
+		end
+	end
+	return { recognized = true, items = items, results = results, tooltip = tooltipLines(tip) }
 end
 
 local trade

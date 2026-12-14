@@ -172,6 +172,7 @@ namespace PobOverlay
         static string Fmt(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
         internal static double? Num(string s) => double.TryParse((s ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : (double?)null;
 
+        bool recentOpen;
         public void Draw(StackPanel body)
         {
             // El item puesto en el lugar viene del personaje: si se cargó otro, se piden de nuevo los filtros sin borrar lo que se ve.
@@ -182,6 +183,22 @@ namespace PobOverlay
                 body.Children.Add(Ui.Text(error, "Bad"));
                 if (!string.IsNullOrEmpty(slot)) { var b = Ui.Button("Ver mejoras para este lugar", () => OpenSlot(slot)); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(b); }
                 return;
+            }
+            if (app.RecentTrades.Count > 0)
+            {
+                var recent = new StackPanel();
+                recent.Children.Add(Ui.Button("Recientes  ·  " + app.RecentTrades.Count + (recentOpen ? "  −" : "  +"), () => { recentOpen = !recentOpen; redraw(); }, true));
+                if (recentOpen)
+                {
+                    recent.Children.Add(Ui.Text("Abrí una búsqueda en la web sin salir del personaje.", "Soft", 12));
+                    foreach (var entry in app.RecentTrades)
+                        recent.Children.Add(Ui.Button(entry.Name + "  ·  " + entry.League, () =>
+                        {
+                            try { Trade.Open(entry.Query, entry.League); }
+                            catch (Exception e) { error = e.Message; recentOpen = false; redraw(); }
+                        }, true));
+                }
+                body.Children.Add(Ui.Card(recent));
             }
             var head = new StackPanel();
             if (data != null) ItemHeader(head); else SlotPicker(head);
@@ -251,6 +268,15 @@ namespace PobOverlay
             price.Children.Add(Field("Precio mín.", app.Settings.TradePriceMin, v => app.Settings.TradePriceMin = v));
             price.Children.Add(Field("Precio máx.", app.Settings.TradePriceMax, v => app.Settings.TradePriceMax = v));
             p.Children.Add(price);
+            var budgets = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+            budgets.Children.Add(Ui.Text("Tope rápido:", "Soft", 12));
+            foreach (var amount in new[] { "1", "5", "10", "20" })
+            {
+                var cap = amount;
+                budgets.Children.Add(Ui.Chip(cap, app.Settings.TradePriceMax == cap, () => { app.Settings.TradePriceMax = cap; app.Settings.Save(); redraw(); }));
+            }
+            budgets.Children.Add(Ui.Chip("Sin tope", string.IsNullOrEmpty(app.Settings.TradePriceMax), () => { app.Settings.TradePriceMax = ""; app.Settings.Save(); redraw(); }));
+            p.Children.Add(budgets);
             p.Children.Add(Label("Moneda"));
             p.Children.Add(Chips(currencyIds, currencyNames, () => app.Settings.TradeCurrency, v => app.Settings.TradeCurrency = v));
             p.Children.Add(Label("Vendedor"));
@@ -261,6 +287,9 @@ namespace PobOverlay
             lg.HorizontalAlignment = HorizontalAlignment.Left;
             p.Children.Add(lg);
             body.Children.Add(Ui.Card(p));
+            var reloadWarning = Ui.Text("Si ya abriste el market, puede que necesites volver a entrar. «Salir al selector» envía /exit. La web abre la búsqueda al instante.", "Soft", 12);
+            reloadWarning.Margin = new Thickness(4, 2, 4, 4);
+            body.Children.Add(reloadWarning);
             body.Children.Add(Open());
         }
 
@@ -299,9 +328,9 @@ namespace PobOverlay
 
         UIElement Open()
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
             var b = Ui.Primary("Pasar al market", () => Search(true));
-            var web = Ui.Icon("\uE774", "Abrir en la web", () => Search(false));
+            var web = Ui.Button("Abrir en la web", () => Search(false));
             b.IsEnabled = web.IsEnabled = !searching && (mode != "specific" || choices.Chosen != null);
             b.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(b);
@@ -313,7 +342,7 @@ namespace PobOverlay
         /// <summary>Después de pasar búsquedas, el juego las lee al volver a entrar con el personaje.</summary>
         public static Button Reload(App app)
         {
-            var b = Ui.Button("Recargar market", app.ReloadMarket);
+            var b = Ui.Button("Salir al selector", app.ReloadMarket);
             b.ToolTip = "Escribe /exit en el chat del juego. Después entrá de nuevo con tu personaje. No guardes favoritos antes: el juego pisaría los nuevos.";
             b.Margin = new Thickness(0, 0, 8, 0);
             return b;
@@ -368,6 +397,8 @@ namespace PobOverlay
         public List<object> WeightArgs() => Weights().Where(x => x.Value > 0).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
 
         /// <summary>Pone una propiedad en "Obligatorio" de la búsqueda de mejoras que se acaba de abrir.</summary>
+        public bool RequireMinimum(string id, string text, int min) => choices.RequireMinimum(id, text, min);
+
         public void Require(string id, string text, string kind) => choices.Require(id, text, kind);
 
         void SaveWeights()
@@ -626,6 +657,16 @@ namespace PobOverlay
         async void Search(bool market)
         {
             var c = app.Settings;
+            if (searching) return;
+            var min = Num(c.TradePriceMin);
+            var max = Num(c.TradePriceMax);
+            if ((!string.IsNullOrWhiteSpace(c.TradePriceMin) && !min.HasValue) ||
+                (!string.IsNullOrWhiteSpace(c.TradePriceMax) && !max.HasValue) ||
+                min < 0 || max < 0 || min > max || double.IsNaN(min ?? 0) || double.IsNaN(max ?? 0) || double.IsInfinity(min ?? 0) || double.IsInfinity(max ?? 0))
+            {
+                app.TradeStatus("Revisá el presupuesto. Usá importes positivos y un máximo igual o mayor al mínimo.");
+                return;
+            }
             c.Save();
             var a = new Dictionary<string, object> { ["slot"] = slot, ["status"] = c.TradeStatus };
             Put(a, "priceMin", c.TradePriceMin, false); Put(a, "priceMax", c.TradePriceMax, false);

@@ -4,13 +4,11 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Security.Cryptography;
 
 namespace PobOverlay
 {
-    /// <summary>
-    /// Búsquedas favoritas del market del juego: 20 lugares, un archivo cada uno. Los nuestros se reconocen por el nombre, que empieza con
-    /// "PoB "; los demás son del jugador y no se tocan. El juego los lee al entrar con un personaje.
-    /// </summary>
+    // Solo se reemplazan archivos que coinciden con la última escritura del overlay.
     static class MarketSaves
     {
         public const string Prefix = "PoB ", SearchPrefix = "PoB Buscar ";
@@ -27,7 +25,21 @@ namespace PobOverlay
             return text.Length > MaxName ? text.Substring(0, MaxName).TrimEnd() : text;
         }
 
-        static bool Ours(string file) => NameOf(file).StartsWith(Prefix, StringComparison.Ordinal);
+        static string Registry(string folder) => Path.Combine(folder, ".pob-overlay", "favorites.json");
+
+        static string Hash(byte[] data)
+        {
+            using (var sha = SHA256.Create()) return Convert.ToBase64String(sha.ComputeHash(data));
+        }
+
+        static Dictionary<string, string> ReadRegistry(string folder)
+        {
+            var path = Registry(folder);
+            if (!File.Exists(path)) return new Dictionary<string, string>();
+            try { return Json.Read<Dictionary<string, string>>(File.ReadAllText(path)) ?? new Dictionary<string, string>(); }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+            { return new Dictionary<string, string>(); }
+        }
 
         static string NameOf(string file)
         {
@@ -36,52 +48,84 @@ namespace PobOverlay
             catch (Exception e) when (e is ArgumentException || e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException) { return ""; }
         }
 
-        public static List<string> Mine(string folder) =>
-            Enumerable.Range(0, Places).Select(i => FileOf(folder, i)).Where(f => File.Exists(f) && Ours(f)).ToList();
-
-        /// <summary>Si hay piezas de la guía pasadas antes.</summary>
-        public static bool HasGuide(string folder) => Mine(folder).Any(f => !NameOf(f).StartsWith(SearchPrefix, StringComparison.Ordinal));
-
-        /// <summary>Reemplaza las piezas de la guía por estas, en los lugares libres. Devuelve cuántas entraron.</summary>
-        public static int Write(string folder, IEnumerable<string> searches)
+        public static List<string> Mine(string folder)
         {
-            Directory.CreateDirectory(folder);
-            foreach (var f in Mine(folder).Where(f => !NameOf(f).StartsWith(SearchPrefix, StringComparison.Ordinal))) File.Delete(f);
-            int n = 0;
-            foreach (var json in searches)
-            {
-                var free = Free(folder);
-                if (free == null) break;
-                Create(free, json);
-                n++;
-            }
-            return n;
+            var index = ReadRegistry(folder);
+            return Enumerable.Range(0, Places).Select(i => FileOf(folder, i)).Where(f =>
+                index.TryGetValue(Path.GetFileName(f), out var hash) && File.Exists(f) && Hash(File.ReadAllBytes(f)) == hash).ToList();
         }
 
-        /// <summary>Agrega una búsqueda suelta. Reemplaza a la del mismo nombre; sin lugar, a la búsqueda nuestra más vieja y si no a una pieza de la guía.</summary>
+        static bool IsSearch(string name) => name.StartsWith(SearchPrefix, StringComparison.Ordinal);
+        public static bool HasGuide(string folder) => Mine(folder).Any(f => !IsSearch(NameOf(f)));
+
+        public static int Write(string folder, IEnumerable<string> searches) =>
+            Replace(folder, Mine(folder).Where(f => !IsSearch(NameOf(f))).ToList(), searches);
+
         public static void Add(string folder, string name, string json)
         {
-            Directory.CreateDirectory(folder);
             var mine = Mine(folder);
             var old = mine.FirstOrDefault(f => NameOf(f) == name);
             if (old == null && Free(folder) == null)
-                old = mine.Where(f => NameOf(f).StartsWith(SearchPrefix, StringComparison.Ordinal)).OrderBy(File.GetLastWriteTimeUtc).FirstOrDefault() ?? mine.LastOrDefault()
-                    ?? throw new IOException("Tus favoritos del market están llenos. Borrá uno en el juego.");
-            if (old != null) File.Delete(old);
-            Create(Free(folder), json);
+                old = mine.Where(f => IsSearch(NameOf(f))).OrderBy(File.GetLastWriteTimeUtc).FirstOrDefault() ?? mine.LastOrDefault()
+                    ?? throw new IOException("Tus favoritos están llenos. Quitá uno en el juego.");
+            if (Replace(folder, old == null ? new List<string>() : new List<string> { old }, new[] { json }) != 1)
+                throw new IOException("No hay espacio en el market.");
         }
 
-        public static void Clear(string folder) { foreach (var f in Mine(folder)) File.Delete(f); }
-
+        public static void Clear(string folder) => Replace(folder, Mine(folder), Array.Empty<string>());
         static string Free(string folder) => Enumerable.Range(0, Places).Select(i => FileOf(folder, i)).FirstOrDefault(f => !File.Exists(f));
 
-        static void Create(string file, string json)
+        // Los archivos anteriores quedan a resguardo hasta publicar el nuevo índice.
+        static int Replace(string folder, List<string> old, IEnumerable<string> searches)
         {
-            // CreateNew: si el juego ocupó el lugar recién, no se pisa.
-            using (var f = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
+            var registry = Registry(folder);
+            var index = ReadRegistry(folder);
+            var work = Path.Combine(Path.GetDirectoryName(registry), Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(work);
+            var moved = new Dictionary<string, string>();
+            var placed = new Dictionary<string, string>();
+            var committed = false;
+            try
             {
-                var bytes = new UTF8Encoding(false).GetBytes(json);
-                f.Write(bytes, 0, bytes.Length);
+                foreach (var file in old)
+                {
+                    string name = Path.GetFileName(file), backup = Path.Combine(work, name);
+                    File.Move(file, backup);
+                    moved.Add(file, backup);
+                    if (!index.TryGetValue(name, out var h) || Hash(File.ReadAllBytes(backup)) != h)
+                        throw new IOException("El juego cambió los favoritos. Intentá de nuevo.");
+                    index.Remove(name);
+                }
+                foreach (var json in searches)
+                {
+                    var file = Free(folder);
+                    if (file == null) break;
+                    var bytes = Encoding.UTF8.GetBytes(json);
+                    var tmp = Path.Combine(work, "nuevo.tmp");
+                    File.WriteAllBytes(tmp, bytes);
+                    File.Move(tmp, file);
+                    placed[file] = index[Path.GetFileName(file)] = Hash(bytes);
+                }
+                var next = Path.Combine(work, "indice.tmp");
+                File.WriteAllText(next, Json.Write(index));
+                if (File.Exists(registry)) File.Replace(next, registry, null); else File.Move(next, registry);
+                committed = true;
+                return placed.Count;
+            }
+            finally
+            {
+                if (!committed)
+                {
+                    foreach (var p in placed)
+                        try { if (File.Exists(p.Key) && Hash(File.ReadAllBytes(p.Key)) == p.Value) File.Delete(p.Key); }
+                        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+                    foreach (var p in moved)
+                        try { File.Move(p.Value, p.Key); }
+                        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+                }
+                if (committed || !moved.Values.Any(File.Exists))
+                    try { Directory.Delete(work, true); }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
             }
         }
 

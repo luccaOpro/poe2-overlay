@@ -92,6 +92,20 @@ namespace PobOverlay
             return await SaveMarket(slots, step);
         }
 
+        public IEnumerable<string> Priorities()
+        {
+            if (stale || loading || result == null) yield break;
+            var passives = result["passives"];
+            var next = passives["next"].FirstOrDefault();
+            if (next != null) yield return "Pasiva  ·  " + next["name"].Text;
+            if (passives["unknown"].Int > 0) yield return "Pasivas sin identificar  ·  " + passives["unknown"].Int;
+            var gem = Next().FirstOrDefault();
+            if (gem.Name != null) yield return (gem.Support ? "Soporte" : "Gema") + "  ·  " + gem.Name + "  ·  nivel " + gem.From;
+            var gear = result["slots"].FirstOrDefault(x => x["unique"].Text != "" || x["base"].Text != "");
+            if (gear != null) yield return Names.Slot(gear["slot"].Text) + " de la guía  ·  " +
+                (gear["unique"].Text != "" ? gear["unique"].Text : gear["base"].Text);
+        }
+
         async Task Fetch()
         {
             var file = app.Settings.GuideFile;
@@ -106,6 +120,13 @@ namespace PobOverlay
             }
             catch (Exception e) { error = e.Message; Log.Write("guía: " + e.Message); result = null; }
             loading = false;
+            if (seen != app.StateVersion || file != app.Settings.GuideFile)
+            {
+                result = null;
+                stale = true;
+                Warm();
+                return;
+            }
             redraw();
             Loaded?.Invoke();
         }
@@ -216,7 +237,7 @@ namespace PobOverlay
             var pas = r["passives"];
             int taken = pas["taken"].Int, total = pas["total"].Int;
             var pc = new StackPanel();
-            pc.Children.Add(Ui.Row(Ui.Title("Pasivas de la guía"), Ui.Text(taken + " de " + total, "Text", 12.5, true)));
+            pc.Children.Add(Ui.Row(Ui.Title("Pasivas de la guía"), Ui.Text(taken + " de " + total + (pas["unknown"].Int > 0 ? " identificadas" : ""), "Text", 12.5, true)));
             pc.Children.Add(Bar(total > 0 ? (double)taken / total : 0));
             var next = pas["next"].ToList();
             if (next.Count > 0)
@@ -235,7 +256,7 @@ namespace PobOverlay
             }
             int extra = pas["extra"].Count, unknown = pas["unknown"].Int;
             if (extra > 0) pc.Children.Add(Ui.Text(extra + " pasivas tuyas no están en la guía.", "Soft", 12));
-            if (unknown > 0) pc.Children.Add(Ui.Text(unknown + " pasivas de la guía no se reconocen.", "Soft", 12));
+            if (unknown > 0) pc.Children.Add(Ui.Text(unknown + " pasivas sin identificar · " + string.Join(", ", pas["unresolved"].Take(6).Select(x => x.Text)), "Soft", 12));
             body.Children.Add(Ui.Card(pc));
 
             int level = app.State["level"].Int;
@@ -337,10 +358,14 @@ namespace PobOverlay
             try
             {
                 if (!Directory.Exists(LootView.GameFolder)) throw new IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
-                var list = await MarketSearches(app, slots, app.Weights(), (i, n) => { marketNote = "Armando " + i + " de " + n + "…"; if (step != null) step(i, n); else redraw(); });
+                int version = app.StateVersion;
+                var links = new List<(string Name, string Query)>();
+                var list = await MarketSearches(app, slots, app.Weights(), (i, n) => { marketNote = "Armando " + i + " de " + n + "…"; if (step != null) step(i, n); else redraw(); }, links);
+                if (version != app.StateVersion) throw new IOException("Cambió tu personaje. Volvé a pasar la guía.");
                 int n = MarketSaves.Write(MarketSaves.Folder, list);
+                foreach (var link in links.Take(n).Reverse()) app.RememberTrade(link.Name, link.Query, app.League);
                 marketNote = (n < list.Count ? "Entraron " + n + " de " + list.Count + ": no quedan lugares." : n + " piezas listas.") + " Falta recargar.";
-                saved = true;
+                saved = n > 0;
             }
             catch (Exception e) { marketNote = e.Message; Log.Write("market: " + e.Message); }
             marketBusy = false;
@@ -348,7 +373,7 @@ namespace PobOverlay
             return saved;
         }
 
-        internal static async Task<List<string>> MarketSearches(App app, List<Node> slots, List<object> weights, Action<int, int> progress = null)
+        internal static async Task<List<string>> MarketSearches(App app, List<Node> slots, List<object> weights, Action<int, int> progress = null, List<(string Name, string Query)> links = null)
         {
             var list = new List<string>();
             for (int i = 0; i < slots.Count; i++)
@@ -361,7 +386,9 @@ namespace PobOverlay
                 if (query == "") continue; // frascos y charms sin nada que filtrar no gastan uno de los 20 lugares
                 // La base solo va en el nombre si se busca esa base.
                 var what = s["unique"].Text != "" ? s["unique"].Text : Json.Read(query)["type"].Text;
-                list.Add(MarketSaves.FromQuery(query, MarketSaves.NameFor(Names.Slot(s["slot"].Text), what)));
+                var name = MarketSaves.NameFor(Names.Slot(s["slot"].Text), what);
+                list.Add(MarketSaves.FromQuery(query, name));
+                links?.Add((name, query));
             }
             return list;
         }
