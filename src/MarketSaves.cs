@@ -73,6 +73,85 @@ namespace PobOverlay
         }
 
         public static void Clear(string folder) => Replace(folder, Mine(folder), Array.Empty<string>());
+        static IEnumerable<string> AllSlots(string folder) =>
+            Enumerable.Range(0, Places).Select(i => FileOf(folder, i)).Where(File.Exists);
+
+        public static int CountAll(string folder) => AllSlots(folder).Count();
+
+        public static string ClearAll(string folder, string backupRoot)
+        {
+            if (!Directory.Exists(folder)) return null;
+            var game = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(Path.GetFileName(game), "LocalSave", StringComparison.OrdinalIgnoreCase))
+                game = Path.GetDirectoryName(game);
+            var root = Path.GetFullPath(backupRoot).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (string.Equals(root, game, StringComparison.OrdinalIgnoreCase) ||
+                root.StartsWith(game + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new IOException("La copia de seguridad debe estar fuera de la carpeta del juego.");
+
+            var files = AllSlots(folder).ToList();
+            if (files.Count == 0) return null;
+            var registry = Registry(folder);
+            if (File.Exists(registry)) files.Add(registry);
+
+            var id = Guid.NewGuid().ToString("N");
+            var backup = Path.Combine(root, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + id);
+            var work = Path.Combine(folder, ".pob-market-clear-" + id);
+            var snapshots = new Dictionary<string, byte[]>();
+            var moved = new Dictionary<string, string>();
+
+            // Completar la copia antes de retirar cualquier archivo del juego.
+            foreach (var file in files)
+            {
+                if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("No se puede vaciar el market con archivos enlazados.");
+                var bytes = File.ReadAllBytes(file);
+                var destination = Path.Combine(backup, file == registry ? ".pob-overlay" : "", Path.GetFileName(file));
+                Directory.CreateDirectory(Path.GetDirectoryName(destination));
+                File.WriteAllBytes(destination, bytes);
+                snapshots.Add(file, bytes);
+            }
+
+            Directory.CreateDirectory(work);
+            try
+            {
+                foreach (var file in files)
+                {
+                    var staged = Path.Combine(work, Path.GetFileName(file));
+                    File.Move(file, staged);
+                    moved.Add(file, staged);
+                    if (!File.ReadAllBytes(staged).SequenceEqual(snapshots[file]))
+                        throw new IOException("El juego cambió los favoritos. Cerralo e intentá de nuevo.");
+                }
+                if (CountAll(folder) != 0 || File.Exists(registry))
+                    throw new IOException("El juego cambió los favoritos. Cerralo e intentá de nuevo.");
+            }
+            catch (Exception failure)
+            {
+                var recoveryErrors = new List<Exception> { failure };
+                foreach (var entry in moved)
+                    try { File.Move(entry.Value, entry.Key); }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { recoveryErrors.Add(e); }
+                if (recoveryErrors.Count > 1)
+                    throw new IOException("No se pudieron restaurar todos los favoritos. Copia: " + backup + ". Archivos pendientes: " + work,
+                        new AggregateException(recoveryErrors));
+                RemoveClearWork(work, Array.Empty<string>());
+                throw;
+            }
+            RemoveClearWork(work, moved.Values);
+            return backup;
+        }
+
+        static void RemoveClearWork(string work, IEnumerable<string> staged)
+        {
+            try
+            {
+                foreach (var file in staged) File.Delete(file);
+                Directory.Delete(work);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        }
+
         static string Free(string folder) => Enumerable.Range(0, Places).Select(i => FileOf(folder, i)).FirstOrDefault(f => !File.Exists(f));
 
         // Los archivos anteriores quedan a resguardo hasta publicar el nuevo índice.

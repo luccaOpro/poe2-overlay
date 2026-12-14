@@ -29,7 +29,7 @@ namespace PobOverlay
             "#B42A31", "#2B5BC4", "#0E6F8C", "#0B7A62", "#B8501A", "#1F6FB0", "#7F6A00", "#A2379A", "#6E5A38", "#B03A32", "#2E7A2A", "#3B54B8", "#7E5C1E", "#2E7A2A", "#4F7418", "#8F5E00",
         };
 
-        public const double DockWidth = 40, DockHeight = 132;
+        public const double DockWidth = 40, DockHeight = 154;
 
         const string xmlns = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
 

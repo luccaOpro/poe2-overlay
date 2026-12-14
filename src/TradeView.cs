@@ -184,22 +184,6 @@ namespace PobOverlay
                 if (!string.IsNullOrEmpty(slot)) { var b = Ui.Button("Ver mejoras para este lugar", () => OpenSlot(slot)); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(b); }
                 return;
             }
-            if (app.RecentTrades.Count > 0)
-            {
-                var recent = new StackPanel();
-                recent.Children.Add(Ui.Button("Recientes  ·  " + app.RecentTrades.Count + (recentOpen ? "  −" : "  +"), () => { recentOpen = !recentOpen; redraw(); }, true));
-                if (recentOpen)
-                {
-                    recent.Children.Add(Ui.Text("Abrí una búsqueda en la web sin salir del personaje.", "Soft", 12));
-                    foreach (var entry in app.RecentTrades)
-                        recent.Children.Add(Ui.Button(entry.Name + "  ·  " + entry.League, () =>
-                        {
-                            try { Trade.OpenWindow(entry.Query, entry.League); }
-                            catch (Exception e) { error = e.Message; recentOpen = false; redraw(); }
-                        }, true));
-                }
-                body.Children.Add(Ui.Card(recent));
-            }
             var head = new StackPanel();
             if (data != null) ItemHeader(head); else SlotPicker(head);
             if (!string.IsNullOrEmpty(slot))
@@ -209,11 +193,17 @@ namespace PobOverlay
                 modes.Children.Add(Ui.Chip("Mejoras", mode == "upgrades", () => { mode = "upgrades"; redraw(); }));
                 modes.Children.Add(Ui.Chip("Item específico", mode == "specific", () => { mode = "specific"; redraw(); }));
                 head.Children.Add(modes);
-                head.Children.Add(Open());
-                head.Children.Add(Ui.Text("Buscar ahora abre la tienda web en otra ventana. Guardar favorito prepara el market del juego.", "Soft", 12));
+                head.Children.Add(Actions());
             }
             body.Children.Add(Ui.Card(head));
-            if (string.IsNullOrEmpty(slot)) return;
+            if (string.IsNullOrEmpty(slot))
+            {
+                body.Children.Add(MarketActions.Clear(app));
+                DrawRecent(body);
+                return;
+            }
+
+            body.Children.Add(choices.ItemCard(mode == "similar" && data != null ? data["item"]["base"].Text : null));
 
             if (mode == "similar" && data != null)
             {
@@ -244,22 +234,20 @@ namespace PobOverlay
                 }
             }
 
-            if (mode == "specific" && choices.Chosen == null) body.Children.Add(Ui.Text("Elegí un item.", "Soft", 12));
-            body.Children.Add(choices.ItemCard(mode == "similar" && data != null ? data["item"]["base"].Text : null));
             body.Children.Add(choices.PropsCard("Obligatorio", true));
             body.Children.Add(choices.PropsCard("Prohibido", false));
 
             var c = new StackPanel();
-            c.Children.Add(Ui.Title("Límites"));
+            c.Children.Add(Ui.Title("Filtros de equipo"));
             var limits = new WrapPanel();
             limits.Children.Add(Field("Nivel de item mín.", ilvlMin, v => ilvlMin = v));
             limits.Children.Add(Field("Nivel máx.", levelMax, v => levelMax = v));
             limits.Children.Add(Field("Engarces mín.", sockets, v => sockets = v));
             if (mode == "similar") limits.Children.Add(Field("Calidad mín.", quality, v => quality = v));
             c.Children.Add(limits);
-            c.Children.Add(Label("Corrupto"));
+            c.Children.Add(Label("Corrupción"));
             c.Children.Add(Chips(new[] { "any", "no", "yes" }, new[] { "Cualquiera", "No", "Sí" }, () => corrupted, v => corrupted = v));
-            c.Children.Add(Label("Espejados"));
+            c.Children.Add(Label("Espejado"));
             c.Children.Add(Chips(new[] { "any", "no" }, new[] { "Cualquiera", "No" }, () => mirrored, v => mirrored = v));
             body.Children.Add(Ui.Card(c));
 
@@ -270,7 +258,7 @@ namespace PobOverlay
             price.Children.Add(Field("Precio máx.", app.Settings.TradePriceMax, v => app.Settings.TradePriceMax = v));
             p.Children.Add(price);
             var budgets = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
-            budgets.Children.Add(Ui.Text("Tope rápido:", "Soft", 12));
+            budgets.Children.Add(Label("Tope rápido"));
             foreach (var amount in new[] { "1", "5", "10", "20" })
             {
                 var cap = amount;
@@ -288,11 +276,23 @@ namespace PobOverlay
             lg.HorizontalAlignment = HorizontalAlignment.Left;
             p.Children.Add(lg);
             body.Children.Add(Ui.Card(p));
-            var reloadWarning = Ui.Text("Si ya abriste el market, puede que necesites volver a entrar. «Salir al selector» envía /exit. La web abre la búsqueda al instante.", "Soft", 12);
-            reloadWarning.Margin = new Thickness(4, 2, 4, 4);
-            body.Children.Add(reloadWarning);
-            body.Children.Add(Reload(app));
-            body.Children.Add(Open());
+            body.Children.Add(Actions());
+            DrawRecent(body);
+        }
+
+        void DrawRecent(StackPanel body)
+        {
+            if (app.RecentTrades.Count > 0)
+            {
+                var recent = new StackPanel();
+                recent.Children.Add(Ui.Button("Búsquedas recientes  ·  " + app.RecentTrades.Count + (recentOpen ? "  −" : "  +"), () => { recentOpen = !recentOpen; redraw(); }, true));
+                if (recentOpen)
+                {
+                    foreach (var entry in app.RecentTrades)
+                        recent.Children.Add(MarketActions.Recent(app, entry.Name, entry.Query, entry.League));
+                }
+                body.Children.Add(Ui.Card(recent));
+            }
         }
 
         void ItemHeader(StackPanel head)
@@ -319,40 +319,18 @@ namespace PobOverlay
         /// <summary>Sin item: se elige el lugar y se buscan mejoras para el personaje.</summary>
         void SlotPicker(StackPanel head)
         {
-            head.Children.Add(Ui.Title("Lugar"));
+            head.Children.Add(Ui.Title("Lugar del equipo"));
             var w = new WrapPanel();
             var names = mainSlots.Concat(app.State["items"].Select(i => i["slot"].Text).Where(s => !mainSlots.Contains(s) && !s.StartsWith("Jewel")));
             foreach (var s in names) { var name = s; w.Children.Add(Ui.Chip(Names.Slot(s), name == slot, () => OpenSlot(name))); }
             head.Children.Add(w);
-            if (string.IsNullOrEmpty(slot))
-                head.Children.Add(Ui.Text("Elegí un lugar.", "Soft"));
         }
 
-        UIElement Open()
-        {
-            var row = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-            var now = Ui.Primary("Buscar ahora", () => Search(TradeTarget.Window));
-            now.ToolTip = "Abre la tienda oficial en una ventana de Edge. Si no está instalado, usa tu navegador.";
-            now.Margin = new Thickness(0, 0, 8, 0);
-            row.Children.Add(now);
-            var b = Ui.Button("Guardar favorito", () => Search(TradeTarget.Favorites));
-            var web = Ui.Button("Web", () => Search(TradeTarget.Browser));
-            web.ToolTip = "Abrir en el navegador predeterminado";
-            now.IsEnabled = b.IsEnabled = web.IsEnabled = !searching && (mode != "specific" || choices.Chosen != null);
-            b.Margin = new Thickness(0, 0, 8, 0);
-            row.Children.Add(b);
-            row.Children.Add(web);
-            return row;
-        }
+        FrameworkElement Actions() => MarketActions.Row(app, () => Search(TradeTarget.Favorites),
+            () => Search(TradeTarget.Browser), !searching && (mode != "specific" || choices.Chosen != null));
 
         /// <summary>Después de pasar búsquedas, el juego las lee al volver a entrar con el personaje.</summary>
-        public static Button Reload(App app)
-        {
-            var b = Ui.Button("Salir al selector", app.ReloadMarket);
-            b.ToolTip = "Escribe /exit en el chat del juego. Después entrá de nuevo con tu personaje. No guardes favoritos antes: el juego pisaría los nuevos.";
-            b.Margin = new Thickness(0, 0, 8, 0);
-            return b;
-        }
+        public static Button Reload(App app) => MarketActions.Exit(app);
 
         string MarketName()
         {
@@ -425,7 +403,7 @@ namespace PobOverlay
         UIElement Improve()
         {
             var p = new StackPanel();
-            p.Children.Add(Ui.Title("Mejorar"));
+            p.Children.Add(Ui.Title("Prioridad de mejora"));
             if (stats == null)
             {
                 if (statsError != null) p.Children.Add(Ui.Text(statsError, "Bad"));
@@ -444,7 +422,7 @@ namespace PobOverlay
 
             Skills(p);
 
-            p.Children.Add(Label("Qué pesa más"));
+            p.Children.Add(Label("Peso por estadística"));
             foreach (var s in stats.Where(s => w.ContainsKey(s.Id))) p.Children.Add(WeightRow(s, w));
             if (!w.Any(x => x.Value > 0)) p.Children.Add(Ui.Text("Poné un peso mayor a 0 en alguna estadística.", "Bad", 12));
             var add = Ui.Button(picking ? "Cerrar" : "Agregar otra", () => { picking = !picking; redraw(); }, true);
@@ -460,7 +438,7 @@ namespace PobOverlay
         {
             var s = app.State;
             var marked = s["skills"].Count(k => k["inFullDps"].True);
-            p.Children.Add(Label("El daño se mide con"));
+            p.Children.Add(Label("Habilidades para calcular el daño"));
             if (marked > 1)
             {
                 var line = new WrapPanel();

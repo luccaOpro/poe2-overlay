@@ -13,6 +13,7 @@ namespace PobOverlay
         static int Main()
         {
             var dir = Path.Combine(Path.GetTempPath(), "pob-market-" + Guid.NewGuid().ToString("N"));
+            var backups = dir + "-backups";
             string At(int i) => Path.Combine(dir, "TradeMarketSearch" + i + ".data");
             try
             {
@@ -73,8 +74,40 @@ namespace PobOverlay
                 Ok(s["query"]["stats"].Count == 1 && s["sort"]["price"].Text == "asc" && s["query"]["type"].Text == "Ruby Ring", "sin pesos: ordena por precio");
                 Ok(MarketSaves.NameFor("Cinturón", "Fine Belt") == "PoB Cinturon: Fine Belt", "nombre sin tildes");
                 Ok(MarketSaves.NameFor("Arma", new string('x', 90)).Length == MarketSaves.MaxName, "nombre corto");
+
+                MarketSaves.Add(dir, "PoB Casco nuevo", Search("PoB Casco nuevo"));
+                var unrelated = Path.Combine(dir, "TradeMarketSearch20.data");
+                File.WriteAllText(unrelated, "ajustes");
+                var registry = Path.Combine(dir, ".pob-overlay", "favorites.json");
+                var saved = Enumerable.Range(0, MarketSaves.Places).Select(At).Where(File.Exists)
+                    .ToDictionary(f => f, File.ReadAllBytes);
+                var registryBytes = File.ReadAllBytes(registry);
+                Ok(MarketSaves.CountAll(dir) == saved.Count && saved.ContainsKey(At(0)), "cuenta los favoritos de PoB y los del jugador");
+                bool rejected = false;
+                try { MarketSaves.ClearAll(dir, Path.Combine(dir, "backup")); }
+                catch (IOException) { rejected = true; }
+                Ok(rejected && saved.Keys.All(File.Exists), "rechaza la copia dentro del juego sin retirar archivos");
+                if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+                {
+                    bool locked = false;
+                    using (File.Open(At(2), FileMode.Open, FileAccess.Read, FileShare.Read))
+                        try { MarketSaves.ClearAll(dir, backups); }
+                        catch (IOException) { locked = true; }
+                    Ok(locked && saved.All(p => File.ReadAllBytes(p.Key).SequenceEqual(p.Value)) &&
+                        File.ReadAllBytes(registry).SequenceEqual(registryBytes), "restaura los favoritos si un archivo está en uso");
+                }
+                string backup = MarketSaves.ClearAll(dir, backups);
+                Ok(MarketSaves.CountAll(dir) == 0 && File.ReadAllText(unrelated) == "ajustes" && !File.Exists(registry) &&
+                    saved.All(p => File.ReadAllBytes(Path.Combine(backup, Path.GetFileName(p.Key))).SequenceEqual(p.Value)) &&
+                    File.ReadAllBytes(Path.Combine(backup, ".pob-overlay", "favorites.json")).SequenceEqual(registryBytes),
+                    "vacía todos los favoritos y guarda una copia exacta fuera del juego");
+                Ok(MarketSaves.ClearAll(dir, backups) == null, "vaciar un market vacío no genera otra copia");
             }
-            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                if (Directory.Exists(backups)) Directory.Delete(backups, true);
+            }
             Console.WriteLine(failed == 0 ? "TODO OK (" + total + ")" : "FALLARON " + failed + " de " + total);
             return failed == 0 ? 0 : 1;
         }

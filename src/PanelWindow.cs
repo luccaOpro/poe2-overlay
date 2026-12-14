@@ -88,7 +88,7 @@ namespace PobOverlay
                 DragMove();
                 app.Detach(Left, Top);
             };
-            for (int i = 0; i < 4; i++) nav.ColumnDefinitions.Add(new ColumnDefinition());
+            for (int i = 0; i < 4; i++) nav.ColumnDefinitions.Add(new ColumnDefinition { MinWidth = 0 });
             nav.RowDefinitions.Add(new RowDefinition());
             nav.RowDefinitions.Add(new RowDefinition());
             var foot = new Border { Child = status, Padding = new Thickness(14, 7, 14, 8), BorderThickness = new Thickness(0, 1, 0, 0) }.Res(Border.BorderBrushProperty, "Line");
@@ -245,9 +245,17 @@ namespace PobOverlay
             {
                 var name = shown[i];
                 var b = Ui.Button(name, () => Select(name), true);
-                b.Padding = new Thickness(4, 5, 4, 5);
-                b.Margin = new Thickness(1);
-                if (name == tab && !news) { b.FontWeight = FontWeights.SemiBold; b.Res(Control.ForegroundProperty, "Text").Res(Control.BackgroundProperty, "Raised").Res(Control.BorderBrushProperty, "Soft"); }
+                b.Padding = new Thickness(3, 5, 3, 5);
+                b.Margin = new Thickness(2, 1, 2, 1);
+                b.MinHeight = 30;
+                b.ToolTip = name;
+                System.Windows.Automation.AutomationProperties.SetName(b, "Ir a " + name);
+                if (name == tab && !news)
+                {
+                    b.FontWeight = FontWeights.SemiBold;
+                    b.BorderThickness = new Thickness(0, 0, 0, 2);
+                    b.Res(Control.ForegroundProperty, "Text").Res(Control.BackgroundProperty, "Raised").Res(Control.BorderBrushProperty, "Good");
+                }
                 Grid.SetRow(b, i / 4); Grid.SetColumn(b, i % 4);
                 nav.Children.Add(b);
             }
@@ -333,7 +341,23 @@ namespace PobOverlay
         {
             var asc = s["ascendancy"].Text;
             var title = new StackPanel();
-            title.Children.Add(Ui.Text($"{(asc != "" && asc != "None" ? asc : s["class"].Text)}, nivel {s["level"].Int}", "Text", 17, true));
+            var identity = new DockPanel { LastChildFill = true };
+            var level = s["level"].Int;
+            var levelBadge = Ui.Text("Nv. " + level, "Good", 12, true);
+            levelBadge.Padding = new Thickness(8, 4, 8, 4);
+            levelBadge.Margin = new Thickness(8, 0, 0, 0);
+            levelBadge.VerticalAlignment = VerticalAlignment.Center;
+            levelBadge.HorizontalAlignment = HorizontalAlignment.Right;
+            levelBadge.Res(TextBlock.BackgroundProperty, "Raised");
+            levelBadge.ToolTip = "Nivel del personaje";
+            System.Windows.Automation.AutomationProperties.SetName(levelBadge, "Nivel " + level);
+            DockPanel.SetDock(levelBadge, Dock.Right);
+            identity.Children.Add(levelBadge);
+            var characterName = Ui.Text(asc != "" && asc != "None" ? asc : s["class"].Text, "Text", 17, true);
+            characterName.TextTrimming = TextTrimming.CharacterEllipsis;
+            characterName.VerticalAlignment = VerticalAlignment.Center;
+            identity.Children.Add(characterName);
+            title.Children.Add(identity);
             var sum = s["summary"];
             var kind = DpsKind(sum);
             var main = s["skills"].FirstOrDefault(k => k["index"].Int == s["mainSkill"].Int);

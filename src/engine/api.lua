@@ -231,6 +231,7 @@ function api.state()
 	return {
 		name = build.buildName, class = build.spec.curClassName, ascendancy = build.spec.curAscendClassName,
 		level = build.characterLevel, mainSkill = build.mainSocketGroup,
+		resistTotals = { fire = o.FireResistTotal, cold = o.ColdResistTotal, lightning = o.LightningResistTotal },
 		summary = { dps = num(dps), dpsKind = dpsKind, ehp = num(o.TotalEHP), life = num(o.Life), es = num(o.EnergyShield), mana = num(o.Mana),
 			fire = num(o.FireResist), cold = num(o.ColdResist), lightning = num(o.LightningResist), chaos = num(o.ChaosResist) },
 		items = items, skills = skills, fullDps = fullDps, act = act, stats = stats, warnings = warnings,

@@ -334,16 +334,17 @@ namespace PobOverlay
         UIElement Market(List<Node> slots)
         {
             var p = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var go = Ui.Button("Pasar al market", () => { var _ = SaveMarket(slots); });
+            var row = new WrapPanel();
+            var go = Ui.Primary("Guardar en favoritos", () => { var _ = SaveMarket(slots); });
             go.ToolTip = "Guarda estas piezas como favoritos del market del juego";
             go.IsEnabled = !marketBusy;
             go.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(go);
             row.Children.Add(TradeView.Reload(app));
+            row.Children.Add(MarketActions.Clear(app));
             if (MarketSaves.Mine(MarketSaves.Folder).Count > 0)
             {
-                row.Children.Add(Ui.Icon("\uE74D", "Sacar del market lo que pasó la app", ClearMarket));
+                row.Children.Add(Ui.Button("Quitar solo los de la app", ClearMarket, true));
             }
             p.Children.Add(row);
             if (marketNote != "") { var t = Ui.Text(marketNote, "Text", 12); t.Margin = new Thickness(0, 4, 0, 0); p.Children.Add(t); }
@@ -364,7 +365,7 @@ namespace PobOverlay
                 if (version != app.StateVersion) throw new IOException("Cambió tu personaje. Volvé a pasar la guía.");
                 int n = MarketSaves.Write(MarketSaves.Folder, list);
                 foreach (var link in links.Take(n).Reverse()) app.RememberTrade(link.Name, link.Query, app.League);
-                marketNote = (n < list.Count ? "Entraron " + n + " de " + list.Count + ": no quedan lugares." : n + " piezas listas.") + " Falta recargar.";
+                marketNote = (n < list.Count ? "Entraron " + n + " de " + list.Count + ": no quedan lugares." : n + " piezas listas.") + " Usá Exit si ya abriste el market.";
                 saved = n > 0;
             }
             catch (Exception e) { marketNote = e.Message; Log.Write("market: " + e.Message); }
@@ -395,7 +396,7 @@ namespace PobOverlay
 
         void ClearMarket()
         {
-            try { MarketSaves.Clear(MarketSaves.Folder); marketNote = "Listo. Falta recargar."; }
+            try { MarketSaves.Clear(MarketSaves.Folder); marketNote = "Listo. Usá Exit si ya abriste el market."; }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { marketNote = e.Message; Log.Write("market: " + e.Message); }
             redraw();
         }

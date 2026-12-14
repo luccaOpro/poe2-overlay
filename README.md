@@ -19,9 +19,9 @@ Los cálculos los hace el motor de [Path of Building Community](https://github.c
 
 ## Market · vista previa 0.8.0-2
 
-**Buscar ahora** abre la consulta oficial en una ventana independiente de Microsoft Edge. Si Edge no está instalado se usa el navegador predeterminado. **Web** conserva la opción de abrir una pestaña convencional. La ventana es externa y puede requerir iniciar sesión en la web oficial. Ninguna de estas dos acciones escribe favoritos ni envía comandos al juego.
+El **globo** abre la búsqueda en el navegador y la guarda en Recientes durante la sesión del overlay. No crea favoritos en tu cuenta web.
 
-**Guardar favorito** escribe en LocalSave. Si todavía no abriste el market en esta sesión, prepará todas las búsquedas antes de abrirlo. Si ya lo abriste, el botón **Salir al selector** sigue disponible al final de Tienda y envía /exit solo al pulsarlo.
+**Guardar en favorito** escribe en LocalSave. Guardá todas las búsquedas antes de abrir el market. Si ya lo abriste, usá **Exit** y volvé a entrar al personaje.
 
 En una prueba local del 14/12/2026 el primer panel mostró el favorito A. Tras agregar B, reabrir el panel y cambiar de zona no mostraron B. Reemplazar el contenido de A conservando el nombre tampoco cambió lo que cargaba al seleccionarlo. No se confirmó un mecanismo nativo de recarga en caliente ni se midió un intervalo de actualización.
 
@@ -43,7 +43,7 @@ Windows puede avisar que no conoce el programa, porque no está firmado. El jueg
 
 ## Qué hace y qué no con el juego
 
-Lee el portapapeles cuando el jugador aprieta Ctrl+C con el juego adelante. Escribe en el juego una sola cosa, y solo cuando apretás "Salir al selector": `/exit` en el chat, una vez por clic. No lee la memoria del juego y no cambia archivos tuyos. Solo si lo pedís, crea los suyos: `PoB Overlay.filter` en la carpeta de filtros y favoritos del market que empiezan con "PoB " y un índice de propiedad en LocalSave/.pob-overlay. Los favoritos anteriores a esta versión quedan protegidos como manuales. Si esos favoritos ocupan todos los lugares, revisalos en el juego antes de pasar una guía nueva.
+Lee el portapapeles al pulsar Ctrl+C con el juego activo. **Exit** envía /exit una vez por clic. No lee la memoria del juego. Puede crear el filtro PoB Overlay.filter y favoritos en LocalSave. Al guardar protege los favoritos manuales. La papelera permite borrar todos con confirmación, incluidos los manuales. Antes guarda una copia en %USERPROFILE%\.pob-overlay\market-backups. Para restaurarla, con el juego cerrado, copiá el contenido del respaldo elegido a LocalSave, incluida la carpeta .pob-overlay. Respaldá los archivos actuales antes de reemplazarlos.
 
 A la red sale para buscar versiones nuevas en GitHub, bajar los iconos y consultar precios en poe.ninja. No manda datos tuyos. Las búsquedas van al market del juego o, si preferís, se abren en el navegador.
 

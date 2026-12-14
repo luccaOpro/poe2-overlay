@@ -37,7 +37,6 @@ namespace PobOverlay
             app.State = await app.Engine.Call("setMainSkill", new Dictionary<string, object> { ["index"] = main });
             var picked = app.State["skills"].Where(k => k["enabled"].True).Take(3).Select(k => (object)k["index"].Int).ToList();
             app.State = await app.Engine.Call("setFullDps", new Dictionary<string, object> { ["indexes"] = picked });
-            var filters = await app.Engine.Call("tradeFilters", new Dictionary<string, object> { ["text"] = text, ["slot"] = r["results"].First()["slot"].Text });
             var guides = Directory.Exists(GuideView.Folder) ? Directory.GetFiles(GuideView.Folder, "*level 22*.build") : new string[0];
             var guide = guides.Length == 0 ? null : await app.Engine.Call("guide", new Dictionary<string, object> { ["json"] = File.ReadAllText(guides[0]) });
             // Precios de verdad (poe.ninja), para ver la pestaña y los precios dentro de los consejos.
@@ -62,7 +61,7 @@ namespace PobOverlay
                 {
                     if (tab == "Items") panel.OpenItem(gearSlot, "runes");
                     if (tab == "Habilidades") panel.OpenSupports(firstSkill);
-                    if (tab == "Tienda") panel.Sample(tab, filters);
+                    if (tab == "Tienda") await panel.OpenTrade(r["results"].First()["slot"].Text, text);
                     else if (tab == "Guía" && guide != null) panel.Sample(tab, guide);
                     else panel.Select(tab);
                     await Settled(app, panel);

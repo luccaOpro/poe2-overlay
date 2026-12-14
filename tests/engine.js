@@ -62,8 +62,8 @@ async function actTests(s){
  const a=await call("setAct",{act:5,league:"x"}),b=await call("setAct",{act:6});
  assert.equal(a.league,"x");assert.equal(a.act.index,5);assert.equal(a.act.value,-40);assert.equal(a.act.auto,false);assert.equal(b.act.value,-50);
  for(const e of ["fire","cold","lightning"]){
-  if(a.summary[e]>=75)continue;
-  assert.equal(b.summary[e]-a.summary[e],-10,e+" baja exactamente la diferencia de penalizaciones");
+  // El tope efectivo puede ser menor que 75. Comparar antes de aplicar el límite.
+  assert.equal(b.resistTotals[e]-a.resistTotals[e],-10,e+" baja exactamente la diferencia de penalizaciones");
  }
  await assert.rejects(call("setAct",{act:0}),/Acto/);await assert.rejects(call("setAct",{act:8}),/Acto/);
  assert.equal((await call("state")).act.index,6,"un acto inválido no cambia nada");

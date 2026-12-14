@@ -25,6 +25,7 @@ namespace PobOverlay
         bool pressing, dragging;
 
         public event Action Clicked;
+        public event Action<string> Navigate;
         /// <summary>Arrastrando: posición del cursor y cuántos píxeles hay del borde de arriba de la solapa al cursor.</summary>
         public event Action<Native.POINT, int> Dragged;
         public event Action DragEnded;
@@ -41,10 +42,21 @@ namespace PobOverlay
             var nv = Ui.Text("Nv", "Soft", 12);
             nv.HorizontalAlignment = HorizontalAlignment.Center;
             var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            mark.Margin = new Thickness(0, 0, 0, 14);
+            mark.Margin = new Thickness(0, 0, 0, 5);
             stack.Children.Add(mark);
             stack.Children.Add(nv);
             stack.Children.Add(level);
+            var rule = Ui.Rule(3);
+            rule.Width = 20;
+            stack.Children.Add(rule);
+            foreach (var item in new[] { (Glyph: "\uE77B", Page: "Personaje"), (Glyph: "\uE7BF", Page: "Tienda") })
+            {
+                var shortcut = Ui.Icon(item.Glyph, item.Page, () => Navigate?.Invoke(item.Page));
+                shortcut.Width = shortcut.Height = 30;
+                shortcut.Focusable = false;
+                shortcut.HorizontalAlignment = HorizontalAlignment.Center;
+                stack.Children.Add(shortcut);
+            }
             stack.Children.Add(next);
             frame = Ui.Frame(stack).Res(Border.BackgroundProperty, "Raised"); // más firme que el panel: es chica y siempre se ve
             frame.Cursor = Cursors.Hand;
@@ -122,6 +134,7 @@ namespace PobOverlay
             frame.BorderThickness = left ? new Thickness(0, 1, 1, 1) : new Thickness(1, 1, 0, 1); // sin borde del lado pegado a la pantalla
             // La flecha apunta hacia donde se abre el panel, y al revés cuando ya está abierto.
             bool pointsLeft = left ? open : !open;
+            mark.SetResourceReference(Shape.StrokeProperty, open ? "Good" : "Text");
             mark.RenderTransform = new ScaleTransform(pointsLeft ? 1 : -1, 1);
         }
 

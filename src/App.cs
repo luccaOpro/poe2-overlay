@@ -107,6 +107,7 @@ namespace PobOverlay
             messages = new HwndSource(new HwndSourceParameters("PobOverlayMessages") { ParentWindow = new IntPtr(-3), Width = 0, Height = 0, WindowStyle = 0 });
             messages.AddHook(OnMessage);
             dock.Clicked += TogglePanel;
+            dock.Navigate += page => { panel.Select(page); ShowPanel(false); };
             dock.Dragged += DragDock;
             panel.GuideChanged += () => { dock.SetNext(panel.GuideNext()); Arrange(); };
             dock.DragEnded += () => { Settings.Save(); Arrange(); };
@@ -667,6 +668,18 @@ namespace PobOverlay
             if (RecentTrades.Count > 20) RecentTrades.RemoveAt(20);
         }
 
+        public void SaveFavorite(string market, string query, string league)
+        {
+            try
+            {
+                if (!System.IO.Directory.Exists(LootView.GameFolder)) throw new System.IO.IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
+                MarketSaves.Add(MarketSaves.Folder, market, MarketSaves.FromQuery(query, market));
+                RememberTrade(market, query, league);
+                panel.Status("Favorito guardado · Si abriste el market, usá Exit y volvé a entrar.");
+            }
+            catch (Exception e) { panel.Status(e.Message); }
+        }
+
         public async Task RunTrade(string cmd, Dictionary<string, object> args, string leagueOverride, string market, TradeTarget target)
         {
             panel.Status("Armando la búsqueda…");
@@ -679,10 +692,7 @@ namespace PobOverlay
                 if (string.IsNullOrWhiteSpace(query)) throw new InvalidOperationException("No hay filtros disponibles para esta búsqueda.");
                 if (target == TradeTarget.Favorites)
                 {
-                    if (!System.IO.Directory.Exists(LootView.GameFolder)) throw new System.IO.IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
-                    MarketSaves.Add(MarketSaves.Folder, market, MarketSaves.FromQuery(query, market));
-                    RememberTrade(market, query, league);
-                    panel.Status("Guardada. Si ya abriste el market, usá Recientes o volvé a entrar.");
+                    SaveFavorite(market, query, league);
                     return;
                 }
                 bool window = target == TradeTarget.Window && Trade.OpenWindow(query, league);
