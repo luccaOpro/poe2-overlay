@@ -62,7 +62,7 @@ namespace PobOverlay
         /// <summary>Mide contra la guía sin que la pestaña esté abierta: lo necesita la solapa.</summary>
         public void Warm()
         {
-            if (stale && !loading && app.State != null && app.Settings.GuideFile != "") Fetch();
+            if (stale && !loading && app.State != null && app.Settings.GuideFile != "") { var _ = Fetch(); }
             else if (app.Settings.GuideFile == "") Loaded?.Invoke();
         }
 
@@ -81,7 +81,18 @@ namespace PobOverlay
             return list.Where(x => x.From == first).GroupBy(x => x.Name).Select(g => g.First()).Take(3).ToList();
         }
 
-        async void Fetch()
+        /// <summary>Con el personaje nuevo, vuelve a pasar las piezas al market. Solo si el jugador ya las había pasado.</summary>
+        public async Task<bool> RefreshMarket()
+        {
+            if (app.Settings.GuideFile == "" || !MarketSaves.HasGuide(MarketSaves.Folder)) return false;
+            if (stale && !loading) await Fetch();
+            while (loading) await Task.Delay(100);
+            var slots = result?["slots"].ToList();
+            if (slots == null || slots.Count == 0 || marketBusy) return false;
+            return await SaveMarket(slots);
+        }
+
+        async Task Fetch()
         {
             var file = app.Settings.GuideFile;
             stale = false; error = null; seen = app.StateVersion;
@@ -118,7 +129,7 @@ namespace PobOverlay
             var file = app.Settings.GuideFile;
             if (choosing || (result == null && (file == "" || !File.Exists(file)))) { DrawPicker(body); return; }
             if (app.State == null) { body.Children.Add(Ui.Text("Cargando tu personaje…", "Soft")); return; }
-            if (stale && !loading) Fetch();
+            if (stale && !loading) { var _ = Fetch(); }
             if (loading) { body.Children.Add(Ui.Text("Leyendo la guía…", "Soft")); return; }
             if (error != null)
             {
@@ -303,7 +314,7 @@ namespace PobOverlay
         {
             var p = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var go = Ui.Button("Pasar al market", () => SaveMarket(slots));
+            var go = Ui.Button("Pasar al market", () => { var _ = SaveMarket(slots); });
             go.ToolTip = "Guarda estas piezas como favoritos del market del juego";
             go.IsEnabled = !marketBusy;
             go.Margin = new Thickness(0, 0, 8, 0);
@@ -318,8 +329,9 @@ namespace PobOverlay
             return p;
         }
 
-        async void SaveMarket(List<Node> slots)
+        async Task<bool> SaveMarket(List<Node> slots)
         {
+            bool saved = false;
             marketBusy = true;
             redraw();
             try
@@ -328,10 +340,12 @@ namespace PobOverlay
                 var list = await MarketSearches(app, slots, app.Weights(), t => { marketNote = t; redraw(); });
                 int n = MarketSaves.Write(MarketSaves.Folder, list);
                 marketNote = (n < list.Count ? "Entraron " + n + " de " + list.Count + ": no quedan lugares." : n + " piezas listas.") + " Falta recargar.";
+                saved = true;
             }
             catch (Exception e) { marketNote = e.Message; Log.Write("market: " + e.Message); }
             marketBusy = false;
             redraw();
+            return saved;
         }
 
         internal static async Task<List<string>> MarketSearches(App app, List<Node> slots, List<object> weights, Action<string> progress = null)

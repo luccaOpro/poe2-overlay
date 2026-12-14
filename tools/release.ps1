@@ -29,7 +29,7 @@ try {
     foreach ($extra in 'LICENSE', 'LICENSE.txt', 'NOTICE', 'NOTICE.txt') {
         if (Test-Path (Join-Path $root $extra)) { Copy-Item (Join-Path $root $extra) $tmp; $files += Get-Item (Join-Path $tmp $extra) }
     }
-    foreach ($need in 'PobOverlay.exe', 'engine\boot.lua') {
+    foreach ($need in 'PobOverlay.exe', 'engine\boot.lua', 'link\Launch.lua') {
         if (-not (Test-Path (Join-Path $tmp $need))) { throw "Falta $need en el build." }
     }
 

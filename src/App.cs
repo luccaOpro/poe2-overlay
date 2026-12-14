@@ -371,6 +371,57 @@ namespace PobOverlay
             StateChanged();
         }
 
+        public bool Importing { get; private set; }
+        /// <summary>Cómo va la importación, para mostrarlo junto al botón.</summary>
+        public string ImportNote { get; private set; } = "";
+        /// <summary>Path of Building está abierto por fuera de la app y hay que volver a abrirlo para poder pedirle algo.</summary>
+        public bool PobSeparate { get; private set; }
+
+        void Note(string text, bool busy) { ImportNote = text; Importing = busy; panel.Redraw(); }
+
+        /// <summary>Trae el personaje de ahora con Path of Building y pone al día lo que depende de él.</summary>
+        public async void Import()
+        {
+            if (Importing) return;
+            PobSeparate = false;
+            try
+            {
+                var pob = Settings.FindPob() ?? throw new Exception("No encontramos Path of Building.");
+                var character = Settings.ReadCharacter(out _) ?? throw new Exception("La primera vez, importá tu personaje desde Path of Building.");
+                var state = PobLink.StateOf(pob);
+                if (state == PobLink.State.Separate) { PobSeparate = true; Note("Path of Building está abierto sin conectar.", false); return; }
+                Note(state == PobLink.State.Connected ? "Importando…" : "Importando, tarda unos 20 segundos…", true);
+                await PobLink.Import(pob, Json.Read(character)["character"]["name"].Text);
+                Note("Calculando…", true);
+                await Task.Delay(400); // el aviso de que cambió el archivo llega antes que esto y lo cubre la carga de abajo
+                reloadSoon.Stop();
+                await LoadBuild();
+                StateChanged();
+                Note("Pasando la guía al market…", true);
+                bool market = await panel.RefreshMarket();
+                Note("Actualizado a las " + DateTime.Now.ToString("HH:mm") + "." + (market ? " Falta recargar el market." : ""), false);
+            }
+            catch (Exception e) { Log.Write("importar: " + e.Message); Note(e.Message, false); }
+        }
+
+        public async void OpenPob()
+        {
+            if (Importing) return;
+            PobSeparate = false;
+            try
+            {
+                var pob = Settings.FindPob() ?? throw new Exception("No encontramos Path of Building.");
+                var state = PobLink.StateOf(pob);
+                if (state == PobLink.State.Connected) { Note("Path of Building ya está abierto y conectado.", false); return; }
+                if (state == PobLink.State.Closed) { PobLink.Open(pob); Note("Abriendo Path of Building…", false); return; }
+                Note("Cerrando Path of Building. Si te pregunta por cambios sin guardar, contestale.", true);
+                bool done = await PobLink.Reopen(pob);
+                PobSeparate = !done;
+                Note(done ? "Abriendo Path of Building, conectado." : "Path of Building sigue abierto.", false);
+            }
+            catch (Exception e) { Log.Write("abrir PoB: " + e.Message); Note(e.Message, false); }
+        }
+
         public async void Reload()
         {
             Problem = null;

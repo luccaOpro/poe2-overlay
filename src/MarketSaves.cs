@@ -39,6 +39,9 @@ namespace PobOverlay
         public static List<string> Mine(string folder) =>
             Enumerable.Range(0, Places).Select(i => FileOf(folder, i)).Where(f => File.Exists(f) && Ours(f)).ToList();
 
+        /// <summary>Si hay piezas de la guía pasadas antes.</summary>
+        public static bool HasGuide(string folder) => Mine(folder).Any(f => !NameOf(f).StartsWith(SearchPrefix, StringComparison.Ordinal));
+
         /// <summary>Reemplaza las piezas de la guía por estas, en los lugares libres. Devuelve cuántas entraron.</summary>
         public static int Write(string folder, IEnumerable<string> searches)
         {

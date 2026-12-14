@@ -10,7 +10,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>PobOverlay</AssemblyName>
     <RootNamespace>PobOverlay</RootNamespace>
-    <Version>0.5.1</Version>
+    <Version>0.6.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -24,5 +24,6 @@
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
     <EmbeddedResource Include="icons.tsv" LogicalName="icons.tsv" />
     <None Include="engine\*.lua" CopyToOutputDirectory="PreserveNewest" LinkBase="engine" />
+    <None Include="link\*.lua" CopyToOutputDirectory="PreserveNewest" LinkBase="link" />
   </ItemGroup>
 </Project>

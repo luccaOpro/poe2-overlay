@@ -146,6 +146,7 @@ namespace PobOverlay
         public event Action GuideChanged;
         public void Changed() { damage = null; picked = null; guide.Stale(); if (IsVisible) Draw(); guide.Warm(); }
         public List<(string Name, bool Support, int From)> GuideNext() => guide.Next();
+        public Task<bool> RefreshMarket() => guide.RefreshMarket();
         public void Redraw() { if (IsVisible) Draw(); }
         public void Status(string s) => status.Text = s;
         public List<object> Weights() => trade.WeightArgs();
@@ -246,7 +247,7 @@ namespace PobOverlay
             if (s == null)
             {
                 body.Children.Add(Ui.Text(app.Problem ?? "Cargando tu personaje…", "Soft"));
-                if (app.Problem != null) Actions(("Reintentar", app.Reload));
+                if (app.Problem != null) { Actions(("Reintentar", app.Reload)); body.Children.Add(ImportRow()); }
                 return;
             }
             if (tab == "Personaje") DrawCharacter(s);
@@ -270,6 +271,28 @@ namespace PobOverlay
         static readonly string[] resistNames = { "Fuego", "Frío", "Rayo", "Caos" };
         static readonly string[] resistKeys = { "Fire", "Cold", "Lightning", "Chaos" };
 
+        /// <summary>Traer el personaje de ahora sin salir del juego, y abrir Path of Building conectado a la app.</summary>
+        UIElement ImportRow()
+        {
+            var p = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var go = Ui.Primary("Actualizar", app.Import);
+            go.ToolTip = "Importa tu personaje con Path of Building";
+            go.IsEnabled = !app.Importing;
+            go.Margin = new Thickness(0, 0, 8, 0);
+            row.Children.Add(go);
+            if (app.PobSeparate)
+            {
+                var again = Ui.Button("Conectar", app.OpenPob);
+                again.ToolTip = "Cierra Path of Building y lo vuelve a abrir desde acá. Si tenés cambios sin guardar, te pregunta.";
+                row.Children.Add(again);
+            }
+            else row.Children.Add(Ui.Icon("\uE8A7", "Abrir Path of Building", app.OpenPob));
+            p.Children.Add(row);
+            if (app.ImportNote != "") { var t = Ui.Text(app.ImportNote, "Soft", 12); t.Margin = new Thickness(0, 4, 0, 0); p.Children.Add(t); }
+            return p;
+        }
+
         string DpsKind(Node sum) => sum["dpsKind"].Text;
 
         void DrawCharacter(Node s)
@@ -281,6 +304,7 @@ namespace PobOverlay
             var kind = DpsKind(sum);
             var main = s["skills"].FirstOrDefault(k => k["index"].Int == s["mainSkill"].Int);
             title.Children.Add(Ui.Text(kind == "total" ? "Daño de las habilidades que elegiste sumar" : "Daño calculado con: " + (main?["label"].Text ?? "ninguna habilidad"), "Soft"));
+            if (app.Settings.Source == "") title.Children.Add(ImportRow());
             body.Children.Add(Ui.Card(title));
             foreach (var w in s["warnings"]) { var t = Ui.Text(w.Text, "Bad", 12); t.Margin = new Thickness(0, 4, 0, 0); body.Children.Add(t); }
 
