@@ -212,6 +212,7 @@ namespace PobOverlay
         public bool Calculating => advice.Busy;
 
         /// <summary>Solo para las capturas de desarrollo.</summary>
+        public void ScrollPart(double part) { scroll.UpdateLayout(); scroll.ScrollToVerticalOffset(scroll.ScrollableHeight * part); }
         public void ScrollEnd() { scroll.UpdateLayout(); scroll.ScrollToBottom(); }
 
         /// <summary>Solo para las capturas de desarrollo: arma el filtro de loot en otra ruta, sin tocar la carpeta del juego.</summary>

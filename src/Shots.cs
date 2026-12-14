@@ -66,7 +66,12 @@ namespace PobOverlay
                     else if (tab == "Guía" && guide != null) panel.Sample(tab, guide);
                     else panel.Select(tab);
                     await Settled(app, panel);
-                    if (tab == "Guía" && guide != null) { panel.ScrollEnd(); await Settled(app, panel); }
+                    if (tab == "Guía" && guide != null)
+                    {
+                        panel.ScrollPart(0.3); await Settled(app, panel);
+                        Save(panel, Path.Combine(folder, theme + "-Guía-piezas.png"));
+                        panel.ScrollEnd(); await Settled(app, panel);
+                    }
                     Save(panel, Path.Combine(folder, theme + "-" + tab + ".png"));
                     panel.Select("Personaje");
                 }
