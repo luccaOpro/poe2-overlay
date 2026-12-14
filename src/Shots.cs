@@ -48,7 +48,7 @@ namespace PobOverlay
             var belt = await app.Engine.Call("compare", app.CompareArgs(unique));
             var beltPrice = await app.Prices.Find("Headhunter", "Belts", true);
             var chaos = await app.Prices.Find("Chaos Orb", "Stackable Currency");
-            if (guide != null) File.WriteAllLines(Path.Combine(folder, "market.txt"), await GuideView.MarketSearches(app, guide["slots"]));
+            if (guide != null) File.WriteAllLines(Path.Combine(folder, "market.txt"), await GuideView.MarketSearches(app, guide["slots"].ToList(), app.Weights()));
             panel.Left = panel.Top = -10000;
             panel.ShowActivated = false;
             panel.Show();

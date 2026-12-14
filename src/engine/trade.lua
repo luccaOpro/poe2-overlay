@@ -330,6 +330,43 @@ function M.topMods(build, slotName, p, revision)
 	return out
 end
 
+-- La tienda acepta hasta 200 puntos por búsqueda (cuentas de PoB: 62 fijos, 4 por propiedad, 3 por filtro).
+-- Si lo que se exige no entra, salen las propiedades que menos pesan.
+local function trim(query)
+	local weights, cost = nil, 62
+	for _, g in ipairs(query.stats) do
+		if g.type == "weight" then weights = g.filters else cost = cost + 4 * #g.filters + (g.type == "count" and 4 or 0) end
+	end
+	for name, g in pairs(query.filters or {}) do
+		if name ~= "type_filters" then for _ in pairs(g.filters) do cost = cost + 3 end end
+	end
+	if query.type then cost = cost + 2 end
+	if query.name then cost = cost + 2 end
+	for i = #weights, math.max(1, math.floor((196 - cost) / 4)) + 1, -1 do weights[i] = nil end
+end
+
+-- Le agrega a una búsqueda los pesos del personaje, para que salga ordenada por la suma. Si el lugar no tiene nada que pesar, queda igual.
+-- Sin una base elegida también pide que el personaje pueda usar el item.
+function M.addSum(build, query, slotName, p, revision)
+	if query.name then return end
+	local fine, from = pcall(weighted, build, slotName, p, revision)
+	if not fine then return end
+	for _, g in ipairs(from.stats) do
+		if g.type == "weight" and #g.filters > 0 then
+			g.value = { min = 0 } -- sin piso: el orden ya deja lo mejor arriba
+			query.stats[#query.stats + 1] = g
+			if not query.type then
+				local req, out = group(query, "req_filters"), build.calcsTab.mainOutput
+				for id, stat in pairs { str = "Str", dex = "Dex", int = "Int" } do
+					if type(out[stat]) == "number" then req[id] = { max = math.floor(out[stat]) } end
+				end
+			end
+			trim(query)
+			return
+		end
+	end
+end
+
 -- Mejoras para un lugar: el generador de PoB pesa cada propiedad según cuánto mejora a este personaje.
 function M.upgrades(build, slotName, p, revision)
 	local query = weighted(build, slotName, p, revision)
@@ -353,18 +390,7 @@ function M.upgrades(build, slotName, p, revision)
 			table.insert(query.stats, any)
 		end
 	end
-	-- La tienda acepta hasta 200 puntos por búsqueda (cuentas de PoB: 62 fijos, 4 por propiedad, 3 por filtro).
-	-- Si lo que se exige no entra, salen las propiedades que menos pesan.
-	local weights, cost = nil, 62
-	for _, g in ipairs(query.stats) do
-		if g.type == "weight" then weights = g.filters else cost = cost + 4 * #g.filters + (g.type == "count" and 4 or 0) end
-	end
-	for name, g in pairs(query.filters or {}) do
-		if name ~= "type_filters" then for _ in pairs(g.filters) do cost = cost + 3 end end
-	end
-	if query.type then cost = cost + 2 end
-	if query.name then cost = cost + 2 end
-	for i = #weights, math.max(1, math.floor((196 - cost) / 4)) + 1, -1 do weights[i] = nil end
+	trim(query)
 	return query
 end
 
@@ -595,9 +621,12 @@ function M.guideFilters(g)
 	}
 end
 
--- Una pieza de la guía como favorito del market del juego, que usa el formato de la tienda más un interruptor por filtro.
--- Lo obligatorio va activado y lo opcional apagado, para que el jugador lo tilde. En un único alcanza con el nombre.
-function M.marketSave(g, name)
+-- La base exacta importa en armas, frascos y charms. En armadura y joyas la guía da un ejemplo: conviene mirar cualquiera.
+local anyBase = { Helmet = true, ["Body Armour"] = true, Gloves = true, Boots = true, Belt = true, Amulet = true, ["Ring 1"] = true, ["Ring 2"] = true, ["Ring 3"] = true }
+
+-- Una pieza de la guía como favorito del market del juego, ordenada por la suma. Lo obligatorio va activado y lo opcional
+-- apagado, para que el jugador lo tilde. En un único alcanza con el nombre. Devuelve nil si no hay nada que filtrar.
+function M.marketSave(build, g, revision)
 	local f = M.guideFilters(g)
 	local unique = f.item.rarity == "UNIQUE"
 	local filters, seen = arr {}, {}
@@ -610,14 +639,18 @@ function M.marketSave(g, name)
 			filters[#filters + 1] = { id = id, value = value, disabled = unique or not m.required }
 		end
 	end
-	local query = { status = { option = "securable" }, stats = arr { { type = "and", filters = filters, disabled = false } } }
-	if unique then query.name = f.item.name end
-	if f.item.base then
-		query.type = f.item.base
-	elseif not unique and f.category.id then
-		query.filters = { type_filters = { disabled = false, filters = { category = { option = f.category.id, disabled = false } } } }
+	if not unique and #filters == 0 and not anyBase[g.slot] and not g.slot:find("^Weapon") then return nil end
+	local query = { status = { option = "securable" }, stats = arr { { type = "and", filters = filters } } }
+	if unique then
+		query.name, query.type = f.item.name, f.item.base
+		return query
 	end
-	return { query = query, sort = { price = "asc" }, display_name = name, item_type_disabled = false }
+	if f.category.id then group(query, "type_filters").category = { option = f.category.id } end
+	group(query, "type_filters").rarity = { option = "nonunique" }
+	if not anyBase[g.slot] then query.type = f.item.base end
+	group(query, "req_filters").lvl = { max = build.characterLevel }
+	M.addSum(build, query, M.guideSlot(g), { type = query.type, weights = g.weights }, revision)
+	return query
 end
 
 return M

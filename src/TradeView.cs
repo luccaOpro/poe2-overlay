@@ -27,6 +27,8 @@ namespace PobOverlay
         static readonly string[] runeSlots = { "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots" };
         static readonly string[] mainSlots = { "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt" };
 
+        static readonly string[] anyBase = { "Helmet", "Body Armour", "Gloves", "Boots", "Belt", "Amulet", "Ring 1", "Ring 2", "Ring 3" };
+
         static readonly (string Name, (string Stat, double Weight)[] Weights)[] presets =
         {
             ("Daño", new[] { ("FullDPS", 1.0) }),
@@ -161,7 +163,8 @@ namespace PobOverlay
             var baseName = d["item"]["base"].Text;
             if (guide != null && guide["unique"] is string u && u != "") return new TradeChoices.Pick { Name = u, BaseType = baseName, Unique = true };
             if (unique) return new TradeChoices.Pick { Name = d["item"]["name"].Text, BaseType = baseName, Unique = true };
-            return guide != null && baseName != "" ? new TradeChoices.Pick { Name = baseName } : null;
+            // En armadura y joyas la base de la guía es un ejemplo: se busca cualquiera y queda a un clic elegirla.
+            return guide != null && baseName != "" && !anyBase.Contains(slot) ? new TradeChoices.Pick { Name = baseName } : null;
         }
 
         static string Prefill(double? v, double ratio) => v == null ? "" : Fmt(v.Value >= 10 ? Math.Floor(v.Value * ratio) : Math.Floor(v.Value * ratio * 10) / 10);
@@ -318,7 +321,7 @@ namespace PobOverlay
 
         string MarketName()
         {
-            var what = mode == "upgrades" ? "mejoras" : choices.Chosen?.Name ?? (data != null ? data["item"]["name"].Text : "");
+            var what = mode == "upgrades" ? "mejoras" : choices.Chosen?.Name ?? (guide != null ? "guia" : data != null ? data["item"]["name"].Text : "");
             return MarketSaves.NameFor(MarketSaves.SearchPrefix.Substring(MarketSaves.Prefix.Length) + Names.Slot(slot), what);
         }
 
@@ -674,6 +677,13 @@ namespace PobOverlay
                     Put(d, "min", m.Min, false); Put(d, "max", m.Max, false);
                     return d;
                 }).ToList();
+            }
+            // Lo que pide la guía y las bases elegidas salen ordenados por la suma, como las mejoras.
+            if (cmd == "tradeSearch" && choices.Chosen?.Unique != true && (guide != null || mode == "specific"))
+            {
+                var weights = WeightArgs();
+                a["sum"] = true;
+                if (weights.Count > 0) a["weights"] = weights;
             }
             searching = true;
             redraw();

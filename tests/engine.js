@@ -292,6 +292,17 @@ async function guideTradeTests(s,file){
  assert.equal((await call("tradeGuide",g("Flask 1","Giant Mana Flask"))).category.id,"flask.mana");
  assert.equal((await call("tradeGuide",g("Weapon 2","Emblem Crest Shield"))).category.id,"armour.shield","la base decide si es arma o mano secundaria");
  await assert.rejects(call("tradeGuide",{base:"Sapphire Ring"}),/lugar/);
+ // piezas de la guía para el market: con la suma, base libre en armadura y joyas, exacta en armas
+ const save=async a=>{const r=await call("marketSave",a);return r.query&&JSON.parse(r.query)};
+ const boots=await save(g("Boots","Steelpoint Shoes",undefined,[],["# to maximum Life"])),sum=q=>q.stats.find(x=>x.type==="weight");
+ assert(sum(boots)&&sum(boots).filters.length>0&&sum(boots).value.min===0,"botas con suma");assert(!boots.type&&boots.filters.type_filters.filters.category.option==="armour.boots","cualquier base");
+ assert(boots.filters.req_filters.filters.lvl.max>0&&boots.filters.req_filters.filters.dex.max>=0,"que las pueda usar");assert(boots.stats[0].filters[0].disabled,"lo opcional va apagado");
+ const arm=await save(g("Weapon 1","Rattling Sceptre",undefined,["# to Level of all Minion Skills"]));assert(sum(arm)&&arm.type==="Rattling Sceptre"&&!arm.stats[0].filters[0].disabled,"arma: base exacta y lo obligatorio activado");
+ const uni=await save(g("Weapon 1","Runemastered Ironhead Spear","Tyranny's Grip"));assert(uni.name==="Tyranny's Grip"&&!sum(uni),"un único va por nombre");
+ assert.equal(await save(g("Flask 1","Giant Mana Flask")),undefined,"un frasco sin filtros no se pasa");
+ const exact=JSON.parse((await call("tradeSearch",{slot:"Boots",type:"Steelpoint Shoes",category:true,sum:true})).query);assert(exact.type==="Steelpoint Shoes"&&sum(exact),"base elegida con suma");
+ assert(!sum(JSON.parse((await call("tradeSearch",{slot:"Boots",type:"Steelpoint Shoes",category:true})).query)),"sin pedirla no hay suma");
+ for(const q of [boots,arm,exact])assert(62+4*q.stats.reduce((n,x)=>n+x.filters.length,0)<=200,"entra en el límite de la tienda");
 
  // buscar sin item
  const q=async(guide,extra={})=>JSON.parse((await call("tradeSearch",{guide,category:true,base:true,rarity:"any",...extra})).query);

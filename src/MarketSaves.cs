@@ -93,7 +93,8 @@ namespace PobOverlay
             foreach (var g in full)
             {
                 g["disabled"] = false;
-                foreach (Dictionary<string, object> f in (System.Collections.IEnumerable)g["filters"]) f["disabled"] = false;
+                // un filtro que ya viene apagado queda apagado
+                foreach (Dictionary<string, object> f in (System.Collections.IEnumerable)g["filters"]) if (!f.ContainsKey("disabled")) f["disabled"] = false;
             }
             q["stats"] = full;
             if (q.TryGetValue("filters", out var filters))

@@ -11,7 +11,7 @@ Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al
 - **Precios:** moneda, runas, gemas y únicos de tu liga, de [poe.ninja](https://poe.ninja), en una lista y al hacer Ctrl+C. Se pueden apagar en Ajustes.
 - **Filtro de loot:** arma un filtro aparte que resalta lo que pide tu guía y lo valioso, sobre el filtro que ya uses.
 - **Guía:** lee los archivos `.build` del planificador del juego: qué pasivas siguen, qué gemas faltan y un botón para buscar cada pieza en la tienda.
-- **Market del juego:** pasa las piezas de la guía a tus búsquedas favoritas del market. También las búsquedas de la Tienda, con los pesos y su suma. Aparecen al volver a entrar con el personaje.
+- **Market del juego:** pasa las piezas de la guía a tus búsquedas favoritas del market, ordenadas por cuánto le suman a tu personaje. También las búsquedas de la Tienda, con los pesos y su suma. Aparecen al volver a entrar con el personaje.
 - **Iconos:** de items y habilidades, bajados una sola vez de [RePoE](https://github.com/repoe-fork/repoe-fork). Se pueden apagar en Ajustes.
 - **Actualizaciones:** la app busca versiones nuevas sola o desde Ajustes, y las instala cuando aceptás o al cerrarla.
 

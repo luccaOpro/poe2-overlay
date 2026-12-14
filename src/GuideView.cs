@@ -321,10 +321,11 @@ namespace PobOverlay
         async void SaveMarket(List<Node> slots)
         {
             marketBusy = true;
+            redraw();
             try
             {
                 if (!Directory.Exists(LootView.GameFolder)) throw new IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
-                var list = await MarketSearches(app, slots);
+                var list = await MarketSearches(app, slots, app.Weights(), t => { marketNote = t; redraw(); });
                 int n = MarketSaves.Write(MarketSaves.Folder, list);
                 marketNote = (n < list.Count ? "Entraron " + n + " de " + list.Count + ": no quedan lugares." : n + " piezas listas.") + " Falta recargar.";
             }
@@ -333,16 +334,22 @@ namespace PobOverlay
             redraw();
         }
 
-        internal static async Task<List<string>> MarketSearches(App app, IEnumerable<Node> slots)
+        internal static async Task<List<string>> MarketSearches(App app, List<Node> slots, List<object> weights, Action<string> progress = null)
         {
-            var args = slots.Select(s =>
+            var list = new List<string>();
+            for (int i = 0; i < slots.Count; i++)
             {
+                var s = slots[i];
+                progress?.Invoke("Armando " + (i + 1) + " de " + slots.Count + "…");
                 var a = Args(s);
-                a["name"] = MarketSaves.NameFor(Names.Slot(s["slot"].Text), s["unique"].Text != "" ? s["unique"].Text : s["base"].Text);
-                return (object)a;
-            }).ToList();
-            var r = await app.Engine.Call("marketSaves", new Dictionary<string, object> { ["slots"] = args });
-            return r["list"].Select(x => x.Text).ToList();
+                if (weights.Count > 0) a["weights"] = weights;
+                var query = (await app.Engine.Call("marketSave", a))["query"].Text;
+                if (query == "") continue; // frascos y charms sin nada que filtrar no gastan uno de los 20 lugares
+                // La base solo va en el nombre si se busca esa base.
+                var what = s["unique"].Text != "" ? s["unique"].Text : Json.Read(query)["type"].Text;
+                list.Add(MarketSaves.FromQuery(query, MarketSaves.NameFor(Names.Slot(s["slot"].Text), what)));
+            }
+            return list;
         }
 
         void ClearMarket()

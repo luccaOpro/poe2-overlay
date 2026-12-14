@@ -407,7 +407,9 @@ end
 function api.tradeSearch(p)
 	need()
 	local item, slotName = tradeItem(p)
-	return { query = json.encode(tradeModule().search(item, slotName, p)) }
+	local query = tradeModule().search(item, slotName, p)
+	if p.sum then tradeModule().addSum(build, query, slotName, p, revision) end
+	return { query = json.encode(query) }
 end
 
 -- Guía del Build Planner contra el personaje cargado, a su nivel.
@@ -433,16 +435,11 @@ function api.tradeGuide(p)
 	return tradeModule().guideFilters(p)
 end
 
--- Las piezas de la guía como favoritos para el market del juego.
-function api.marketSaves(p)
+-- Una pieza de la guía como favorito para el market del juego. Sin query: no hay nada que filtrar.
+function api.marketSave(p)
 	need()
-	local list = arr {}
-	for _, g in ipairs(p.slots) do
-		-- una base sola, sin nada para filtrar (frascos, charms), no gasta uno de los 20 lugares
-		local save = tradeModule().marketSave(g, g.name)
-		if save.query.name or #save.query.stats[1].filters > 0 then list[#list + 1] = json.encode(save) end
-	end
-	return { list = list }
+	local query = tradeModule().marketSave(build, p, revision)
+	return { query = query and json.encode(query) or nil }
 end
 
 function api.tradeUpgrades(p)

@@ -279,11 +279,13 @@ namespace PobOverlay
             return IntPtr.Zero;
         }
 
+        public List<object> Weights() => panel.Weights();
+
         /// <summary>El puntaje usa los pesos que el jugador eligió en la Tienda.</summary>
         internal Dictionary<string, object> CompareArgs(string text)
         {
             var args = new Dictionary<string, object> { ["text"] = text };
-            var weights = panel.Weights();
+            var weights = Weights();
             if (weights.Count > 0) args["weights"] = weights;
             return args;
         }
