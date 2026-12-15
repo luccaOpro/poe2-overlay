@@ -563,7 +563,7 @@ namespace PobOverlay
         public List<object> WeightArgs() => Weights().Where(x => x.Value > 0).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
 
         /// <summary>Pone una propiedad en "Obligatorio" de la búsqueda de mejoras que se acaba de abrir.</summary>
-        public bool RequireMinimum(string id, string text, int min) { groups.Add("required"); return choices.RequireMinimum(id, text, min); }
+        public bool RequireMinimum(string id, string text, int min, bool exactMinimum=false) { groups.Add("required"); return choices.RequireMinimum(id, text, min, exactMinimum); }
 
         public void Require(string id, string text, string kind) { groups.Add("required"); choices.Require(id, text, kind); }
 

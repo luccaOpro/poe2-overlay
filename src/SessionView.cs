@@ -12,7 +12,16 @@ namespace PobOverlay
     partial class App
     {
         internal readonly PlaySession Session=new PlaySession();
-        readonly ZoneLog zoneLog=new ZoneLog();
+        ZoneLog zoneLog=new ZoneLog();
+        internal void SetTracking(bool enabled)
+        {
+            Settings.TrackMaps=enabled;
+            Session.SuspendMap();
+            zoneLog=new ZoneLog();
+            lastPoll=DateTime.UtcNow;
+            Settings.Save();
+            UpdateSession();
+        }
         readonly DispatcherTimer playTimer=new DispatcherTimer(DispatcherPriority.Background){ Interval=TimeSpan.FromSeconds(1) };
         string clientLog;
         internal bool LogFound => clientLog != null;
@@ -68,7 +77,9 @@ namespace PobOverlay
                     clientLog=await Task.Run(FindLog);
                 }
                 if(clientLog==null) { UpdateSession(); return; }
-                var events=await Task.Run(()=>zoneLog.Read(clientLog));
+                var reader=zoneLog;
+                var events=await Task.Run(()=>reader.Read(clientLog));
+                if(reader!=zoneLog) return;
                 if(Quitting || (!Settings.TrackMaps && !Settings.LiveXp)) return;
                 if(Settings.TrackMaps) Session.Tick(elapsed,true);
                 foreach(var line in events)
@@ -195,7 +206,9 @@ namespace PobOverlay
                 if(!s.Rate.HasValue) progressLabel.Text+="\n"+Local("XP/h requiere un minuto entre lecturas.","XP/h needs a minute between readings.");
             }
             else progressLabel.Text=Local("XP disponible con el personaje importado.","XP requires an imported character.");
-            string history=string.Join("\n",s.Recent.Select(m=>PlaySession.Clock(m.seconds)+"     "+m.name));
+            string history=string.Join("\n",s.Recent.Select(m=>PlaySession.Clock(m.seconds)+"     "+m.name
+                +(m.deaths>0 ? Local("  ·  Muertes ","  ·  Deaths ")+m.deaths : "")
+                +(m.returns>0 ? Local("  ·  Reingresos ","  ·  Re-entries ")+m.returns : "")));
             if(history!=previousHistory)
             {
                 previousHistory=history;
@@ -285,7 +298,7 @@ namespace PobOverlay
             }));
             body.Children.Add(Ui.Text(Local("Solo lee la franja de XP del juego en primer plano. No guarda imágenes. Si falla, usa la última importación.","Reads only the XP strip while the game is focused. No images saved. Falls back to the last import."),"Soft",12));
             body.Children.Add(Ui.Switch(Local("Cronómetro de mapas","Map timer"),c.TrackMaps,on=>{
-                c.TrackMaps=on;c.Save();app.UpdateSession();Draw();
+                app.SetTracking(on);Draw();
             }));
             body.Children.Add(Ui.Switch(Local("Alertas de mapas al copiar","Waystone alerts on copy"),c.MapAlerts,on=>{
                 c.MapAlerts=on;c.Save();Draw();

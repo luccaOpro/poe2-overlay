@@ -631,6 +631,7 @@ namespace PobOverlay
             for (int i = 0; i < 4; i++) cells.Children.Add(ResistCell(resistNames[i], resistKeys[i], sum[resists[i]].Number, app.State["resistCaps"][resists[i]].Number ?? 75));
             overview.Children.Add(cells);
             body.Children.Add(Ui.Card(overview, 10, 14));
+            MapPrep();
             SessionFold();
             StashTools();
             if (Compact) return;

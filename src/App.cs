@@ -68,6 +68,7 @@ namespace PobOverlay
         string owner = "", loaded = "";
         /// <summary>Clave del personaje cargado: guarda sus elecciones en los ajustes.</summary>
         public string Owner => owner;
+        internal string LastStone,StoneOwner;
         public string League => Settings.TradeLeague != "" ? Settings.TradeLeague : stateLeague != "" ? stateLeague : "Standard";
         public readonly Updater Updater = new Updater();
         public Prices Prices { get; }
@@ -356,7 +357,9 @@ namespace PobOverlay
             var item = ItemText.Parse(text);
             if(Settings.MapAlerts && MapRules.IsMap(item.Class))
             {
+                LastStone=text;StoneOwner=RuleKey;
                 compare.Waystone(at,text,MapRules.Review(text,Rules(),Lang.English,State));
+                panel?.Changed();
                 return;
             }
             string price = Lang.English ? "Checking price…" : "Consultando precio…";

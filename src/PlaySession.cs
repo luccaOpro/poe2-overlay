@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -9,27 +10,57 @@ namespace PobOverlay
 {
     static class MapRules
     {
-        public const string Dangerous="cannot regenerate|cannot leech|cannot recover|maximum resistances|no pueden regenerar|no pueden absorber";
-        public const string Warn="extra damage|critical hit|less recovery|reduced recovery|reduced effect of auras|penetrate|cursed with|daño extra|golpe crítico|penetración";
+        public const string Dangerous="cannot regenerate|cannot leech|cannot recover|maximum resistances|resistencias máximas|no pueden recuperar|no pueden regenerar|no pueden absorber";
+        public const string Warn="extra damage|critical hit|less recovery|reduced recovery|reduced effect of auras|penetrate|cursed with|daño extra|daño adicional|golpe crítico|penetración|menos recuperación|recuperación reducida|malditos con";
         public const string Worth="rarity of items|quantity of items|pack size|waystone drop|rare monsters|rareza de objetos|cantidad de objetos|tamaño de los grupos";
         public static bool IsMap(string category)
         {
             return category.StartsWith("Waystones",StringComparison.OrdinalIgnoreCase) || category.Equals("Waystone",StringComparison.OrdinalIgnoreCase)
                 || category.StartsWith("Piedras de ruta",StringComparison.OrdinalIgnoreCase) || category.StartsWith("Piedras de camino",StringComparison.OrdinalIgnoreCase);
         }
-        public static bool Matches(string line,string rules)
+        static readonly Regex Numbers=new Regex(@"[+−-]?\d+(?:[.,]\d+)?");
+        static bool Number(string text,out double value)=>double.TryParse(text.Replace(',','.').Replace('−','-'),NumberStyles.Float,CultureInfo.InvariantCulture,out value);
+        public static double? Project(Node state,string key)
         {
+            var current=state["summary"][key].Number;
+            if(current==null || key=="chaos") return current;
+            var act=state["act"];
+            var end=act["options"].LastOrDefault()?["value"].Number;
+            if(!end.HasValue || !act["value"].Number.HasValue) return current;
+            double loss=Math.Max(0,Math.Abs(end.Value)-Math.Abs(act["value"].Number.Value));
+            return Math.Min(state["resistCaps"][key].Number??75,(state["resistTotals"][key].Number??current.Value)-loss);
+        }
+        public static int Contribution(Node item,string key)
+        {
+            if(item==null) return 0;
+            int total=0;
+            foreach(var field in new[]{"runes","implicits","explicits","enchants"})
+            foreach(var mod in item[field])
+            {
+                var m=Regex.Match(mod.Text,@"^\+?(\d+)% to (?:all )?([a-z ,]+?) Resistances?$",RegexOptions.IgnoreCase);
+                if(!m.Success || !int.TryParse(m.Groups[1].Value,out var n)) continue;
+                var types=m.Groups[2].Value.ToLowerInvariant();
+                if(types.Contains(key) || (key!="chaos" && types=="elemental")) total+=n;
+            }
+            return total;
+        }
+        public static bool Matches(string line,string rules)=>Matches(line,rules,out _);
+        static bool Matches(string line,string rules,out bool uncertain)
+        {
+            uncertain=false;
             foreach (var term in (rules??"").Split('|'))
             {
                 var parts=term.Trim().Split('>');
                 string name=parts[0].Trim();
                 if(name=="" || line.IndexOf(name,StringComparison.OrdinalIgnoreCase)<0) continue;
                 if(parts.Length==1) return true;
-                if(parts.Length==2 && int.TryParse(parts[1].TrimStart('='),out int min))
-                {
-                    var number=Regex.Match(line,@"\d+");
-                    if(number.Success && int.TryParse(number.Value,out int n) && n>=min) return true;
-                }
+                if(parts.Length!=2 || !Number(parts[1].Trim().TrimStart('='),out double min)){uncertain=true;continue;}
+                int pos=line.IndexOf(name,StringComparison.OrdinalIgnoreCase);
+                var values=Numbers.Matches(line).Cast<Match>().ToArray();
+                var before=values.LastOrDefault(v=>v.Index<pos);
+                var chosen=values.Length==1?values[0]:before;
+                if(chosen==null || (values.Length>1 && (Regex.IsMatch(line.Substring(chosen.Index+chosen.Length,pos-chosen.Index-chosen.Length),@"[,;]|\band\b|\by\b",RegexOptions.IgnoreCase) || Regex.IsMatch(line,@"\d%?\s*[-–]\s*\d"))) || !Number(chosen.Value,out double n)){uncertain=true;continue;}
+                if(n>=min) return true;
             }
             return false;
         }
@@ -37,7 +68,7 @@ namespace PobOverlay
         {
             string T(string es,string english)=>en?english:es;
             var lines=text.Replace("\r","").Split('\n').Skip(3).Select(x=>x.Trim()).Where(x=>x.Length>0 && !x.StartsWith("----") && !x.StartsWith("{")).Distinct().ToArray();
-            if(lines.Any(x=>x=="Unidentified" || x=="Sin identificar")) return "^xFF766B"+T("Sin identificar · riesgo desconocido","Unidentified · risk unknown");
+            if(lines.Any(x=>x.Equals("Unidentified",StringComparison.OrdinalIgnoreCase) || x.Equals("Sin identificar",StringComparison.OrdinalIgnoreCase) || x.Equals("No identificado",StringComparison.OrdinalIgnoreCase))) return "^xFF766B"+T("Sin identificar · riesgo desconocido","Unidentified · risk unknown");
             var result=new List<string>();
             string[] names={ T("Peligro","Danger"), T("Atención","Warning"), T("Interés","Wanted") };
             string[] colors={ "^xFF7870","^xEDCA80","^x8ADAAF" };
@@ -45,7 +76,12 @@ namespace PobOverlay
             {
                 for(int i=0;i<3;i++)
                 {
-                    if(!Matches(line,rules[i])) continue;
+                    if(!Matches(line,rules[i],out bool uncertain))
+                    {
+                        if(!uncertain) continue;
+                        result.Add(colors[1]+T("Revisá el valor","Check value")+"  ^7"+line.Replace("^",""));
+                        break;
+                    }
                     result.Add(colors[i]+names[i]+"  ^7"+line.Replace("^",""));
                     break;
                 }
@@ -56,17 +92,25 @@ namespace PobOverlay
                 for(int i=0;i<elements.Length;i++)
                 {
                     string key=elements[i], local=new[]{"fuego","frío","rayo","caos"}[i];
-                    var current=state["summary"][key].Number;
+                    var current=Project(state,key);
                     var cap=state["resistCaps"][key].Number??75;
                     if(!current.HasValue || current>=cap) continue;
-                    if(lines.Any(line=>Regex.IsMatch(line,"("+key+"|"+local+")",RegexOptions.IgnoreCase)
-                        && Regex.IsMatch(line,"extra|additional|penetrat|exposure|adicional|penetran|exposición",RegexOptions.IgnoreCase)
-                        && !Regex.IsMatch(line,"monsters resist|monster resistance",RegexOptions.IgnoreCase)))
-                        result.Add(colors[0]+T("Resistencia al "+local,key+" resistance")+"  ^7"+current+" / "+cap+"%");
+                    var threat=lines.FirstOrDefault(line=>Regex.IsMatch(line,"("+key+"|"+local+(i<3?"|elemental":"")+")",RegexOptions.IgnoreCase)
+                        && Regex.IsMatch(line,"extra|additional|penetrat|exposure|adicional|penetran|exposición|weakness|debilidad|penetración",RegexOptions.IgnoreCase)
+                        && !Regex.IsMatch(line,"monsters resist|monster resistance|players gain|los jugadores obtienen",RegexOptions.IgnoreCase));
+                    if(threat!=null)
+                    {
+                        result.RemoveAll(x=>x.StartsWith(colors[1]) && x.EndsWith("^7"+threat.Replace("^","")));
+                        result.Insert(0,colors[0]+T("Riesgo · "+local,"Risk · "+key)+" "+current+" / "+cap+"%  ^7"+threat.Replace("^",""));
+                    }
                 }
             }
+            else result.Add(colors[1]+T("Sin personaje · análisis parcial","No character · partial review"));
+            bool crit=lines.Any(x=>Regex.IsMatch(x,"critical hit|critical strike|golpe crítico",RegexOptions.IgnoreCase));
+            bool extra=lines.Any(x=>Regex.IsMatch(x,"extra damage|additional damage|daño extra|daño adicional",RegexOptions.IgnoreCase));
+            if(crit && extra) result.Insert(0,colors[0]+T("Críticos + daño extra · riesgo de golpes fuertes","Crits + extra damage · burst risk"));
             if(result.Count==0) return "^xD8C290"+T("Sin coincidencias · revisá los afijos","No matches · check modifiers");
-            return string.Join("\n",result.OrderBy(s=>Array.FindIndex(colors,c=>s.StartsWith(c,StringComparison.Ordinal))).Take(9));
+            return string.Join("\n",result.OrderBy(s=>Array.FindIndex(colors,c=>s.StartsWith(c,StringComparison.Ordinal))).Take(9))+(result.Count>9?"\n^7+"+(result.Count-9)+T(" más · revisá la piedra"," more · check waystone"):"");
         }
     }
 
@@ -93,8 +137,11 @@ namespace PobOverlay
         readonly Dictionary<string,double> times=new Dictionary<string,double>();
         DateTime xpStart,latest;
         double initial,delta;
+        readonly Dictionary<string,int> deaths=new Dictionary<string,int>(), returns=new Dictionary<string,int>();
+        bool resync;
+        public void SuspendMap(){active="";resync=true;}
         readonly List<string> visited=new List<string>();
-        public IEnumerable<(string name,double seconds)> Recent => visited.AsEnumerable().Reverse().Take(8).Select(id=>(Regex.Replace(id.Split('-')[0].Substring(3),@"(?<=[a-z])(?=[A-Z])"," "),times[id]));
+        public IEnumerable<(string name,double seconds,int deaths,int returns)> Recent => visited.AsEnumerable().Reverse().Take(8).Select(id=>(Regex.Replace(id.Split('-')[0].Substring(3),@"(?<=[a-z])(?=[A-Z])"," "),times[id],deaths[id],returns[id]));
         public double Total=>times.Values.Sum();
         public int Maps=>times.Count;
         public bool InMap=>active!="";
@@ -120,14 +167,19 @@ namespace PobOverlay
         }
         public void Reset()
         {
-            times.Clear();visited.Clear();last=active;
-            if(active!="") {times[active]=0;visited.Add(active);}
+            times.Clear();deaths.Clear();returns.Clear();visited.Clear();last=active;
+            if(active!="") {times[active]=0;deaths[active]=returns[active]=0;visited.Add(active);}
             if(LiveNow) {initial=Live.Value.Value;latest=Live.Seen;}
             else initial+=delta;
             Live.Clear();delta=0;xpStart=latest;
         }
         public void Enter(string line)
         {
+            if(InMap && character.Length>0 && line.TrimEnd().EndsWith("] : "+character+" has been slain.",StringComparison.OrdinalIgnoreCase))
+            {
+                deaths[active]++;
+                return;
+            }
             if(character.Length>0 && Imported.HasValue && line.Contains("] : "))
             {
                 var up=Regex.Match(line,@"\] : "+Regex.Escape(character)+@"(?: \([^()]+\))? (?:is now level|ahora es de nivel) (\d{1,3})[.!]?\s*$");
@@ -140,11 +192,14 @@ namespace PobOverlay
             }
             var match=Area.Match(line);
             if(!match.Success) return;
+            var previous=resync ? last : active;
+            resync=false;
             var zone=match.Groups[1].Value;
             active="";
             if(!zone.StartsWith("Map",StringComparison.Ordinal) || zone.StartsWith("MapDevice",StringComparison.Ordinal)) return;
             active=last=zone+"-"+match.Groups[2].Value;
-            if(!times.ContainsKey(active)) times[active]=0;
+            if(!times.ContainsKey(active)){times[active]=0;deaths[active]=returns[active]=0;}
+            else if(previous!=active) returns[active]++;
             visited.Remove(active);visited.Add(active);
         }
         public void Tick(double seconds,bool playing)
@@ -158,7 +213,7 @@ namespace PobOverlay
         }
     }
 
-    // Only area transitions and level notifications are retained. Start from the last zone in a bounded tail.
+    // Only area transitions, deaths and level notifications are retained. Start from the last zone in a bounded tail.
     sealed class ZoneLog
     {
         long offset=-1;
@@ -176,7 +231,7 @@ namespace PobOverlay
                 int n=f.Read(data,0,data.Length);offset+=n;
                 var lines=(pending+Encoding.UTF8.GetString(data,0,n)).Split('\n');
                 pending=lines.Last().Length<4096?lines.Last():"";
-                var events=lines.Take(lines.Length-1).Where(x=>x.Contains("] Generating level ") || (!initial && x.Contains("] : ") && (x.Contains(" is now level ") || x.Contains(" ahora es de nivel ")))).ToArray();
+                var events=lines.Take(lines.Length-1).Where(x=>x.Contains("] Generating level ") || (!initial && x.Contains("] : ") && (x.Contains(" is now level ") || x.Contains(" ahora es de nivel ") || x.TrimEnd().EndsWith(" has been slain.",StringComparison.Ordinal)))).ToArray();
                 return initial && events.Length>0 ? new[]{events.Last()} : events;
             }
         }

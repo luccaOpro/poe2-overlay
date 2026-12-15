@@ -55,10 +55,17 @@ namespace PobOverlay
                 session.Tick(5,true);
                 Ok(!session.InMap && session.Current==5,"el refugio y segundo plano no cuentan");
                 session.Enter("Generating level 70 area \"MapDunes\" with seed 42");
+                session.Enter("[INFO Client 123] : A has been slain.");
+                session.Enter("[INFO Client 123] : Other has been slain.");
+                session.Enter("Generating level 70 area \"MapDunes\" with seed 42");
+                Ok(session.Recent.First().deaths==1 && session.Recent.First().returns==1,"muertes propias y reingresos sin duplicados");
                 session.Tick(3,true);
                 session.Enter("Generating level 70 area \"MapDunes\" with seed 55");
                 session.Tick(2,true);
                 Ok(session.Maps==2 && session.Average==5,"volver por portal no duplica mapas");
+                session.SuspendMap();
+                session.Tick(4,true);
+                Ok(!session.InMap && session.Current==2,"suspende sin sumar tiempo");
                 session.Record("B",400,start.AddMinutes(3));
                 Ok(session.Maps==0 && session.Hourly==null,"cambio de personaje");
                 var rules=new[]{MapRules.Dangerous,"critical hit>=30",MapRules.Worth};
@@ -67,12 +74,22 @@ namespace PobOverlay
                 Ok(alerts.Contains("Danger") && alerts.Contains("Warning") && alerts.Contains("Wanted"),"las tres clases de alerta");
                 Ok(!MapRules.Matches("20% increased critical hit chance",rules[1]),"umbral por build");
                 Ok(MapRules.Review(stone+"\nUnidentified",rules,true).Contains("unknown"),"mapa sin identificar");
+                Ok(MapRules.Matches("20% chance to deal 60% extra damage","extra damage>=50"),"elige el valor del daño");
+                Ok(!MapRules.Matches("60% chance to deal 20% extra damage","extra damage>=50"),"ignora la probabilidad");
+                Ok(MapRules.Matches("3,5% critical hit","critical hit>=3.4") && !MapRules.Matches("-12% critical hit","critical hit>=10"),"decimales y signo");
+                var projected=Json.Read(Json.Write(new {summary=new {fire=75,chaos=20},resistTotals=new {fire=85},act=new {value=-20,options=new[]{new {value=-60}}}}));
+                Ok(MapRules.Project(projected,"fire")==45 && MapRules.Project(projected,"chaos")==20,"descuenta penalización sobre el total");
+                var ring=Json.Read(Json.Write(new {explicits=new[]{"+25% to Fire Resistance","+8% to all Elemental Resistances"}}));
+                Ok(MapRules.Contribution(ring,"fire")==33 && MapRules.Contribution(ring,"chaos")==0,"bonos al reemplazar");
+                Ok(MapRules.Review(stone+"\nExtra damage as Fire",rules,true,projected).Contains("burst risk"),"peligros combinados");
                 string file=Path.GetTempFileName();
                 try
                 {
                     var log=new ZoneLog();
                     File.WriteAllText(file,"[DEBUG] Generating level 1 area old\n[CHAT] ignored\n[DEBUG] Generating level 2 area new\n");
                     Ok(log.Read(file).Single().EndsWith("new") && log.Read(file).Length==0,"inicio y lectura incremental");
+                    File.AppendAllText(file,"[INFO Client 123] : A has been slain.\n[INFO Client 123] : test\n");
+                    Ok(log.Read(file).Single().EndsWith("slain."),"descarta mensajes ajenos a la sesión");
                     File.AppendAllText(file,"[DEBUG] Generating level 3");
                     Ok(log.Read(file).Length==0,"espera una línea completa");
                     File.AppendAllText(file," area final\n");

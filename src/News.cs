@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.13.1";
+        public const string Version = "0.13.2";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -18,9 +18,10 @@ namespace PobOverlay
 
             var how = new StackPanel();
             bool en=Lang.English;
-            how.Children.Add(Ui.Title(en?"Market & maps":"Mercado y mapas", "Gold"));
+            how.Children.Add(Ui.Title(en?"Map readiness":"Preparación para mapas", "Gold"));
             how.Children.Add(Line("\uE721",en?"Ctrl+C compares equipment and checks asking prices. Similar matches may use wider ranges.":"Ctrl+C compara equipo y consulta ofertas. Las coincidencias aproximadas pueden tener rangos más amplios."));
             how.Children.Add(Line("\uE8EC",en?"One price per seller. The sample is drawn from the cheapest listings, not completed sales.":"Un precio por vendedor. La muestra usa las ofertas más económicas. No registra ventas cerradas."));
+            how.Children.Add(Line("\uE707",en?"In Profile, check projected resistances and find gear for each gap.":"En Perfil, revisá resistencias proyectadas y buscá equipo para cubrir lo que falta."));
             how.Children.Add(Line("\uE707",en?"Copy a waystone to check marked modifiers. Edit your build rules in Settings.":"Copiá una piedra de mapa para ver alertas. Editá las reglas de tu build en Ajustes."));
             how.Children.Add(Line("\uE916",en?"Expand Session in Profile for map times and XP. Optional live XP is in Settings.":"Desplegá Sesión en Perfil para ver tiempos de mapas y XP. Activá la lectura en vivo en Ajustes."));
             body.Children.Add(Ui.Card(how));
