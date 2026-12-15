@@ -98,7 +98,7 @@ namespace PobOverlay
                     var row = new StackPanel { Margin = new Thickness(0, 5, 0, 2) };
                     row.Children.Add(Ui.Text(item.Name + " · " + item.League, "Text", 12, true));
                     var restore = new WrapPanel();
-                    var fav = Ui.Primary("Guardar en favorito", () => app.SaveFavorite(item.Name, item.Query, item.League));
+                    var fav = Ui.Icon("\uE734", "Guardar en favorito", () => app.SaveFavorite(item.Name, item.Query, item.League));
                     var web = Ui.Icon("\uE774", "Abrir en la web oficial", () => { try { Trade.Open(item.Query, item.League); } catch (Exception e) { app.TradeStatus(e.Message); } });
                     restore.Children.Add(fav); restore.Children.Add(web); row.Children.Add(restore);
                     var remove = Ui.Button("Quitar", () =>

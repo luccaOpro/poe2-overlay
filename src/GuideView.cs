@@ -326,7 +326,7 @@ namespace PobOverlay
                     var label = new StackPanel();
                     label.Children.Add(Ui.Text(Names.Slot(name), "Text", 12.5, true));
                     if (target != "") label.Children.Add(Ui.Text(target, "Soft", 11.5));
-                    var header = Ui.Beside(icon ?? Ui.Text("◇", "Soft", 15), label, 6);
+                    var header = Ui.Beside(icon, label, 6);
                     var search = Ui.Search(() => { var _ = trade(Args(s), false); }, "Buscar " + Names.Slot(name) + " en la tienda");
                     search.VerticalAlignment = VerticalAlignment.Top;
                     ic.Children.Add(Ui.Row(Fold(header, row), search));
@@ -335,16 +335,27 @@ namespace PobOverlay
             }
         }
 
-        static Expander Fold(FrameworkElement header, UIElement content) => new Expander
+        static FrameworkElement Fold(FrameworkElement header, UIElement content)
         {
-            Header = header,
-            Content = content,
-            Margin = new Thickness(0, 2, 0, 2),
-            HorizontalContentAlignment = HorizontalAlignment.Stretch
-        };
+            var group = new StackPanel { Margin = new Thickness(0,3,0,3) };
+            var marker = Ui.Text("+", "Gold", 16);
+            var button = Ui.Button("", () =>
+            {
+                bool open = content.Visibility != Visibility.Visible;
+                marker.Text = open ? "−" : "+";
+                content.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            }, true);
+            button.Padding = new Thickness(3,3,6,3);
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            button.Content = Ui.Row(header, marker);
+            content.Visibility = Visibility.Collapsed;
+            group.Children.Add(button);
+            group.Children.Add(content);
+            return group;
+        }
 
         static FrameworkElement Badge(string icon, string title) =>
-            Ui.Beside(Ui.Text(icon, "Spirit", 14, true), Ui.Text(title, "Text", 12.5, true), 6);
+            Ui.Text(title, icon == "◆" ? "Gold" : "Text", 13);
 
         static UIElement PassiveRow(Node node)
         {
@@ -363,7 +374,7 @@ namespace PobOverlay
         {
             var p = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             var row = new WrapPanel();
-            var go = Ui.Primary("Guardar en favoritos", () => { var _ = SaveMarket(slots); });
+            var go = Ui.Icon("\uE734", "Guardar en favoritos", () => { var _ = SaveMarket(slots); });
             go.ToolTip = Lang.T("Guarda estas piezas como favoritos del market del juego");
             go.IsEnabled = !marketBusy;
             go.Margin = new Thickness(0, 0, 8, 0);
@@ -466,7 +477,7 @@ namespace PobOverlay
             var back = new Border { CornerRadius = new CornerRadius(4) }.Res(Border.BackgroundProperty, "Line");
             Grid.SetColumnSpan(back, 2);
             g.Children.Add(back);
-            var fill = new Border { CornerRadius = new CornerRadius(4) }.Res(Border.BackgroundProperty, "Spirit");
+            var fill = new Border { CornerRadius = new CornerRadius(4) }.Res(Border.BackgroundProperty, "Edge");
             g.Children.Add(fill);
             return g;
         }

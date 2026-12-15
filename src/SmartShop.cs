@@ -149,7 +149,7 @@ namespace PobOverlay
             if (!string.IsNullOrWhiteSpace(c.TradePriceMax) && !(budget > 0 && budget < double.PositiveInfinity))
             { p.Children.Add(Ui.Text("Revisá el tope.", "Bad", 12)); return; }
             var key = Json.Write(WeightArgs());
-            var candidates = app.History.Where(h => h.WeightKey == key && h.Score > 0 && Num(h.Price) > 0 && Num(h.Price) < double.PositiveInfinity
+            var candidates = app.History.Where(h => h.League == app.League && h.WeightKey == key && h.Score > 0 && Num(h.Price) > 0 && Num(h.Price) < double.PositiveInfinity
                 && (!budget.HasValue || Num(h.Price) <= budget) && (c.TradeCurrency == "" || h.Currency == c.TradeCurrency))
                 .OrderByDescending(h => h.Score).Take(3).ToList();
             if (budget.HasValue && c.TradeCurrency == "")

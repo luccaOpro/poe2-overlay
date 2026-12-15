@@ -11,6 +11,12 @@ namespace PobOverlay
     static class Trade
     {
         /// <summary>Mismo formato de link que usa PoB: la consulta viaja comprimida en la dirección.</summary>
+        public static string NormalBase(string name) => Json.Write(new {
+            type = name, status = new { option = "securable" },
+            filters = new { type_filters = new { filters = new { rarity = new { option = "normal" } } } },
+            stats = new[] { new { type = "and", filters = new object[0] } }
+        });
+
         public static string Url(string query, string league)
         {
             using (var m = new MemoryStream())

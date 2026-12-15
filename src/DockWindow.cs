@@ -14,8 +14,10 @@ namespace PobOverlay
     {
         public static readonly (string Page, string Icon)[] Pages = new[] { (Page: "Personaje", Icon: "\uE77B"), (Page: "Tienda", Icon: "\uE7BF"),
                 (Page: "Items", Icon: "\uE8B7"), (Page: "Habilidades", Icon: "\uE945"), (Page: "Comparados", Icon: "\uE8FD"),
-                (Page: "Guía", Icon: "\uE736"), (Page: "Precios", Icon: "\uE8EC"), (Page: "Ajustes", Icon: "\uE713") };
+                (Page: "Guía", Icon: "\uE736"), (Page: "Precios", Icon: "\uE8EC"), (Page: "Sesión", Icon: "\uE916"), (Page: "Ajustes", Icon: "\uE713") };
         readonly StackPanel shortcuts = new StackPanel();
+        readonly TextBlock nv = Ui.Text("Nv", "Soft", 11);
+        readonly TextBlock clock = Ui.Text("", "Gold", 11);
         readonly TextBlock level = Ui.Text("–", "Text", 17, true);
         readonly Path mark = new Path { Data = Geometry.Parse("M7,2 L2,8 L7,14"), StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 10, Height = 16, Stretch = Stretch.None, HorizontalAlignment = HorizontalAlignment.Center, RenderTransformOrigin = new Point(0.5, 0.5) };
         readonly Border frame;
@@ -40,16 +42,23 @@ namespace PobOverlay
             Title = "PoB Overlay: solapa";
             Width = Ui.DockWidth; Height = Ui.DockHeight;
             Left = Top = -10000;
-            mark.SetResourceReference(Shape.StrokeProperty, "Text");
+            mark.SetResourceReference(Shape.StrokeProperty, "Gold");
             level.HorizontalAlignment = HorizontalAlignment.Center;
             level.TextAlignment = TextAlignment.Center;
-            var nv = Ui.Text("Nv", "Soft", 12);
+            nv.Text = Lang.English ? "Lv" : "Nv";
+            level.FontFamily = Ui.Heading;
+            level.FontWeight = FontWeights.Normal;
             nv.HorizontalAlignment = HorizontalAlignment.Center;
             var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             mark.Margin = new Thickness(0, 0, 0, 5);
             stack.Children.Add(mark);
             stack.Children.Add(nv);
             stack.Children.Add(level);
+            clock.Visibility=Visibility.Collapsed;
+            clock.TextAlignment=TextAlignment.Center;
+            clock.TextWrapping=TextWrapping.NoWrap;
+            clock.Margin=new Thickness(0,2,0,2);
+            stack.Children.Add(clock);
             var rule = Ui.Rule(3);
             rule.Width = 20;
             stack.Children.Add(rule);
@@ -115,9 +124,17 @@ namespace PobOverlay
             ResizeDock();
         }
 
+        public bool ShowClock(string value)
+        {
+            var visible=value==null?Visibility.Collapsed:Visibility.Visible;
+            if(clock.Text!=(value??"")) clock.Text=value??"";
+            if(clock.Visibility==visible) return false;
+            clock.Visibility=visible;ResizeDock();return true;
+        }
+
         void ResizeDock()
         {
-            WantedHeight = Ui.DockHeight + (shortcuts.Children.Count - 2) * 30 + next.Children.Count * IconStep;
+            WantedHeight = Ui.DockHeight + (clock.Visibility==Visibility.Visible ? 20 : 0) + (shortcuts.Children.Count - 2) * 30 + next.Children.Count * IconStep;
             Height = WantedHeight;
         }
 
@@ -129,11 +146,31 @@ namespace PobOverlay
                 if (!enabled.Contains(item.Page)) continue;
                 var button = Ui.Icon(item.Icon, item.Page, () => Navigate?.Invoke(item.Page));
                 button.Width = button.Height = 30;
+                button.Tag = item.Page;
                 button.Focusable = false;
                 button.HorizontalAlignment = HorizontalAlignment.Center;
                 shortcuts.Children.Add(button);
             }
             ResizeDock();
+        }
+
+        public void Highlight(string current)
+        {
+            string unit = Lang.English ? "Lv" : "Nv";
+            if (nv.Text != unit) nv.Text = unit;
+            foreach (Button b in shortcuts.Children)
+            {
+                var page = (string)b.Tag;
+                bool active = page == current;
+                if ((b.Opacity == 1) != active || b.FontSize == 14)
+                {
+                    b.Opacity = active ? 1 : .78;
+                    b.FontSize = active ? 17 : 13;
+                    b.SetResourceReference(Control.ForegroundProperty, active ? "Gold" : "Soft");
+                }
+                var tip = Lang.T(page == "Personaje" ? "Perfil" : page);
+                if (!Equals(b.ToolTip, tip)) b.ToolTip = tip;
+            }
         }
 
         public void SetLevel(int n) => level.Text = n > 0 ? n.ToString() : "–";

@@ -31,6 +31,7 @@ namespace PobOverlay
         public static string T(string value)
         {
             if (!English || string.IsNullOrEmpty(value)) return value;
+            if (value.StartsWith("Búsqueda en el navegador", StringComparison.Ordinal)) return "Browser search" + value.Substring("Búsqueda en el navegador".Length);
             if (text.TryGetValue(value, out string translated)) return translated;
             if (value.Length < 3 || !value.Any(char.IsLetter)) return value;
             return parts.Value.Replace(value, m => text[m.Value]);

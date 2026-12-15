@@ -12,6 +12,74 @@ namespace PobOverlay
 
         static int Main()
         {
+            {
+                Lang.English = true;
+                Node Mods(int amount, int count) => Json.Read(Json.Write(new {
+                    item = new { corrupted=false },
+                    mods = Enumerable.Range(1,count).Select(i=>new { kind="explicit",ids=new[]{"explicit.stat_"+i},value=amount }).ToArray()
+                }));
+                var exact = MarketQuote.Query("Gold Ring","Rare",Mods(100,4),false,out var label);
+                var group = Json.Read(exact)["query"]["stats"].First();
+                var roll = group["filters"].First()["value"];
+                Ok(group["type"].Text=="and" && roll["min"].Int==85 && roll["max"].Int==115,"afijos obligatorios y margen de 15%");
+                var loose = Json.Read(MarketQuote.Query("Gold Ring","Rare",Mods(100,4),true,out label))["query"]["stats"].First();
+                Ok(loose["value"]["min"].Int==3 && loose["filters"].First()["value"]["min"].Int==75,"amplía sin perder la mayoría de afijos");
+                Ok(exact!=MarketQuote.Query("Gold Ring","Rare",Mods(50,4),false,out label),"la caché distingue los valores");
+                Ok(MarketQuote.Query("Gold Ring","Rare",Mods(50,1),true,out label)==null,"no tasa un raro por la base");
+                var magic = Json.Read(MarketQuote.Query("Heavy Belt","Magic",Mods(2,2),true,out label))["query"]["stats"].First();
+                Ok(magic["type"].Text=="and" && magic["filters"].Count==2,"los dos afijos mágicos siguen obligatorios");
+            }
+            {
+                Node Rows(params (string user, double price,string currency)[] offers) => Json.Read(Json.Write(new {
+                    result=offers.Select(o=>new {item=new {baseType="Gold Ring",rarity="Rare"},listing=new {
+                        account=new {name=o.user},price=new {amount=o.price,currency=o.currency}
+                    }}).ToArray()
+                }));
+                string Price(Node n,Func<string,double?> rate=null) => MarketQuote.Sample(n,"Gold Ring","Rare","Mods",rate);
+                string repeated=Price(Rows(("a",1,"exalted"),("a",1,"exalted"),("a",1,"exalted"),("b",10,"exalted"),("c",12,"exalted")));
+                Ok(repeated.Contains("≈ 10 ex") && repeated.Contains("3 sellers") && repeated.Contains("From 1 ex"),"una observación por vendedor y mínimo visible");
+                var mixed=Rows(("a",1,"divine"),("b",40,"exalted"),("c",50,"exalted"),("d",60,"exalted"),("e",1,"divine"));
+                Ok(Price(mixed,c=>100).Contains("≈ 60 ex"),"convierte monedas antes de calcular la mediana");
+                Ok(Price(mixed).Contains("div") && Price(mixed).Contains("ex"),"sin tasa separa las monedas");
+                Ok(Price(Rows(("one",7,"chaos"))).Contains("low confidence"),"una oferta no da confianza");
+                Ok(Price(Rows()).Contains("No comparable"),"sin precios");
+                var session=new PlaySession();
+                DateTime start=new DateTime(2026,1,1);
+                session.Record("A",100,start);session.Record("A",200,start.AddSeconds(30));
+                Ok(session.Hourly==null,"no extrapola al iniciar");
+                session.Record("A",300,start.AddMinutes(2));
+                Ok(session.Hourly==6000 && session.Gain==200,"experiencia por hora");
+                session.Enter("Generating level 70 area \"MapDunes\" with seed 42");
+                session.Tick(5,true);session.Tick(4,false);
+                session.Enter("Generating level 10 area \"Hideout\" with seed 99");
+                session.Tick(5,true);
+                Ok(!session.InMap && session.Current==5,"el refugio y segundo plano no cuentan");
+                session.Enter("Generating level 70 area \"MapDunes\" with seed 42");
+                session.Tick(3,true);
+                session.Enter("Generating level 70 area \"MapDunes\" with seed 55");
+                session.Tick(2,true);
+                Ok(session.Maps==2 && session.Average==5,"volver por portal no duplica mapas");
+                session.Record("B",400,start.AddMinutes(3));
+                Ok(session.Maps==0 && session.Hourly==null,"cambio de personaje");
+                var rules=new[]{MapRules.Dangerous,"critical hit>=30",MapRules.Worth};
+                string stone="Item Class: Waystones\nRarity: Rare\nStone\nPlayers cannot regenerate life\n32% increased critical hit chance\n25% increased pack size";
+                string alerts=MapRules.Review(stone,rules,true);
+                Ok(alerts.Contains("Danger") && alerts.Contains("Warning") && alerts.Contains("Wanted"),"las tres clases de alerta");
+                Ok(!MapRules.Matches("20% increased critical hit chance",rules[1]),"umbral por build");
+                Ok(MapRules.Review(stone+"\nUnidentified",rules,true).Contains("unknown"),"mapa sin identificar");
+                string file=Path.GetTempFileName();
+                try
+                {
+                    var log=new ZoneLog();
+                    File.WriteAllText(file,"[DEBUG] Generating level 1 area old\n[CHAT] ignored\n[DEBUG] Generating level 2 area new\n");
+                    Ok(log.Read(file).Single().EndsWith("new") && log.Read(file).Length==0,"inicio y lectura incremental");
+                    File.AppendAllText(file,"[DEBUG] Generating level 3");
+                    Ok(log.Read(file).Length==0,"espera una línea completa");
+                    File.AppendAllText(file," area final\n");
+                    Ok(log.Read(file).Single().EndsWith("final"),"reconstruye la transición");
+                }
+                finally { File.Delete(file); }
+            }
             var dir = Path.Combine(Path.GetTempPath(), "pob-market-" + Guid.NewGuid().ToString("N"));
             var backups = dir + "-backups";
             string At(int i) => Path.Combine(dir, "TradeMarketSearch" + i + ".data");

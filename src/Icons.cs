@@ -34,11 +34,23 @@ namespace PobOverlay
         static readonly Dictionary<string, ImageSource> cache = new Dictionary<string, ImageSource>();
         static readonly Queue<string> order = new Queue<string>();
         static readonly Dictionary<string, List<(Image Target, int Px)>> waiting = new Dictionary<string, List<(Image, int)>>();
-        static readonly HashSet<string> failed = new HashSet<string>();
+        static readonly Dictionary<string,DateTime> failed = new Dictionary<string,DateTime>();
         static readonly SemaphoreSlim slots = new SemaphoreSlim(3);
 
         /// <summary>Hay descargas en curso (para las capturas de desarrollo).</summary>
         public static bool Busy => waiting.Count > 0;
+
+        internal static string TradeBase(string text,string rarity)
+        {
+            Load();
+            var names=text.Replace("\r","").Split('\n').Skip(2).TakeWhile(x=>!x.StartsWith("---")).Take(2).ToArray();
+            if(names.Length==0) return null;
+            var name=names.Last().Trim();
+            if(items.ContainsKey(name)) return name;
+            if(rarity!="Magic") return null;
+            return items.Keys.Where(k=>(" "+name+" ").IndexOf(" "+k+" ",StringComparison.OrdinalIgnoreCase)>=0)
+                .OrderByDescending(k=>k.Length).FirstOrDefault();
+        }
 
         static void Load()
         {
@@ -77,18 +89,26 @@ namespace PobOverlay
         public static bool KnownBase(string name) { Load(); return items.ContainsKey(name); }
 
         // El borde recibe el mouse incluso cuando el dibujo no es interactivo.
-        public static FrameworkElement GemLabel(string name, string label, double size)
+        public static FrameworkElement GemLabel(string name, string label, double size, bool withName = false)
         {
-            var picture = Gem(name, size) as Border;
-            if (picture?.Child is Image image && image.Source != null)
+            var icon = Gem(name, size) as Border;
+            if (icon == null) icon = Gem(label, size) as Border;
+            var caption = Ui.Text(label, "Text", 13);
+            if (icon == null) return caption;
+            var image = icon.Child as Image;
+            var row = Ui.Beside(icon, caption, withName ? 8 : 0);
+            void Refresh()
             {
-                picture.IsHitTestVisible = true;
-                picture.Background = Brushes.Transparent;
-                picture.ToolTip = label;
-                System.Windows.Automation.AutomationProperties.SetName(picture, label);
-                return picture;
+                bool ready = image?.Source != null;
+                icon.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
+                caption.Visibility = ready && !withName ? Visibility.Collapsed : Visibility.Visible;
             }
-            return Ui.Text(label, "Soft", 12);
+            Refresh();
+            if (image != null) image.Tag = (Action)Refresh;
+            row.ToolTip = label;
+            ToolTipService.SetInitialShowDelay(row, 100);
+            System.Windows.Automation.AutomationProperties.SetName(row, label);
+            return row;
         }
 
         public static FrameworkElement Gem(string name, double size)
@@ -98,7 +118,10 @@ namespace PobOverlay
             if (name == "Tamed Companion" || name?.StartsWith("Companion: ", StringComparison.Ordinal) == true)
                 name = "Companion: {0}";
             if (string.IsNullOrEmpty(name) || !gems.TryGetValue(name, out var route)) return null;
-            return new Border { Background = Art.Paint("skillpanelskilliconframe"), Padding = new Thickness(1), Child = Box(route, size - 2) };
+            var frame = (Border)Box(route, size);
+            frame.Background = Art.Paint("skillpanelskilliconframe");
+            frame.Padding = new Thickness(1);
+            return frame;
         }
 
         /// <summary>El dibujo de algo con precio: único, moneda, runa, gema... "Uncut Skill Gem (Level 12)" usa el de la gema sin nivel.</summary>
@@ -131,7 +154,8 @@ namespace PobOverlay
             if (cache.TryGetValue(key, out var src)) { target.Source = src; return; }
             var file = FileOf(route);
             if (File.Exists(file)) { Decode(target, route, key, file, px); return; }
-            if (failed.Contains(route)) return;
+            if (failed.TryGetValue(route,out var retry) && retry>DateTime.UtcNow) return;
+            failed.Remove(route);
             if (!waiting.TryGetValue(route, out var list)) { waiting[route] = list = new List<(Image, int)>(); Download(route, file); }
             list.Add((target, px));
         }
@@ -145,8 +169,13 @@ namespace PobOverlay
             finally { slots.Release(); }
             var list = waiting[route];
             waiting.Remove(route);
-            if (!ok) { failed.Add(route); return; }
-            foreach (var w in list) Decode(w.Target, route, route + "@" + w.Px, file, w.Px);
+            if (!ok) { failed[route]=DateTime.UtcNow.AddMinutes(1); return; }
+            foreach (var w in list)
+            {
+                string key=route+"@"+w.Px;
+                if(cache.TryGetValue(key,out var ready)) {w.Target.Source=ready;(w.Target.Tag as Action)?.Invoke();}
+                else Decode(w.Target,route,key,file,w.Px);
+            }
         }
 
         static void Decode(Image target, string route, string key, string file, int px)
@@ -167,11 +196,12 @@ namespace PobOverlay
                 order.Enqueue(key);
                 while (order.Count > MaxCached) cache.Remove(order.Dequeue());
                 target.Source = b;
+                (target.Tag as Action)?.Invoke();
             }
             catch (Exception e)
             {
                 Log.Write("icono: " + e.Message);
-                failed.Add(route);
+                failed[route]=DateTime.UtcNow.AddMinutes(1);
                 try { File.Delete(file); } catch (IOException) { }
             }
         }

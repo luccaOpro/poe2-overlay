@@ -180,29 +180,96 @@ namespace PobOverlay
         // Display and query use the same group keys. Disabled groups retain their draft values.
         readonly HashSet<string> groups = new HashSet<string>();
 
+        string[] Slots() => mainSlots.Concat(app.State["items"].Select(i => i["slot"].Text)
+            .Where(x => x != "" && !x.StartsWith("Jewel"))).Distinct().ToArray();
+
+        TextBox queryBox;
+        public bool IsQuery(TextBox box) => box == queryBox && box.Text != (choices.Chosen?.Name ?? "");
+        FrameworkElement ItemSearch()
+        {
+            var host = new StackPanel();
+            var box = queryBox = Ui.Box(choices.Chosen?.Name ?? "", 0, 15);
+            box.FontStyle = FontStyles.Italic;
+            box.HorizontalAlignment = HorizontalAlignment.Stretch;
+            host.Margin = new Thickness(0,0,6,0);
+            host.Children.Add(Ui.Search(box, "Buscar objetos", false));
+            var results = new StackPanel { Background = new SolidColorBrush(Color.FromRgb(9,9,10)), Margin = new Thickness(3,0,3,0) };
+            host.Children.Add(results);
+            int version = 0;
+            Action first = null;
+            box.GotKeyboardFocus += (_, e) => box.SelectAll();
+            box.PreviewMouseLeftButtonDown += (_, e) => { if (!box.IsKeyboardFocusWithin && box.Text.Length > 0) { e.Handled = true; box.Focus(); box.SelectAll(); } };
+            box.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Enter) { e.Handled = true; first?.Invoke(); }
+                if (e.Key == Key.Escape) { e.Handled = true; box.Text = choices.Chosen?.Name ?? ""; }
+            };
+            box.TextChanged += async (_, e) =>
+            {
+                int request = ++version;
+                results.Children.Clear(); first = null;
+                string term = box.Text.Trim();
+                if (term == "") { if (choices.Chosen != null) { choices.Chosen = null; mode = "upgrades"; redraw(); } return; }
+                if (term == choices.Chosen?.Name) return;
+                await Task.Delay(180);
+                if (request != version || box != queryBox || !box.IsLoaded) return;
+                var matches = new List<(string key, TradeChoices.Pick item)>();
+                bool Has(string value) => value?.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0;
+                bool failed = false;
+                results.Children.Add(Ui.Text("Buscando…", "Soft", 12));
+                foreach (var key in Slots().OrderBy(k => k != slot))
+                {
+                    try
+                    {
+                        var items = await choices.Catalog(key);
+                        matches.AddRange(items.Where(i => Has(i.Name) || Has(i.BaseType)).Select(i => (key, i)));
+                    }
+                    catch (Exception ex) { failed = true; System.Diagnostics.Debug.WriteLine(ex.Message); }
+                    if (request != version || box != queryBox || !box.IsLoaded) return;
+                }
+                results.Children.Clear();
+                foreach (var hit in matches.OrderBy(m => !string.Equals(m.item.Name,term,StringComparison.OrdinalIgnoreCase))
+                    .ThenBy(m => !m.item.Name.StartsWith(term,StringComparison.OrdinalIgnoreCase)).GroupBy(m => m.item.Name).Select(g => g.First()).Take(6))
+                {
+                    void SelectHit()
+                    {
+                        if (slot != hit.key) OpenSlot(hit.key);
+                        mode = "specific"; groups.Add("type"); choices.Choose(hit.item);
+                    }
+                    if (first == null) first = SelectHit;
+                    var option = Ui.Button(hit.item.Name, SelectHit, true);
+                    option.Resources["MatchHover"] = new SolidColorBrush(Color.FromRgb(33,34,36));
+                    option.Template = Ui.Flat("MatchHover");
+                    option.Background = Brushes.Transparent;
+                    option.BorderThickness = new Thickness(0);
+                    option.Margin = new Thickness(0);
+                    option.Padding = new Thickness(10,5,10,5);
+                    var name = Ui.Text(hit.item.Name,hit.item.Unique ? "Unique" : "Text",14);
+                    name.FontFamily = Ui.Heading;
+                    name.TextTrimming = TextTrimming.CharacterEllipsis;
+                    name.TextWrapping = TextWrapping.NoWrap;
+                    var hint = Ui.Text(Names.Slot(hit.key), "Soft",11);
+                    option.Content = Ui.Row(name,hint);
+                    option.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                    option.ToolTip = Lang.T(Names.Slot(hit.key));
+                    results.Children.Add(option);
+                }
+                if (first == null) results.Children.Add(Ui.Text(failed ? "No se pudo cargar el catálogo" : "Sin resultados", "Soft", 12));
+            };
+            return host;
+        }
+
         FrameworkElement SearchLine()
         {
             var modes = new[] { "Buscar", "Mejoras", "Ofertas", "Biblioteca" };
             var selector = Ui.Menu(section == "Buscar" ? "Filtros" : section, new[] { "Filtros", "Mejoras", "Ofertas", "Biblioteca" }, i => { section = modes[i]; redraw(); });
-            selector.Width = 129;
+            selector.Width = 129; selector.Height = 34; selector.VerticalAlignment = VerticalAlignment.Top;
             var line = new DockPanel { Margin = new Thickness(0,0,0,5) };
             DockPanel.SetDock(selector, Dock.Right);
             line.Children.Add(selector);
             if (section == "Buscar")
             {
-                var slots = mainSlots.Concat(app.State["items"].Select(i => i["slot"].Text)
-                    .Where(x => x != "" && !x.StartsWith("Jewel"))).Distinct().ToArray();
-                var field = Ui.Menu(Names.Slot(slot), slots.Select(Names.Slot).ToArray(), i => { if (slots[i] != slot || data != null) OpenSlot(slots[i]); });
-                var glass = Ui.Text("\uE721","Soft",12);
-                glass.FontFamily = new FontFamily("Segoe MDL2 Assets");
-                var caption = Ui.Text(Names.Slot(slot), "Text", 16);
-                caption.FontStyle = FontStyles.Italic;
-                field.Content = Ui.Beside(glass, caption, 10);
-                field.Margin = new Thickness(0,0,6,0);
-                field.Res(Control.BackgroundProperty,"SearchField");
-                field.BorderThickness = new Thickness(0);
-                field.Padding = new Thickness(14,3,12,3);
-                line.Children.Add(field);
+                line.Children.Add(ItemSearch());
             }
             else line.Children.Add(Ui.Title("Tienda"));
             return new Border { Child = line, Padding = new Thickness(6,6,6,1), Margin = new Thickness(-5,0,-5,6) }.Res(Border.BackgroundProperty, "Tray");
@@ -274,6 +341,10 @@ namespace PobOverlay
             actionRail.Child = Actions();
             Fold(body, "type", "Tipo de objeto", () =>
             {
+                var slots = Slots();
+                var slotMenu = Ui.Menu(Names.Slot(slot), slots.Select(Names.Slot).ToArray(), i => OpenSlot(slots[i]));
+                slotMenu.Width = 194;
+                body.Children.Add(Ui.Row(Ui.Title("Equipo"), slotMenu));
                 var method = Ui.Menu(mode == "similar" ? "Parecidos" : mode == "specific" ? "Ítem específico" : "Por pesos",
                     new[] { "Parecidos", "Por pesos", "Ítem específico" }, i =>
                     {
@@ -382,12 +453,13 @@ namespace PobOverlay
             var label = Ui.Text(caption, "Text", 15);
             label.VerticalAlignment = VerticalAlignment.Center;
             label.FontFamily = Ui.Heading;
+            label.FontWeight = FontWeights.Normal;
             toggle.Content = Ui.Row(label, box);
             toggle.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             toggle.Res(Control.BackgroundProperty, "Band");
             toggle.Padding = new Thickness(7, 1, 4, 1);
-            toggle.MinHeight = 31;
-            toggle.Margin = new Thickness(0,2,0,5);
+            toggle.MinHeight = 35;
+            toggle.Margin = new Thickness(0,3,0,6);
             System.Windows.Automation.AutomationProperties.SetName(toggle, Lang.T(caption));
             System.Windows.Automation.AutomationProperties.SetItemStatus(toggle, Lang.T(active ? "Activado" : "Desactivado"));
             body.Children.Add(toggle);
@@ -569,7 +641,9 @@ namespace PobOverlay
                 string label = k["label"].Text;
                 string gem = k["gems"].FirstOrDefault(g => !g["support"].True)?["name"].Text ?? label;
                 var pick = Ui.Chip("", marked <= 1 && index == s["mainSkill"].Int, () => app.UseOnly(index));
-                pick.Content = Icons.GemLabel(gem, label, 24);
+                pick.Content = Icons.GemLabel(gem, label, 35);
+                  pick.Padding = new Thickness(3);
+                  ToolTipService.SetInitialShowDelay(pick, 100);
                 pick.ToolTip = Lang.T("Usar solo " + label);
                 System.Windows.Automation.AutomationProperties.SetName(pick, pick.ToolTip.ToString());
                 w.Children.Add(pick);
@@ -618,12 +692,12 @@ namespace PobOverlay
         /// <summary>Barra de 0 a 1 de a 0,05. Se mueve con el mouse; no hace falta el foco del teclado.</summary>
         static FrameworkElement Slide(double value, Action<double> live, Action done)
         {
-            const double thumb = 14;
+            const double thumb = 11;
             var g = new Grid { Height = 22, Width = 150, Background = Brushes.Transparent, Cursor = Cursors.Hand };
-            var track = new Border { Height = 4, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center }.Res(Border.BackgroundProperty, "Line");
-            var fill = new Border { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center }.Res(Border.BackgroundProperty, "Spirit");
+            var track = new Border { Height = 3, CornerRadius = new CornerRadius(1), VerticalAlignment = VerticalAlignment.Center }.Res(Border.BackgroundProperty, "Line");
+            var fill = new Border { Height = 3, CornerRadius = new CornerRadius(1), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center }.Res(Border.BackgroundProperty, "Edge");
             var knob = new Border { Width = thumb, Height = thumb, CornerRadius = new CornerRadius(thumb / 2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, BorderThickness = new Thickness(1) }
-                .Res(Border.BackgroundProperty, "Text").Res(Border.BorderBrushProperty, "Soft");
+                .Res(Border.BackgroundProperty, "Gold").Res(Border.BorderBrushProperty, "Edge");
             g.Children.Add(track); g.Children.Add(fill); g.Children.Add(knob);
             void Put(double v)
             {
@@ -759,6 +833,8 @@ namespace PobOverlay
         {
             var c = app.Settings;
             if (searching) return;
+            if (section == "Buscar" && queryBox != null && queryBox.Text.Trim() != (choices.Chosen?.Name ?? ""))
+            { app.TradeStatus(Lang.English ? "Select an item from the results." : "Elegí un objeto de los resultados."); queryBox.Focus(); return; }
             bool price = groups.Contains("price"), gear = groups.Contains("equipment"), type = groups.Contains("type");
             bool ranking = groups.Contains("ranking"), required = groups.Contains("required"), blocked = groups.Contains("blocked");
             string mode = type ? this.mode : "upgrades";

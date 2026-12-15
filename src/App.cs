@@ -33,7 +33,7 @@ namespace PobOverlay
 
     class Compared
     {
-        public string Text, Name, Title, Base, Rarity, Slot;
+        public string Text, Name, Title, Base, Rarity, Slot, League;
         public double Dps, Ehp, Score;
         public string Price = "", Currency = "chaos", WeightKey;
     }
@@ -91,7 +91,7 @@ namespace PobOverlay
                 StateChanged();
                 if (recover) { reloadSoon.Stop(); reloadSoon.Start(); }
             }));
-            Prices = new Prices(() => League, () => Settings.Prices);
+            Prices = new Prices(() => League, () => Settings.Prices, Engine);
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
         }
 
@@ -103,6 +103,7 @@ namespace PobOverlay
             Ui.Apply(Settings.Theme, Settings.Opacity);
             Icons.On = Settings.Icons;
             compare = new CompareWindow();
+            compare.Dismissed += () => ++compareId;
             panel = new PanelWindow(this);
             dock = new DockWindow();
             dock.SetShortcuts(Settings.Shortcuts);
@@ -137,6 +138,7 @@ namespace PobOverlay
                 if (Engine.Running && !Importing && !panel.IsVisible && !anyWindow && !Native.GameRunning()) { Engine.Stop(); InvalidateState(); }
             };
             gameCheck.Start();
+            playTimer.Tick+=PollSession; playTimer.Start();
             Watch(Settings.BuildsFolder, "*.xml", true);
             Watch(Settings.FindPob(), Settings.ImportFile, false);
             ForegroundChanged();
@@ -146,6 +148,7 @@ namespace PobOverlay
             LookForUpdate();
         }
 
+        public bool ManualUpdate { get; private set; }
         public bool Checking { get; private set; }
         /// <summary>Lo que se le muestra al jugador junto al botón de buscar actualizaciones.</summary>
         public string UpdateNote { get; private set; } = "";
@@ -155,6 +158,7 @@ namespace PobOverlay
         public async void LookForUpdate(bool manual = false)
         {
             if (Checking || Quitting) return;
+            ManualUpdate = manual;
             if (Updater.Ready) { UpdateNote = manual ? "Ya hay una versión lista." : ""; panel.Redraw(); return; }
             Checking = true; UpdateNote = manual ? "Buscando…" : "";
             panel.Redraw();
@@ -257,6 +261,7 @@ namespace PobOverlay
                     if (showPanel && !detached) panel.Put(p.Panel);
                 }
                 dock.SetSide(p.Left, showPanel);
+                dock.Highlight(showPanel ? panel.ActivePage : null);
             }
             if (!showDock && dock.IsVisible) dock.Hide();
             if (!showPanel && panel.IsVisible) panel.Hide();
@@ -329,19 +334,60 @@ namespace PobOverlay
             catch (System.Runtime.InteropServices.COMException) { return; }
             if (text == null || text.Length > 20000 || !text.StartsWith("Item Class:", StringComparison.Ordinal)) return;
             Native.GetCursorPos(out var at);
+            if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                var normal = ItemText.Parse(text);
+                if (normal.Rarity == "Normal" && normal.Name.Length > 0 && normal.Name.Length <= 100)
+                {
+                    try { Trade.Open(Trade.NormalBase(normal.Name), League); }
+                    catch (Exception e) { compare.Message(at,e.Message); }
+                    return;
+                }
+            }
             int id = ++compareId;
+            var item = ItemText.Parse(text);
+            if(Settings.MapAlerts && MapRules.IsMap(item.Class))
+            {
+                compare.Waystone(at,text,MapRules.Review(text,Rules(),Lang.English));
+                return;
+            }
+            string price = Lang.English ? "Checking price…" : "Consultando precio…";
+            compare.Copied(at,text,price);
+            async Task Check()
+            {
+                string lg = League;
+                try
+                {
+                    string quote = await Prices.Lookup(text,()=>id==compareId && compare.IsVisible,History);
+                    if (id != compareId || lg != League) return;
+                    if (quote != null) price = quote;
+                }
+                catch (Exception e)
+                {
+                    price = Lang.English ? "Price lookup failed" : "No se pudo consultar el precio";
+                    Log.Write("precio: "+e.Message);
+                }
+                if (id == compareId) compare.SetPrice(price);
+            }
+            string initialLeague = League;
+            var checking = Check();
             try
             {
-                if (State == null) { compare.Message(at, "Cargando tu personaje…"); await LoadBuild(); if (id != compareId) return; }
+                if (State == null) await LoadBuild();
+                if (id != compareId || !compare.IsVisible) return;
+                if (League != initialLeague) checking = Check();
                 int version = StateVersion;
                 var r = await Engine.Call("compare", CompareArgs(text));
-                if (id != compareId || version != StateVersion) return;
-                if (!r["recognized"].True) { await ShowPrice(text, at, id); return; }
-                Remember(text, r);
-                compare.Result(at, r, compact: Settings.CompactCompare);
-                if (r["item"]["rarity"].Text == "UNIQUE") UniquePrice(text, id);
+                if (id != compareId || version != StateVersion || !compare.IsVisible) return;
+                if (r["recognized"].True)
+                {
+                    Remember(text,r);
+                    compare.Result(at,r,compact:Settings.CompactCompare,copiedText:text);
+                    compare.SetPrice(price);
+                }
             }
-            catch (Exception e) { Log.Write("comparar: " + e.Message); if (id == compareId) compare.Message(at, e.Message); }
+            catch (Exception e) { Log.Write("comparar: " + e.Message); }
+            await checking;
         }
 
         public void ShowPair(Node result)
@@ -349,23 +395,6 @@ namespace PobOverlay
             ++compareId;
             Native.GetCursorPos(out var at);
             compare.Result(at, result, compact: Settings.CompactCompare);
-        }
-
-        /// <summary>PoB no reconoce el item: si es moneda, runa, gema o algo con precio en poe.ninja, se muestra el precio.</summary>
-        async Task ShowPrice(string text, Native.POINT at, int id)
-        {
-            const string unknown = "Path of Building no reconoce este item.";
-            var item = ItemText.Parse(text);
-            if (!Settings.Prices || item.Name == "") { compare.Message(at, unknown); return; }
-            var found = Prices.Peek(item.Name);
-            if (found == null)
-            {
-                compare.Message(at, "Buscando el precio…");
-                found = await Prices.Find(item.Name, item.Class, item.Rarity == "Unique");
-                if (id != compareId) return;
-            }
-            if (found == null) { compare.Message(at, unknown); return; }
-            compare.Info(at, found.Name, PriceLines(found, item.Stack), Icons.Priced(found, 40));
         }
 
         internal static List<string> PriceLines(Price p, int stack)
@@ -376,18 +405,6 @@ namespace PobOverlay
             return lines;
         }
 
-        /// <summary>El precio del único, sin demorar la comparación: aparece cuando llega.</summary>
-        async void UniquePrice(string text, int id)
-        {
-            if (!Settings.Prices) return;
-            try
-            {
-                var item = ItemText.Parse(text);
-                var found = Prices.Peek(item.Name) ?? await Prices.Find(item.Name, item.Class, true);
-                if (found != null && id == compareId) compare.SetPrice(found.Text);
-            }
-            catch (Exception e) { Log.Write("precio: " + e.Message); }
-        }
 
         void StateChanged()
         {
@@ -407,13 +424,13 @@ namespace PobOverlay
             if (r["equippedIn"].Exists || r["results"].Count == 0) return;
             var best = r["results"].Select(x => new Compared
             {
-                Text = text, Name = r["item"]["name"].Text, Title = r["item"]["title"].Text, Base = r["item"]["base"].Text, Rarity = r["item"]["rarity"].Text, Slot = x["slot"].Text,
+                League = League, Text = text, Name = r["item"]["name"].Text, Title = r["item"]["title"].Text, Base = r["item"]["base"].Text, Rarity = r["item"]["rarity"].Text, Slot = x["slot"].Text,
                 Dps = x["dpsPct"].Number ?? 0, Ehp = x["ehpPct"].Number ?? 0, Score = x["score"].Number ?? 0,
             }).OrderByDescending(x => x.Score).First();
             var old = History.FirstOrDefault(x => x.Text == text);
             best.WeightKey = Json.Write(Weights());
             best.Currency = old?.Currency ?? (string.IsNullOrEmpty(Settings.TradeCurrency) ? "chaos" : Settings.TradeCurrency);
-            best.Price = old?.Price ?? "";
+            best.Price = old?.League == League ? old?.Price ?? "" : "";
             History.RemoveAll(x => x.Text == text);
             History.Add(best);
             if (History.Count > 50) History.RemoveAt(0);
@@ -496,6 +513,7 @@ namespace PobOverlay
                 Settings.CacheCharacter(fresh, when);
                 if (automatic && fresh == loaded && State != null && Engine.Running)
                 {
+                    Session.Record(name,Json.Read(fresh)["character"]["experience"].Number,when.ToUniversalTime());
                     SourceNote = $"{name}, verificado el {when:d/M} a las {when:HH:mm}";
                     Note("Sin cambios · " + when.ToString("HH:mm"), false, 1);
                     return;
@@ -599,6 +617,7 @@ namespace PobOverlay
                 args["xml"] = text; args["name"] = name;
                 Remembered(key, args);
                 s = await Engine.Call("load", args);
+                Session.Record(key,null,DateTime.MinValue);
             }
             else
             {
@@ -609,6 +628,7 @@ namespace PobOverlay
                 args["json"] = text;
                 Remembered(key, args);
                 s = await Engine.Call("loadCharacter", args);
+                Session.Record(key,Json.Read(text)["character"]["experience"].Number,when.ToUniversalTime());
             }
             State = s;
             StateVersion++;
@@ -755,6 +775,7 @@ namespace PobOverlay
         public void Quit()
         {
             Quitting = true;
+            playTimer.Stop();
             CancelImport();
             dock.Close();
             tray.Visible = false;

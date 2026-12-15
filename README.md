@@ -1,8 +1,16 @@
 # PoB Overlay
 
-**[Descargar 0.12.3 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.12.3/PobOverlay-0.12.3.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.13.0 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.13.0/PobOverlay-0.13.0.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
-El retrato abre Personaje. Arrastrá las solapas o usá la rueda para recorrerlas. Mayús + arrastrar cambia el orden. En Ajustes se elige Español o English. En Tienda activá cada grupo para incluir sus filtros. Buscar abre la web, el disquete guarda en Biblioteca, la estrella agrega un favorito del juego y la escoba borra TODOS los favoritos del juego con confirmación y respaldo. La flecha circular envía /exit y puede enviar Enter después de cuatro segundos. Desactivá esa opción en Ajustes si preferís elegir el personaje a mano.
+## Guía rápida de la 0.13.0
+
+- **Ctrl+C** en el juego con los textos de objetos en inglés. El overlay puede mostrarse en español o inglés. La ficha compara con tu personaje y muestra las ofertas cuando hay datos. Los raros y mágicos usan afijos reconocidos y rangos aproximados. «Mín. 3/4» indica el requisito de la consulta. La comparación puede ser parcial.
+- **Precio** basado en hasta diez ofertas económicas de compra inmediata. Se toma el mínimo de cada vendedor y se estima la mediana si hay tres vendedores o más. Se muestran las monedas por separado cuando no se conoce su equivalencia. Son precios pedidos y pueden variar. Los resultados se reutilizan cinco minutos y se respetan las pausas del mercado. Ajustes permite desactivar los precios.
+- **Piedras de mapa** con Ctrl+C. Ajustes permite editar las reglas de peligro, atención e interés por build. Separá frases con | y usá un umbral opcional, por ejemplo critical hit>=30. Se compara el primer número de cada línea. Revisá siempre los modificadores del juego.
+- **Sesión** es la última solapa. Arrastrá la fila para verla y mantené pulsada una solapa para reordenar. El contador lateral y Sesión registran el tiempo en mapas con el juego en primer plano desde que se detecta la zona. Volver al mismo mapa por portal no suma otro. XP/h usa el tiempo entre importaciones del mismo personaje separadas por un minuto o más, incluidas las pausas. Los datos de sesión quedan en memoria.
+- **Perfil** permite copiar patrones de búsqueda para pegar en el alijo. Los ejemplos usan los nombres del cliente en inglés. Podés editar y guardar el último patrón.
+
+El retrato abre Perfil. Arrastrá las solapas o usá la rueda para recorrerlas. Mayús + arrastrar cambia el orden. En Ajustes se elige Español o English. En Tienda activá cada grupo para incluir sus filtros. Buscar abre la web, el disquete guarda en Biblioteca, la estrella agrega un favorito del juego y la escoba borra TODOS los favoritos del juego con confirmación y respaldo. La flecha circular envía /exit y puede enviar Enter después de cuatro segundos. Desactivá esa opción en Ajustes si preferís elegir el personaje a mano.
 
 Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al instante cuánto cambia tu personaje.
 
@@ -55,7 +63,7 @@ Windows puede avisar que no conoce el programa, porque no está firmado. El jueg
 
 Lee el portapapeles al pulsar Ctrl+C con el juego activo. **Recargar Market** envía /exit una vez por clic. Tras cuatro segundos sin intervención y con el juego en primer plano intenta confirmar con Enter si está activado en Ajustes. No detecta la pantalla de selección. No lee la memoria del juego. Puede crear el filtro PoB Overlay.filter y favoritos en LocalSave. Al guardar protege los favoritos manuales. La papelera permite borrar todos con confirmación, incluidos los manuales. Antes guarda una copia en %USERPROFILE%\.pob-overlay\market-backups. Para restaurarla, con el juego cerrado, copiá el contenido del respaldo elegido a LocalSave, incluida la carpeta .pob-overlay. Respaldá los archivos actuales antes de reemplazarlos.
 
-A la red sale para buscar versiones nuevas en GitHub, bajar los iconos y consultar precios en poe.ninja. No manda datos tuyos. Las búsquedas van al market del juego o, si preferís, se abren en el navegador.
+La aplicación consulta GitHub, el servicio de iconos y poe.ninja. Si activás los precios, Ctrl+C puede enviar al mercado oficial de PoE 2 la liga, base, rareza y filtros de atributos de equipo. No usa credenciales para cotizar. El servicio de búsqueda de mercado puede cambiar o limitar solicitudes. El cronómetro lee localmente eventos de cambio de zona de logs/Client.txt. Se puede desactivar en Ajustes. Los registros de juego no se envían a servicios externos.
 
 ## Compilar
 

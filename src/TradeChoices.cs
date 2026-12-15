@@ -24,6 +24,13 @@ namespace PobOverlay
         readonly Dictionary<string, Node> baseLists = new Dictionary<string, Node>();
 
         public Pick Chosen;
+        public async System.Threading.Tasks.Task<List<Pick>> Catalog(string key)
+        {
+            if (!baseLists.TryGetValue(key, out var d))
+                baseLists[key] = d = await app.Engine.Call("tradeBases", new Dictionary<string, object> { ["slot"] = key });
+            return d["bases"].Select(b => new Pick { Name = b["name"].Text })
+                .Concat(d["uniques"].Select(u => new Pick { Name = u["name"].Text, BaseType = u["base"].Text, Unique = true })).ToList();
+        }
 
         public TradeChoices(App app, Action redraw) { this.app = app; this.redraw = redraw; }
 
@@ -194,7 +201,7 @@ namespace PobOverlay
                 foreach (var u in uniques.Take(MaxRows - Math.Min(25, bases.Count)))
                 {
                     string name = u["name"].Text, bt = u["base"].Text;
-                    var price = app.Prices.Peek(name, new[] { "UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueJewels", "UniqueCharms" });
+                    var price = app.Prices.Peek(name, Prices.TypesOf("Únicos"));
                     list.Children.Add(Option(Icons.Item(name, bt, "UNIQUE", 32), name, price == null ? bt : bt + "  " + price.Text, () => Choose(new Pick { Name = name, BaseType = bt, Unique = true })));
                 }
                 if (bases.Count + uniques.Count == 0) list.Children.Add(Ui.Text("No hay nada con ese nombre.", "Soft", 12));

@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace PobOverlay
+{
+    static class MapRules
+    {
+        public const string Dangerous="cannot regenerate|cannot leech|cannot recover|maximum resistances|no pueden regenerar|no pueden absorber";
+        public const string Warn="extra damage|critical hit|less recovery|reduced recovery|reduced effect of auras|penetrate|cursed with|daño extra|golpe crítico|penetración";
+        public const string Worth="rarity of items|quantity of items|pack size|waystone drop|rare monsters|rareza de objetos|cantidad de objetos|tamaño de los grupos";
+        public static bool IsMap(string category)
+        {
+            return category.StartsWith("Waystones",StringComparison.OrdinalIgnoreCase) || category.Equals("Waystone",StringComparison.OrdinalIgnoreCase)
+                || category.StartsWith("Piedras de ruta",StringComparison.OrdinalIgnoreCase) || category.StartsWith("Piedras de camino",StringComparison.OrdinalIgnoreCase);
+        }
+        public static bool Matches(string line,string rules)
+        {
+            foreach (var term in (rules??"").Split('|'))
+            {
+                var parts=term.Trim().Split('>');
+                string name=parts[0].Trim();
+                if(name=="" || line.IndexOf(name,StringComparison.OrdinalIgnoreCase)<0) continue;
+                if(parts.Length==1) return true;
+                if(parts.Length==2 && int.TryParse(parts[1].TrimStart('='),out int min))
+                {
+                    var number=Regex.Match(line,@"\d+");
+                    if(number.Success && int.TryParse(number.Value,out int n) && n>=min) return true;
+                }
+            }
+            return false;
+        }
+        public static string Review(string text,string[] rules,bool en)
+        {
+            string T(string es,string english)=>en?english:es;
+            var lines=text.Replace("\r","").Split('\n').Skip(3).Select(x=>x.Trim()).Where(x=>x.Length>0 && !x.StartsWith("----") && !x.StartsWith("{")).Distinct().ToArray();
+            if(lines.Any(x=>x=="Unidentified" || x=="Sin identificar")) return "^xFF766B"+T("Sin identificar · riesgo desconocido","Unidentified · risk unknown");
+            var result=new List<string>();
+            string[] names={ T("Peligro","Danger"), T("Atención","Warning"), T("Interés","Wanted") };
+            string[] colors={ "^xFF7870","^xEDCA80","^x8ADAAF" };
+            foreach(var line in lines)
+            {
+                for(int i=0;i<3;i++)
+                {
+                    if(!Matches(line,rules[i])) continue;
+                    result.Add(colors[i]+names[i]+"  ^7"+line.Replace("^",""));
+                    break;
+                }
+            }
+            if(result.Count==0) return "^xD8C290"+T("Sin coincidencias · revisá los afijos","No matches · check modifiers");
+            return string.Join("\n",result.OrderBy(s=>Array.FindIndex(colors,c=>s.StartsWith(c,StringComparison.Ordinal))).Take(9));
+        }
+    }
+
+    sealed class PlaySession
+    {
+        static readonly Regex Area=new Regex(@"Generating level \d+ area ""([a-zA-Z0-9_]+)"" with seed (\d+)",RegexOptions.Compiled);
+        string active="",last="",character="";
+        readonly Dictionary<string,double> times=new Dictionary<string,double>();
+        DateTime xpStart,latest;
+        double initial,delta;
+        readonly List<string> visited=new List<string>();
+        public IEnumerable<(string name,double seconds)> Recent => visited.AsEnumerable().Reverse().Take(8).Select(id=>(Regex.Replace(id.Split('-')[0].Substring(3),@"(?<=[a-z])(?=[A-Z])"," "),times[id]));
+        public double Total=>times.Values.Sum();
+        public int Maps=>times.Count;
+        public bool InMap=>active!="";
+        public double Current=>last!="" ? times[last] : 0;
+        public double Average=>Maps>0 ? times.Values.Average() : 0;
+        public double? Hourly=>(latest-xpStart).TotalMinutes>=1 ? delta/(latest-xpStart).TotalHours : (double?)null;
+        public double Gain=>delta;
+        public void Record(string who,double? xp,DateTime stamp)
+        {
+            if(who!=character) { active=""; Reset();character=who;latest=xpStart=default;initial=delta=0; }
+            if(!xp.HasValue || stamp<=latest) return;
+            if(latest==default) { initial=xp.Value;xpStart=stamp; }
+            delta=xp.Value-initial;latest=stamp;
+        }
+        public void Reset()
+        {
+            times.Clear();visited.Clear();last=active;
+            if(active!="") {times[active]=0;visited.Add(active);}
+            initial+=delta;delta=0;xpStart=latest;
+        }
+        public void Enter(string line)
+        {
+            var match=Area.Match(line);
+            if(!match.Success) return;
+            var zone=match.Groups[1].Value;
+            active="";
+            if(!zone.StartsWith("Map",StringComparison.Ordinal) || zone.StartsWith("MapDevice",StringComparison.Ordinal)) return;
+            active=last=zone+"-"+match.Groups[2].Value;
+            if(!times.ContainsKey(active)) times[active]=0;
+            visited.Remove(active);visited.Add(active);
+        }
+        public void Tick(double seconds,bool playing)
+        {
+            if(InMap && playing && seconds>0 && seconds<10) times[active]+=seconds;
+        }
+        public static string Clock(double seconds)
+        {
+            var t=TimeSpan.FromSeconds(Math.Max(0,seconds));
+            return ((int)t.TotalMinutes).ToString("00")+":"+t.Seconds.ToString("00");
+        }
+    }
+
+    // Only area transitions are retained. Start from the last zone in a bounded tail.
+    sealed class ZoneLog
+    {
+        long offset=-1;
+        string pending="",previous="";
+        public string[] Read(string path)
+        {
+            if(string.IsNullOrEmpty(path) || !File.Exists(path)) return Array.Empty<string>();
+            using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+            {
+                bool initial=path!=previous || offset<0 || offset>f.Length || f.Length-offset>262144;
+                if(initial) {previous=path; offset=Math.Max(0,f.Length-262144); pending="";}
+                if(offset==f.Length) return Array.Empty<string>();
+                f.Position=offset;
+                byte[] data=new byte[(int)Math.Min(262144,f.Length-offset)];
+                int n=f.Read(data,0,data.Length);offset+=n;
+                var lines=(pending+Encoding.UTF8.GetString(data,0,n)).Split('\n');
+                pending=lines.Last().Length<4096?lines.Last():"";
+                var events=lines.Take(lines.Length-1).Where(x=>x.Contains("] Generating level ")).ToArray();
+                return initial && events.Length>0 ? new[]{events.Last()} : events;
+            }
+        }
+    }
+}

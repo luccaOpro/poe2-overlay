@@ -56,7 +56,7 @@ namespace PobOverlay
     {
         const string Host = "https://poe.ninja/poe2/api/economy/";
         const int MaxBytes = 3 << 20;
-        static readonly TimeSpan Fresh = TimeSpan.FromHours(1), Retry = TimeSpan.FromMinutes(1);
+        static readonly TimeSpan Fresh = TimeSpan.FromMinutes(10), Retry = TimeSpan.FromMinutes(1);
         static readonly string Dir = Path.Combine(Settings.Folder, "prices");
 
         /// <summary>Tipo de poe.ninja, de dónde sale y a qué grupo de la pestaña pertenece.</summary>
@@ -66,6 +66,8 @@ namespace PobOverlay
             ("UncutGems", true, "Gemas"), ("LineageSupportGems", true, "Gemas"),
             ("UniqueWeapons", false, "Únicos"), ("UniqueArmours", false, "Únicos"), ("UniqueAccessories", false, "Únicos"),
             ("UniqueFlasks", false, "Únicos"), ("UniqueJewels", false, "Únicos"), ("UniqueCharms", false, "Únicos"),
+            ("UniqueSanctumRelics", false, "Únicos"), ("UniqueTablets", false, "Únicos"), ("PrecursorTablets", false, "Otros"),
+            ("Verisium", true, "Otros"), ("Forgemarks", true, "Otros"),
             ("Fragments", true, "Otros"), ("Abyss", true, "Otros"), ("Idols", true, "Otros"), ("Ritual", true, "Otros"),
             ("Expedition", true, "Otros"), ("Delirium", true, "Otros"), ("Breach", true, "Otros"),
         };
@@ -94,8 +96,10 @@ namespace PobOverlay
 
         /// <summary>Llegó (o falló) un tipo. Siempre en el hilo de la interfaz.</summary>
         public event Action Changed;
+        public event Action<string> TableChanged;
 
-        public Prices(Func<string> league, Func<bool> enabled) { this.league = league; this.enabled = enabled; }
+        readonly Engine engine;
+        public Prices(Func<string> league, Func<bool> enabled, Engine engine = null) { this.engine = engine; this.league = league; this.enabled = enabled; }
 
         public bool Enabled => enabled();
         string Key(string type) => league() + "|" + type;
@@ -158,16 +162,112 @@ namespace PobOverlay
             var c = (itemClass ?? "").ToLowerInvariant();
             if (unique)
             {
+                if (c.Contains("tablet")) return new[] { "UniqueTablets" };
+                if (c.Contains("relic")) return new[] { "UniqueSanctumRelics" };
                 if (c.Contains("flask")) return new[] { "UniqueFlasks" };
                 if (c.Contains("charm")) return new[] { "UniqueCharms" };
                 if (c.Contains("jewel")) return new[] { "UniqueJewels" };
                 if (c.Contains("amulet") || c.Contains("ring") || c.Contains("belt")) return new[] { "UniqueAccessories" };
                 if (c.Contains("helmet") || c.Contains("glove") || c.Contains("boot") || c.Contains("armour") || c.Contains("shield") || c.Contains("buckler") || c.Contains("focus")) return new[] { "UniqueArmours" };
-                return new[] { "UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueJewels", "UniqueCharms" };
+                return TypesOf("Únicos");
             }
+            if (c.Contains("tablet")) return new[] { "PrecursorTablets" };
             if (c.Contains("socketable")) return new[] { "Runes", "SoulCores", "Idols" };
             if (c.Contains("gem")) return new[] { "UncutGems", "LineageSupportGems" };
-            return new[] { "Currency", "Essences", "Fragments", "Abyss", "Ritual", "Expedition", "Delirium", "Breach", "Runes", "SoulCores", "Idols", "UncutGems", "LineageSupportGems" };
+            return Kinds.Where(k=>k.Exchange).Select(k=>k.Type).ToArray();
+        }
+
+        internal static string[] QuoteTypes(ItemText item)
+        {
+            string c = item.Class.ToLowerInvariant();
+            if (item.Rarity == "Unique" || item.Rarity == "Relic") return Candidates(c,true);
+            if (c.Contains("tablet")) return new[]{"PrecursorTablets"};
+            if (c.Contains("gem") || item.Rarity == "Gem") return new[]{"UncutGems","LineageSupportGems"};
+            if (c.Contains("socketable") || c.Contains("rune")) return new[]{"Runes","SoulCores","Idols","Abyss","Verisium"};
+            if (c.Contains("verisium") || item.Name.Contains("Verisium")) return new[]{"Verisium","Currency"};
+            if (item.Name.Contains("Forgemark") || item.Name.Contains("Bloodmark")) return new[]{"Forgemarks","Currency"};
+            if (item.Name.Contains("Essence")) return new[]{"Essences","Currency"};
+            if (item.Name.StartsWith("Omen of ")) return new[]{"Ritual"};
+            if (item.Name.Contains("Catalyst")) return new[]{"Breach"};
+            if (item.Name.Contains("Liquid ")) return new[]{"Delirium"};
+            if (c.Contains("currency") || c.Contains("fragment") || c.Contains("stackable") || item.Rarity == "Currency" || item.Stack > 1)
+                return Candidates(c,false);
+            return Array.Empty<string>();
+        }
+
+        internal async Task<string> Lookup(string text, Func<bool> valid, IEnumerable<Compared> history)
+        {
+            string T(string es,string en) => Lang.English ? en : es;
+            if (!Enabled) return T("Precios desactivados","Prices disabled");
+            var item = ItemText.Parse(text);
+            var types = QuoteTypes(item);
+            if (item.Name == "") return T("Objeto sin nombre","Missing item name");
+            if (text.Replace("\r","").Split('\n').Contains("Unidentified") && (item.Rarity == "Unique" || item.Rarity == "Relic"))
+                return T("Identificá el objeto para cotizarlo","Identify this item to check its price");
+            var listing = System.Text.RegularExpressions.Regex.Match(text, @"(?im)^(?:Note: *)?~(?:b/o|price) +([0-9]+(?:[./][0-9]+)?) +([a-z0-9_-]+) *\r?$");
+            if (types.Length == 0)
+            {
+                if (item.Rarity=="Normal" || item.Rarity=="Magic" || item.Rarity=="Rare")
+                {
+                    Node details = null;
+                    var basis=Icons.TradeBase(text,item.Rarity);
+                    if (item.Rarity != "Normal")
+                    {
+                        if (text.Replace("\r","").Split('\n').Contains("Unidentified"))
+                            return T("Identificá el objeto para comparar afijos","Identify item to compare modifiers");
+                        details = await engine.Call("tradeFilters",new Dictionary<string,object>{{"text",text}});
+                        if (!valid()) return null;
+                        if (details["item"]["base"].Text != "") basis=details["item"]["base"].Text;
+                    }
+                    if (basis!=null)
+                    {
+                        string selectedLeague=league();
+                        var currencyTypes=new[]{"Currency"};
+                        var refreshRates=Ensure("Currency");
+                        double? Rate(string coin)
+                        {
+                            var age=OldestAt(currencyTypes,out bool offline);
+                            if(!age.HasValue || offline || DateTime.Now-age.Value>TimeSpan.FromHours(1)) return null;
+                            var name=coin switch { "divine"=>"Divine Orb","chaos"=>"Chaos Orb","vaal"=>"Vaal Orb","regal"=>"Regal Orb","alch"=>"Orb of Alchemy","annul"=>"Orb of Annulment","mirror"=>"Mirror of Kalandra",_=>"" };
+                            return Peek(name,currencyTypes)?.Ex;
+                        }
+                        var sample = await MarketQuote.Check(selectedLeague,basis,item.Rarity,()=>valid() && league()==selectedLeague,details,Rate);
+                        if (sample == null) return null;
+                        var extra = listing.Success ? T("Precio publicado","Asking price")+"  ·  "+listing.Groups[1].Value+" "+listing.Groups[2].Value : ItemCard.Reference(text,history,selectedLeague);
+                        return extra == null ? sample : sample+"\n"+extra;
+                    }
+                }
+                if (listing.Success) return T("Precio publicado","Asking price")+"  ·  "+listing.Groups[1].Value+" "+listing.Groups[2].Value;
+                return ItemCard.Reference(text,history,league()) ?? T("Sin cotización disponible","No quote available");
+            }
+            var names = new List<string> { item.Name };
+            if (item.Name.StartsWith("Uncut "))
+            {
+                var level = System.Text.RegularExpressions.Regex.Match(text, @"(?m)^(?:Gem )?Level: *([0-9]+)");
+                if (level.Success) names.Insert(0,item.Name+" (Level "+level.Groups[1].Value+")");
+            }
+            string unavailable = T("No se pudo consultar el precio","Price lookup failed");
+            string lg = league();
+            var deadline = Task.Delay(10000);
+            foreach (var type in types.OrderByDescending(k=>names.Any(n=>Peek(n,new[]{k})!=null)))
+            {
+                if (!valid() || league()!=lg) return null;
+                var request = Ensure(type);
+                if (await Task.WhenAny(request,deadline) != request) return unavailable;
+                await request;
+                if (!valid() || league()!=lg) return null;
+                foreach (var name in names)
+                {
+                    var p = Peek(name,new[]{type});
+                    if (p == null || p.Ex <= 0) continue;
+                    OldestAt(new[]{type},out bool stale);
+                    string amount = Lang.English ? p.Text.Replace("desde ","from ") : p.Text;
+                    string source = stale ? T("En caché","Cached") : "poe.ninja";
+                    return source+"  ·  "+lg+"  ≈  "+amount+(item.Stack>1 ? "  ×  "+item.Stack+"  ≈  "+p.Times(item.Stack) : "");
+                }
+            }
+            OldestAt(types,out bool offline);
+            return Error(types)!=null || offline ? unavailable : T("Sin cotización en poe.ninja","No quote on poe.ninja");
         }
 
         // ---------------------------------------------------------------- Pedidos
@@ -201,7 +301,7 @@ namespace PobOverlay
             inflight.Remove(key);
             if (table != null) { tables[key] = table; errors.Remove(key); failedAt.Remove(key); }
             else { errors[key] = error ?? "No pudimos bajar los precios."; failedAt[key] = DateTime.Now; }
-            Changed?.Invoke();
+            if(key==Key(type)) { TableChanged?.Invoke(type); Changed?.Invoke(); }
         }
 
         static string FileOf(string lg, string type) => Path.Combine(Dir, new string((lg + "-" + type).Select(c => char.IsLetterOrDigit(c) && c < 128 || c == '-' ? c : '_').ToArray()) + ".json");

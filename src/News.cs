@@ -8,20 +8,21 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.12.3";
+        public const string Version = "0.13.0";
 
         public static void Draw(StackPanel body, System.Action done)
         {
-            var title = Ui.Text("Novedades de la " + Version, "Text", 17, true);
+            var title = Ui.Text((Lang.English?"What’s new in ":"Novedades de la ") + Version, "Text", 17, true);
             title.Margin = new Thickness(0, 0, 0, 8);
             body.Children.Add(title);
 
             var how = new StackPanel();
-            how.Children.Add(Ui.Title("Filtros del Market", "Gold"));
-            how.Children.Add(Line("\uE77B", "Marcá un grupo para activar sus filtros. Al cerrarlo se conservan los valores sin enviarlos."));
-            how.Children.Add(Line("\uE8AB", "Arrastrá la barra o usá la rueda para recorrer las pestañas. Con Mayús + arrastrar cambiás el orden. Podés restaurar el orden desde Ajustes."));
-            how.Children.Add(Line("\uE721", "Buscar abre la web. El disquete guarda en Biblioteca, la estrella guarda un favorito y la escoba borra todos los favoritos con respaldo."));
-            how.Children.Add(Line("\uE711", "La flecha circular envía /exit. Podés desactivar el segundo Enter desde Ajustes."));
+            bool en=Lang.English;
+            how.Children.Add(Ui.Title(en?"Market & maps":"Mercado y mapas", "Gold"));
+            how.Children.Add(Line("\uE721",en?"Ctrl+C compares equipment and checks asking prices. Similar matches may use wider ranges.":"Ctrl+C compara equipo y consulta ofertas. Las coincidencias aproximadas pueden tener rangos más amplios."));
+            how.Children.Add(Line("\uE8EC",en?"One price per seller. The sample is drawn from the cheapest listings, not completed sales.":"Un precio por vendedor. La muestra usa las ofertas más económicas. No registra ventas cerradas."));
+            how.Children.Add(Line("\uE707",en?"Copy a waystone to check marked modifiers. Edit your build rules in Settings.":"Copiá una piedra de mapa para ver alertas. Editá las reglas de tu build en Ajustes."));
+            how.Children.Add(Line("\uE916",en?"Session shows map times and XP between imports. Find stash searches in Profile.":"Sesión muestra tiempos de mapas y XP entre importaciones. Las búsquedas de alijo están en Perfil."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary("Entendido", done);

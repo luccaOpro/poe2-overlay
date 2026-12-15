@@ -39,7 +39,7 @@ namespace PobOverlay
             {
                 var list = new StackPanel();
                 var popup = new Popup { PlacementTarget = button, Placement = PlacementMode.Bottom, StaysOpen = false,
-                    Child = Frame(new Border { Child = list, Padding = new Thickness(2), MinWidth = button.ActualWidth }.Res(Border.BackgroundProperty, "Raised")) };
+                    Child = Frame(new Border { Child = new ScrollViewer { Content = list, MaxHeight = 280, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, Padding = new Thickness(2), MinWidth = button.ActualWidth }.Res(Border.BackgroundProperty, "Raised")) };
                 for (int i = 0; i < labels.Length; i++)
                 {
                     int index = i;
@@ -107,7 +107,7 @@ namespace PobOverlay
         /// <summary>Opacidad de 50 a 100: solo el fondo se vuelve translúcido. Los bloques con contenido quedan más opacos.</summary>
         public static void Apply(string theme, int opacity = 84)
         {
-            var light = theme == "light";
+            var light = false;
             var c = light ? Ui.light : dark;
             var res = Application.Current.Resources;
             for (int i = 0; i < keys.Length; i++) res[keys[i]] = Brush(Parse(c[i]));
@@ -119,6 +119,22 @@ namespace PobOverlay
             res["Bg"] = Brush(bg);
             res["Raised"] = Brush(raised);
             Art.Theme(res, light);
+            if (theme == "classic")
+            {
+                res["Bg"] = Brush(Color.FromArgb(bg.A, 6, 8, 11));
+                res["Raised"] = Brush(Parse("#101318"));
+                res["Line"] = Brush(Parse("#31343A"));
+                res["Text"] = Brush(Parse("#E8E8E4"));
+                res["Soft"] = Brush(Parse("#B1B4B9"));
+                res["Gold"] = Brush(Parse("#E0CEAA"));
+                foreach (string key in new[] { "Filter", "Tray", "Rail", "SearchField", "Idle" })
+                    res[key] = Brush(Parse("#0B0E12"));
+                foreach (string key in new[] { "Metal", "Square", "Band", "Active" })
+                    res[key] = Brush(Parse("#24272C"));
+                foreach (string key in new[] { "SquareOver", "MetalOver" }) res[key] = Brush(Parse("#43474A"));
+                foreach (string key in new[] { "MetalDown", "SquareDown" }) res[key] = res["Bg"];
+            }
+            res["Hover"] = Brush(Parse(theme == "classic" ? "#282C30" : "#27231C"));
             if (!res.Contains(typeof(ScrollBar)))
             {
                 res[typeof(ScrollBar)] = (Style)XamlReader.Parse(scrollBar);
@@ -183,7 +199,7 @@ namespace PobOverlay
 
         public static TextBlock Title(string s, string color = "Soft")
         {
-            var t = Text(s, color == "Soft" ? "Gold" : color, 13, true);
+            var t = Text(s, color == "Soft" ? "Gold" : color, 14);
             t.FontFamily = Heading;
             t.Margin = new Thickness(0, 0, 0, 4);
             return t;
@@ -210,15 +226,35 @@ namespace PobOverlay
         }
 
         /// <summary>La acción principal de una vista.</summary>
-        public static Button Primary(string label, Action click) { var b = Make(label, click, "Text", "Metal", false, "MetalOver"); b.BorderThickness = new Thickness(0); b.MinHeight = 31; b.FontFamily = Heading; b.FontWeight = FontWeights.SemiBold; return b; }
+        public static Button Primary(string label, Action click) { var b = Make(label, click, "Text", "Metal", false, "MetalOver"); b.BorderThickness = new Thickness(0); b.MinHeight = 31; b.FontFamily = Heading; b.FontWeight = FontWeights.Normal; b.FontSize = 14; return b; }
 
         /// <summary>Opción que se prende y se apaga, dentro de un grupo.</summary>
         public static Button Chip(string label, bool on, Action click)
         {
-            var b = Make(label, click, on ? "Text" : "Soft", on ? "Band" : "Filter", false, "Band");
-            b.Padding = new Thickness(8, 3, 8, 4);
-            b.Margin = new Thickness(0, 0, 4, 4);
-            if (on) { b.FontWeight = FontWeights.SemiBold; b.Res(Control.BorderBrushProperty, "Soft"); }
+            var b = Make(label, click, on ? "Gold" : "Soft", on ? "Hover" : "Bg", false, "Hover");
+            b.Padding = new Thickness(10,5,10,5);
+            b.Margin = new Thickness(0,0,3,3);
+            b.MinHeight = 29;
+            b.FontSize = 13;
+            b.BorderThickness = new Thickness(0,0,0,on ? 2 : 1);
+            b.Res(Control.BorderBrushProperty, on ? "Edge" : "Line");
+            return b;
+        }
+
+        public static FrameworkElement Switch(string title, bool on, Action<bool> apply)
+        {
+            var b = Button("", () => apply(!on), true);
+            var label = Text(title, "Text", 13);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            var track = new Border { Width = 38, Height = 19, CornerRadius = new CornerRadius(10), Padding = new Thickness(3) }
+                .Res(Border.BackgroundProperty, on ? "Edge" : "Line");
+            track.Child = new Border { Width = 13, Height = 13, CornerRadius = new CornerRadius(7),
+                HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left }.Res(Border.BackgroundProperty, on ? "Text" : "Soft");
+            b.Content = Row(label,track);
+            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            b.Padding = new Thickness(2,4,2,4);
+            System.Windows.Automation.AutomationProperties.SetName(b, Lang.T(title));
+            System.Windows.Automation.AutomationProperties.SetItemStatus(b, Lang.T(on ? "Activado" : "Desactivado"));
             return b;
         }
 
@@ -266,14 +302,14 @@ namespace PobOverlay
 
         public static TextBox Box(string value, double width = 0, double size = 12.5)
         {
-            var i = new TextBox { Text = value ?? "", FontSize = size, Padding = new Thickness(6, 3, 6, 3), BorderThickness = new Thickness(1), VerticalContentAlignment = VerticalAlignment.Center };
+            var i = new TextBox { Text = value ?? "", FontSize = size, Padding = new Thickness(6, 3, 6, 3), BorderThickness = new Thickness(0,0,0,1), VerticalContentAlignment = VerticalAlignment.Center };
             if (width > 0) i.Width = width;
-            i.Res(Control.BackgroundProperty, "Filter").Res(Control.ForegroundProperty, "Text").Res(Control.BorderBrushProperty, "Edge").Res(TextBox.CaretBrushProperty, "Text");
+            i.Res(Control.BackgroundProperty, "Bg").Res(Control.ForegroundProperty, "Text").Res(Control.BorderBrushProperty, "Line").Res(TextBox.CaretBrushProperty, "Text");
             i.SelectionBrush = new SolidColorBrush(Color.FromArgb(150, 108, 155, 245));
             return i;
         }
 
-        /// <summary>El campo con una lupa a la derecha mientras está vacío.</summary>
+        /// <summary>Campo de entrada con un límite.</summary>
         public static Grid Limit(TextBox box, string placeholder)
         {
             var grid = new Grid { Margin = new Thickness(3, 0, 0, 0) };
@@ -296,25 +332,51 @@ namespace PobOverlay
             return grid;
         }
 
-        public static UIElement Search(TextBox box)
+        public static UIElement Search(TextBox box, string hint = null, bool tray = true)
         {
             var glass = Text("\uE721", "Soft", 12.5);
             glass.FontFamily = new FontFamily("Segoe MDL2 Assets");
             glass.IsHitTestVisible = false;
-            glass.HorizontalAlignment = HorizontalAlignment.Right;
+            glass.HorizontalAlignment = HorizontalAlignment.Left;
             glass.VerticalAlignment = VerticalAlignment.Center;
-            glass.Margin = new Thickness(0, 0, 9, 0);
-            void Show() => glass.Visibility = box.Text == "" ? Visibility.Visible : Visibility.Collapsed;
-            box.TextChanged += (s, e) => Show();
-            Show();
+            glass.Margin = new Thickness(13, 0, 0, 0);
             var g = new Grid { HorizontalAlignment = box.HorizontalAlignment, Margin = box.Margin };
             box.Margin = new Thickness(0);
             g.Children.Add(box);
             g.Children.Add(glass);
-            box.Res(Control.BackgroundProperty, "SearchField");
-            box.Padding = new Thickness(12,5,28,5);
+            if (hint != null)
+            {
+                var cue = Text(hint, "Soft", 15);
+                cue.FontStyle = FontStyles.Italic;
+                cue.IsHitTestVisible = false;
+                cue.Margin = new Thickness(35,0,10,0);
+                cue.VerticalAlignment = VerticalAlignment.Center;
+                void Show() => cue.Visibility = box.Text.Length == 0 && !box.IsKeyboardFocusWithin ? Visibility.Visible : Visibility.Collapsed;
+                box.TextChanged += (_, e) => Show();
+                box.IsKeyboardFocusWithinChanged += (_, e) => {
+                    Show();
+                    glass.Res(TextBlock.ForegroundProperty, box.IsKeyboardFocusWithin ? "Gold" : "Soft");
+                    glass.FontSize = box.IsKeyboardFocusWithin ? 15 : 12.5;
+                };
+                Show();
+                g.Children.Add(cue);
+                System.Windows.Automation.AutomationProperties.SetName(box, Lang.T(hint));
+            }
+            box.Background = Brushes.Transparent;
+            box.SelectionBrush = new SolidColorBrush(Color.FromRgb(157,135,86));
+            g.Res(Panel.BackgroundProperty, "SearchField");
+            var template = new ControlTemplate(typeof(TextBox));
+            var scroll = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
+            scroll.SetValue(FrameworkElement.MarginProperty, new Thickness(35,0,13,0));
+            scroll.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            template.VisualTree = scroll;
+            box.Template = template;
+            box.Cursor = Cursors.IBeam;
+            g.MouseLeftButtonDown += (_, e) => { if (!box.IsKeyboardFocusWithin) box.Focus(); };
+            box.Padding = new Thickness(0);
             box.BorderThickness = new Thickness(0);
-            box.MinHeight = 32;
+            box.MinHeight = 34; box.VerticalContentAlignment = VerticalAlignment.Center;
+            if (!tray) return g;
             return new Border { Child = g, Padding = new Thickness(4), HorizontalAlignment = g.HorizontalAlignment }.Res(Border.BackgroundProperty, "Tray");
         }
 

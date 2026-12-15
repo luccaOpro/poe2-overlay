@@ -11,9 +11,13 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Tests.cs" />
+    <Compile Include="../../src/PlaySession.cs" Link="PlaySession.cs" />
+    <Compile Include="..\..\src\MarketQuote.cs" Link="MarketQuote.cs" />
+    <Compile Include="..\..\src\Lang.cs" Link="Lang.cs" />
     <Compile Include="..\..\src\Trade.cs" Link="Trade.cs" />
     <Compile Include="..\..\src\MarketSaves.cs" Link="MarketSaves.cs" />
     <Compile Include="..\..\src\Json.cs" Link="Json.cs" />
+    <EmbeddedResource Include="..\..\src\en.tsv" LogicalName="en.tsv" />
     <Reference Include="System.Web.Extensions" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>

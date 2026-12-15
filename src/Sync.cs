@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -31,7 +32,6 @@ namespace PobOverlay
         {
             var p = new StackPanel();
             p.Children.Add(Ui.Title("Actualizar personaje", "Text"));
-            p.Children.Add(Ui.Text("Mientras jugás con el panel cerrado. Usa el último personaje importado en PoB y conserva tus favoritos.", "Soft", 12));
             var times = new WrapPanel();
             foreach (int minutes in new[] { 0, 5, 10, 20 })
                 times.Children.Add(Ui.Chip(minutes == 0 ? "Manual" : minutes + " min", Settings.SyncMinutes == minutes, () =>
@@ -44,20 +44,30 @@ namespace PobOverlay
             p.Children.Add(times);
             p.Children.Add(Ui.Rule());
             p.Children.Add(Ui.Title("Accesos de la barra lateral", "Text"));
-            var shortcuts = new WrapPanel();
+            p.Children.Add(Ui.Text("Elegí qué accesos aparecen en la barra flotante del juego.", "Soft", 12));
+            var shortcuts = new WrapPanel { Margin = new Thickness(0,7,0,3) };
             p.Children.Add(shortcuts);
             foreach (var item in DockWindow.Pages)
             {
-                shortcuts.Children.Add(Ui.Chip(item.Page, Settings.Shortcuts.Contains(item.Page), () =>
+                var shortcut = Ui.Chip("", Settings.Shortcuts.Contains(item.Page), () =>
                 {
                     if (!Settings.Shortcuts.Remove(item.Page)) Settings.Shortcuts.Add(item.Page);
                     Settings.Save();
-                    dock.SetShortcuts(Settings.Shortcuts);
+                    dock?.SetShortcuts(Settings.Shortcuts);
                     Arrange();
                     panel.Redraw();
-                }));
+                });
+                shortcut.FontFamily = new System.Windows.Media.FontFamily("Segoe MDL2 Assets");
+                shortcut.Content = item.Icon;
+                shortcut.FontSize = 16;
+                shortcut.Padding = new Thickness(7);
+                shortcut.ToolTip = Lang.T(item.Page);
+                ToolTipService.SetInitialShowDelay(shortcut, 80);
+                shortcuts.Children.Add(shortcut);
             }
-            return Ui.Card(p);
+            var names = DockWindow.Pages.Where(x => Settings.Shortcuts.Contains(x.Page)).Select(x => Lang.T(x.Page)).ToArray();
+            p.Children.Add(Ui.Text(names.Length == 0 ? "Sin accesos" : string.Join("   ·   ", names), "Gold", 12));
+            return p;
         }
     }
 }

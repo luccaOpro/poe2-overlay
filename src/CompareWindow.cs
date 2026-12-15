@@ -25,6 +25,7 @@ namespace PobOverlay
         List<(string Slot, double Value)> scores = new List<(string, double)>();
         List<Node> ranked = new List<Node>();
         bool columns, compact;
+        string copied;
 
         public CompareWindow()
         {
@@ -47,7 +48,9 @@ namespace PobOverlay
             Native.SetWindowLong(h, Native.GWL_EXSTYLE, Native.GetWindowLong(h, Native.GWL_EXSTYLE) | Native.WS_EX_NOACTIVATE | Native.WS_EX_TOOLWINDOW);
         }
 
-        public void Dismiss() { watch.Stop(); Hide(); body.Children.Clear(); lines = null; }
+        public event Action Dismissed;
+        TextBlock priceLabel;
+        public void Dismiss() { Dismissed?.Invoke(); watch.Stop(); Hide(); body.Children.Clear(); lines = null; }
 
         public void Message(Native.POINT at, string text)
         {
@@ -61,8 +64,9 @@ namespace PobOverlay
         }
 
         /// <summary>El cuadro de item de PoB tal cual. Si no entra en la pantalla, cada lugar va en su columna.</summary>
-        public void Result(Native.POINT at, Node r, bool place = true, bool sideBySide = false, bool compact = false)
+        public void Result(Native.POINT at, Node r, bool place = true, bool sideBySide = false, bool compact = false, string copiedText = null)
         {
+            copied = copiedText;
             lines = r["tooltip"].Select(l => new Entry { Sep = l["sep"].True, Text = l["text"].Text, Size = l["size"].Number ?? 14, Block = l["block"].Int }).ToList();
             price = null;
             // El puntaje de cada lugar, el mejor primero. Si ya lo tiene puesto no hay nada que puntuar.
@@ -76,6 +80,7 @@ namespace PobOverlay
             this.compact = compact;
             frame.Background = new SolidColorBrush(Color.FromArgb(PobText.BackAlpha, PobText.Back.R, PobText.Back.G, PobText.Back.B));
             frame.BorderBrush = new SolidColorBrush(Color.FromRgb(58, 63, 71));
+            if (copied != null) Skin();
             Build();
             if (place) Place(at); else Show();
         }
@@ -98,36 +103,76 @@ namespace PobOverlay
         {
             if (lines == null || !IsVisible) return;
             price = text;
-            Build();
+            if (priceLabel != null) priceLabel.Text = text; else Build();
             if (place) Place(origin);
+        }
+
+        void Skin()
+        {
+            frame.Background = new SolidColorBrush(Color.FromArgb(226,3,3,4));
+            frame.BorderBrush = Brushes.Transparent;
+            frame.CornerRadius = new CornerRadius(0);
+        }
+
+        public void Waystone(Native.POINT at,string text,string report)
+        {
+            copied=null; lines=null;price=null;priceLabel=null;
+            Skin();body.Children.Clear();
+            var tint=ItemCard.Draw(body,text);
+            foreach(string line in report.Split('\n'))
+            {
+                if(body.Children.Count>1) body.Children.Add(ItemCard.Rule(tint));
+                body.Children.Add(Summary(line,14));
+            }
+            Place(at);
+        }
+
+        public void Copied(Native.POINT at, string text, string quote)
+        {
+            copied = text; lines = new List<Entry>(); price = quote;
+            Skin(); Build(); Place(at);
         }
 
         void Build()
         {
             body.Children.Clear();
-            if (lines.Count == 0) return;
+            priceLabel = null;
+            Color? rarity = copied == null ? (Color?)null : ItemCard.Draw(body,copied);
+            void Market()
+            {
+                if (price == null) return;
+                if (body.Children.Count > 1) body.Children.Add(ItemCard.Rule(rarity ?? Colors.Gray));
+                var label = priceLabel = Summary("",14);
+                label.Foreground=PobText.Brush(Color.FromRgb(216,194,144));
+                label.Text=price;
+                label.Margin = new Thickness(5,4,5,2);
+                body.Children.Add(label);
+            }
+            if (lines.Count == 0) { Market(); return; }
             int firstSep = lines.FindIndex(l => l.Sep);
             int head = firstSep < 0 ? lines.Count : firstSep;
-            var rule = PobText.First(lines[0].Text ?? "");
-            body.Children.Add(Header(lines.Take(head), rule));
-            if (price != null) body.Children.Add(PobText.Line("^xE3D27A" + price, 16, true));
+            var rule = rarity ?? PobText.First(lines[0].Text ?? "");
+            if (copied == null) body.Children.Add(Header(lines.Take(head), rule));
+
             int scoreCount = compact ? 1 : ranked.FirstOrDefault()?["thirdSlot"].Exists == true ? 3 : scores.Count;
             for (int i = 0; i < Math.Min(scoreCount, scores.Count); i++)
             {
                 var (place, value) = scores[i];
                 var color = Math.Round(value) == 0 ? "^8" : ChangeColor(value > 0);
-                body.Children.Add(PobText.Line(color + Points(value) + "  ^7" + place, i == 0 ? 24 : 16, i == 0));
+                var verdict = Lang.T(Math.Round(value) == 0 ? "Puntaje parejo" : value > 0 ? "Mejora" : "Empeora");
+                body.Children.Add(Summary("^xD8D5CA" + place + "   " + color + Points(value) + " pts  ·  " + verdict, i == 0 ? 18 : 15));
             }
             if (ranked.Count > 0) BuildHighlights(ranked[0], rule);
+            Market();
             if (compact)
             {
-                if (note != null) body.Children.Add(PobText.Line("^8" + note, 14));
+                if (note != null) body.Children.Add(Summary("^8" + Lang.T(note), 14));
                 return;
             }
             // Lo de antes del primer "Equipping" va arriba, a lo ancho; los lugares después.
             var top = lines.Skip(head).Where(l => l.Block <= 1).ToList();
             var places = lines.Skip(head).Where(l => l.Block > 1).GroupBy(l => l.Block).ToList();
-            foreach (var l in top) body.Children.Add(View(l, rule));
+            if (copied == null) foreach (var l in top) body.Children.Add(View(l, rule));
             if (columns)
             {
                 // Si ni así entran todos a lo ancho, los últimos bajan a otra fila.
@@ -145,19 +190,29 @@ namespace PobOverlay
             if (note != null)
             {
                 body.Children.Add(Rule(rule));
-                body.Children.Add(PobText.Line("^8" + note, 14));
+                body.Children.Add(Summary("^8" + Lang.T(note), 14));
             }
         }
 
         static string SlotLabel(Node result)
         {
             return string.Join(" + ", new[] { result["slot"], result["secondSlot"], result["thirdSlot"] }
-                .Where(slot => slot.Exists).Select(slot => Names.Slot(slot.Text)));
+                .Where(slot => slot.Exists).Select(slot => Lang.T(Names.Slot(slot.Text))));
         }
 
-        static string ChangeColor(bool good) => good ? "^x33FF77" : "^xDD0022";
+        static TextBlock Summary(string line, double size)
+        {
+            var t = PobText.Line(line,size);
+            t.FontFamily = Ui.Heading;
+            t.TextWrapping = TextWrapping.Wrap;
+            t.MaxWidth = 460;
+            t.Margin = new Thickness(6,2,6,2);
+            return t;
+        }
 
-        static string HighlightName(string label) => label switch
+        static string ChangeColor(bool good) => good ? "^x86DCA3" : "^xFF7370";
+
+        static string HighlightName(string label) => Lang.English ? label : label switch
         {
             "Strength" => "Fuerza", "Dexterity" => "Destreza", "Intelligence" => "Inteligencia",
             "Fire Resistance" => "Res. al fuego", "Cold Resistance" => "Res. al frío",
@@ -175,23 +230,14 @@ namespace PobOverlay
             var loss = contributions.FirstOrDefault(x => x["points"].Number < 0);
             string Reason(Node item) => ChangeColor(item["points"].Number > 0) +
                 Signed(item["points"].Number.Value) + " pts ^7" + HighlightName(item["label"].Text);
-            body.Children.Add(Rule(rule));
-            if (gain != null || loss != null)
-            {
-                string verdict = Math.Round(result["score"].Number ?? 0) switch
-                {
-                    > 0 => "Mejora",
-                    < 0 => "Empeora",
-                    _ => "Puntaje parejo",
-                };
-                body.Children.Add(PobText.Line("^7" + verdict + "  ·  " + string.Join("  ·  ",
-                    new[] { gain, loss }.Where(item => item != null).Select(Reason)), 14, true));
-            }
+            body.Children.Add(ItemCard.Rule(rule));
+            if (gain != null && loss != null)
+                body.Children.Add(Summary(Reason(gain) + "  ^8·  " + Reason(loss), 14));
 
             bool AddPercent(string label, double? value)
             {
                 if (!value.HasValue || Math.Abs(value.Value) < 0.05) return false;
-                changes.Add(ChangeColor(value.Value > 0) + Signed(value.Value) + "%  ^7" + label);
+                changes.Add(ChangeColor(value.Value > 0) + Signed(value.Value) + "%  ^xC3D5E5" + Lang.T(label));
                 return true;
             }
             bool dps = AddPercent("DPS", result["dpsPct"].Number);
@@ -219,7 +265,7 @@ namespace PobOverlay
                     ? cap == nextCap ? $"  ^8(máx. {nextCap}%)" : $"  ^8(máx. {cap}% → {nextCap}%)"
                     : "";
                 if (spare != nextSpare) limits += $"  ^8(reserva {spare}% → {nextSpare}%)";
-                changes.Add(ChangeColor(delta > 0) + $"{current}% → {next}%  ^7" + label + limits);
+                changes.Add(ChangeColor(delta > 0) + $"{current}% → {next}%  ^xC3D5E5" + Lang.T(label) + (Lang.English ? limits.Replace("máx.","cap").Replace("reserva","overcap") : limits));
             }
 
             var details = result["player"].Concat(result["minion"]).Where(x => x["label"].Exists && x["value"].Exists)
@@ -232,10 +278,10 @@ namespace PobOverlay
             var selected = details.Where(x => x["good"].True).Take(remaining - (showLoss ? 1 : 0)).ToList();
             selected.AddRange(details.Where(x => !x["good"].True).Take(remaining - selected.Count));
             foreach (var change in selected)
-                changes.Add(ChangeColor(change["good"].True) + change["value"].Text + "  ^7" + HighlightName(change["label"].Text));
+                changes.Add(ChangeColor(change["good"].True) + change["value"].Text + "  ^xC3D5E5" + HighlightName(change["label"].Text));
 
-            if (changes.Count == 0) body.Children.Add(PobText.Line("^8Sin cambios destacados", 14));
-            else foreach (var change in changes) body.Children.Add(PobText.Line(change, 14));
+            if (changes.Count == 0) body.Children.Add(Summary("^8" + Lang.T("Sin cambios destacados"), 14));
+            else foreach (var change in changes) body.Children.Add(Summary(change, 15));
         }
 
         static string Signed(double value) => value.ToString("+0.#;-0.#;0", System.Globalization.CultureInfo.InvariantCulture);
@@ -261,6 +307,7 @@ namespace PobOverlay
         {
             origin = at;
             if (!IsVisible) Show();
+            body.LayoutTransform = Transform.Identity;
             UpdateLayout();
             var h = new WindowInteropHelper(this).Handle;
             // Dos veces: al cambiar de monitor cambia la escala, y con ella el tamaño.
@@ -275,6 +322,11 @@ namespace PobOverlay
                     Build();
                     UpdateLayout();
                     Native.GetWindowRect(h, out r);
+                }
+                if (i == 1 && copied != null)
+                {
+                    double scale = Math.Min((area.Bottom-area.Top-16d)/Math.Max(1,r.Bottom-r.Top),(area.Right-area.Left-16d)/Math.Max(1,r.Right-r.Left));
+                    if (scale < 1) { body.LayoutTransform = new ScaleTransform(scale,scale); UpdateLayout(); Native.GetWindowRect(h,out r); }
                 }
                 int w = r.Right - r.Left, t = r.Bottom - r.Top, gap = CloseDistance + 8;
                 int x = at.X + gap + w <= area.Right ? at.X + gap : Math.Max(area.Left, at.X - gap - w);

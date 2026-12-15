@@ -7,6 +7,10 @@ namespace PobOverlay
 {
     public class Settings
     {
+        public bool TrackMaps {get;set;} = true;
+        public bool MapAlerts {get;set;} = true;
+        public string StashPattern {get;set;} = "";
+        public Dictionary<string,string[]> MapRulesByBuild {get;set;} = new Dictionary<string,string[]>();
         public string Language { get; set; } = "es";
         public bool Reenter { get; set; } = true;
         public string TabOrder { get; set; } = "";
@@ -57,7 +61,8 @@ namespace PobOverlay
         public int TradePreset { get; set; } = 80;
 
         // En la carpeta del usuario, para que no dependa de dónde esté el programa.
-        public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".pob-overlay");
+        static string ProfilePath() { var path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); return string.IsNullOrEmpty(path) ? Environment.GetEnvironmentVariable("USERPROFILE") : path; }
+        public static readonly string Folder = Path.Combine(ProfilePath(), ".pob-overlay");
         static string File_ => Path.Combine(Folder, "settings.json");
 
         public static Settings Load()
@@ -69,6 +74,7 @@ namespace PobOverlay
         static Settings Fixed(Settings s)
         {
             s.FullDpsSkills = s.FullDpsSkills ?? new Dictionary<string, List<string>>();
+            s.MapRulesByBuild = s.MapRulesByBuild ?? new Dictionary<string,string[]>();
             s.Acts = s.Acts ?? new Dictionary<string, int>();
             s.TradeWeights = s.TradeWeights ?? new Dictionary<string, Dictionary<string, double>>();
             s.SyncMinutes = SyncSchedule.Interval(s.SyncMinutes);
@@ -83,7 +89,7 @@ namespace PobOverlay
         {
             Directory.CreateDirectory(Folder);
             var tmp = File_ + ".tmp";
-            File.WriteAllText(tmp, Json.Write(new { Language, Reenter, TabOrder, Theme, Shortcuts, PanelKey, CompactCompare, CompactPanel, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, Prices, FilterBase, FilterBases, FilterUniques, FilterValuable, FilterMin, GuideFile, NewsSeen, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
+            File.WriteAllText(tmp, Json.Write(new { TrackMaps, MapAlerts, StashPattern, MapRulesByBuild, Language, Reenter, TabOrder, Theme, SyncMinutes, Shortcuts, PanelKey, CompactCompare, CompactPanel, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, Prices, FilterBase, FilterBases, FilterUniques, FilterValuable, FilterMin, GuideFile, NewsSeen, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
             if (File.Exists(File_)) File.Replace(tmp, File_, null); else File.Move(tmp, File_);
         }
 
