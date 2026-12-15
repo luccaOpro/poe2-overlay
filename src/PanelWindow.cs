@@ -28,10 +28,16 @@ namespace PobOverlay
     partial class PanelWindow : Window
     {
         static readonly string[] allTabs = { "Personaje", "Items", "Habilidades", "Comparados", "Tienda", "Guía", "Precios", "Ajustes" };
+        readonly TextBlock identityTitle = Ui.Text("Personaje", "Text", 14, true);
+        readonly TextBlock identityDetail = Ui.Text("", "Gold", 12);
+        readonly Button portrait = Ui.Icon("\uE77B", "Personaje", () => { });
+        readonly Border face = new Border { Width = 37, Height = 37, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(2) };
+        string[] order => (app.Settings.TabOrder ?? "").Split('|').Concat(allTabs).Where(allTabs.Contains).Distinct().ToArray();
         string[] tabs => app.Settings.Prices ? allTabs : allTabs.Where(t => t != "Precios").ToArray();
         public const double PanelWidth = 460, PanelHeight = 660;
         readonly App app;
         readonly StackPanel body = new StackPanel { Margin = new Thickness(14, 10, 14, 14) };
+        readonly Border actionRail = new Border();
         readonly Grid nav = new Grid { Margin = new Thickness(10, 0, 10, 8) };
         readonly TextBlock status = Ui.Text("", "Soft", 12);
         readonly Button reattach, refresh;
@@ -72,47 +78,66 @@ namespace PobOverlay
 
             var head = new DockPanel { Margin = new Thickness(14, 8, 8, 4) };
             var close = Ui.Icon("\uE711", "Ocultar", app.HidePanel);
+            close.Background = new RadialGradientBrush(Color.FromRgb(152,49,33), Color.FromRgb(62,12,9));
+            close.Foreground = Brushes.Bisque;
+            close.Clip = new EllipseGeometry(new Point(14,14), 12, 12);
+            close.Width = close.Height = 28;
+            close.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(close, Dock.Right);
             head.Children.Add(close);
             reattach = Ui.Icon("\uE718", "Volver a pegar", app.Reattach);
             reattach.Visibility = Visibility.Collapsed;
             DockPanel.SetDock(reattach, Dock.Right);
             head.Children.Add(reattach);
+            foreach (var item in new[] { Ui.Icon("\uE713", "Ajustes", () => Select("Ajustes")), Ui.Icon("\uE7BF", "Tienda", () => Select("Tienda")) })
+            {
+                DockPanel.SetDock(item, Dock.Right);
+                head.Children.Add(item);
+            }
             DockPanel.SetDock(refresh = Ui.Icon("\uE72C", "Actualizar mi personaje", app.Import), Dock.Right);
             head.Children.Add(refresh);
             refreshConnection.Margin = new Thickness(8, 0, 8, 0);
             refreshConnection.VerticalAlignment = VerticalAlignment.Center;
-            refreshConnection.MaxWidth = 158;
+            refreshConnection.MaxWidth = 93;
             refreshConnection.TextWrapping = TextWrapping.NoWrap;
             refreshConnection.TextTrimming = TextTrimming.CharacterEllipsis;
             DockPanel.SetDock(refreshConnection, Dock.Right);
             head.Children.Add(refreshConnection);
-            var title = Ui.Text("Path of Building", "Text", 14, true);
-            title.TextWrapping = TextWrapping.NoWrap;
-            title.TextTrimming = TextTrimming.CharacterEllipsis;
-            title.VerticalAlignment = VerticalAlignment.Center;
-            head.Children.Add(title);
+            portrait.Click += (_, e) => Select("Personaje");
+            portrait.Padding = new Thickness(3);
+            portrait.Background = Art.Paint("partyportraitframe");
+            portrait.Margin = new Thickness(0, 0, 7, 0);
+            face.Res(Border.BorderBrushProperty, "Edge");
+            head.Children.Add(portrait);
+            var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            foreach (var line in new[] { identityTitle, identityDetail })
+            {
+                line.TextWrapping = TextWrapping.NoWrap;
+                line.TextTrimming = TextTrimming.CharacterEllipsis;
+                labels.Children.Add(line);
+            }
+            identityTitle.FontFamily = new FontFamily("Georgia");
+            head.Children.Add(labels);
             var drag = new Border { Child = head, Background = Brushes.Transparent };
             drag.MouseLeftButtonDown += (s, e) =>
             {
-                if (e.ButtonState != MouseButtonState.Pressed || e.OriginalSource is Button) return;
+                if (e.ButtonState != MouseButtonState.Pressed || FindUp<Button>(e.OriginalSource as DependencyObject) != null) return;
                 DragMove();
                 app.Detach(Left, Top);
             };
-            for (int i = 0; i < 4; i++) nav.ColumnDefinitions.Add(new ColumnDefinition { MinWidth = 0 });
-            nav.RowDefinitions.Add(new RowDefinition());
-            nav.RowDefinitions.Add(new RowDefinition());
             var foot = new Border { Child = status, Padding = new Thickness(14, 7, 14, 8), BorderThickness = new Thickness(0, 1, 0, 0) }.Res(Border.BorderBrushProperty, "Line");
             scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
             var all = new DockPanel();
-            nav.Margin = new Thickness(10, 0, 10, 6);
+            nav.Margin = new Thickness(10, 2, 10, 0);
             var top = new Border { Child = new StackPanel { Children = { drag, nav } }, BorderThickness = new Thickness(0, 0, 0, 1) }.Res(Border.BackgroundProperty, "Raised").Res(Border.BorderBrushProperty, "Line");
             DockPanel.SetDock(top, Dock.Top);
             all.Children.Add(top);
             DockPanel.SetDock(foot, Dock.Bottom);
             all.Children.Add(foot);
+            DockPanel.SetDock(actionRail, Dock.Bottom);
+            all.Children.Add(actionRail);
             all.Children.Add(scroll);
-            Content = Ui.Frame(all, new CornerRadius(6));
+            Content = Ui.Frame(all, new CornerRadius(1)).Res(Border.BorderBrushProperty, "Edge");
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) app.HidePanel(); };
             Closing += (s, e) => { if (!app.Quitting) { e.Cancel = true; Hide(); } };
             // La ventana no toma el foco, salvo que el jugador haga clic en un campo de texto para escribir.
@@ -265,26 +290,63 @@ namespace PobOverlay
             Icons.Scale = Dpi;
             if (!tabs.Contains(tab)) tab = "Personaje";
             nav.Children.Clear();
-            var shown = tabs;
+            var state = app.State;
+            var cls = state?["class"].Text ?? "";
+            var asc = state?["ascendancy"].Text ?? "";
+            var nameText = state?["name"].Text ?? "";
+            var role = asc == "" || asc == "None" ? cls : asc;
+            identityTitle.Text = string.IsNullOrWhiteSpace(nameText) ? (role == "" ? "Personaje" : role) : nameText;
+            identityDetail.Text = state == null ? "Path of Building" : (identityTitle.Text == role ? cls : role) + "  ·  Nv. " + state["level"].Int;
+            identityTitle.ToolTip = identityTitle.Text;
+            face.Background = Art.Paint(cls.ToLowerInvariant());
+            portrait.Content = face.Background == null ? (object)"\uE77B" : face;
+            var shown = order.Where(x => tabs.Contains(x) && x != "Ajustes" && x != "Personaje" && x != "Tienda").ToArray();
+            nav.ColumnDefinitions.Clear();
+            foreach (var key in shown) nav.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(key.Length + 4, GridUnitType.Star) });
             for (int i = 0; i < shown.Length; i++)
             {
                 var name = shown[i];
-                var b = Ui.Button(name, () => Select(name), true);
+                var b = Ui.Button(name == "Items" ? "Ítems" : name, () => Select(name), true);
                 b.Padding = new Thickness(3, 5, 3, 5);
                 b.Margin = new Thickness(2, 1, 2, 1);
                 b.MinHeight = 30;
-                b.ToolTip = name;
+                b.ToolTip = name + " · Arrastrá para ordenar";
+                b.Res(Control.BackgroundProperty, "Idle");
+                Point origin = default;
+                b.PreviewMouseLeftButtonDown += (_, e) => origin = e.GetPosition(nav);
+                b.PreviewMouseMove += (_, e) =>
+                {
+                    if (!b.IsMouseCaptured || e.LeftButton != MouseButtonState.Pressed) return;
+                    var pos = e.GetPosition(nav);
+                    if (Math.Abs(pos.X - origin.X) < 8) return;
+                    b.ReleaseMouseCapture();
+                    DragDrop.DoDragDrop(b, new DataObject("PobOverlay.Tab", name), DragDropEffects.Move);
+                };
+                b.AllowDrop = true;
+                b.Drop += (_, e) =>
+                {
+                    var from = e.Data.GetData("PobOverlay.Tab") as string;
+                    if (!shown.Contains(from) || from == name) return;
+                    var list = order.ToList();
+                    int to = list.IndexOf(name);
+                    list.Remove(from);
+                    list.Insert(to, from);
+                    app.Settings.TabOrder = string.Join("|", list);
+                    app.Settings.Save();
+                    Draw();
+                };
                 System.Windows.Automation.AutomationProperties.SetName(b, "Ir a " + name);
                 System.Windows.Automation.AutomationProperties.SetHelpText(b, name == tab && !news ? "Pestaña actual" : "");
                 if (name == tab && !news)
                 {
                     b.FontWeight = FontWeights.SemiBold;
                     b.BorderThickness = new Thickness(0, 0, 0, 2);
-                    b.Res(Control.ForegroundProperty, "Text").Res(Control.BackgroundProperty, "Raised").Res(Control.BorderBrushProperty, "Good");
+                    b.Res(Control.ForegroundProperty, "Gold").Res(Control.BackgroundProperty, "Active").Res(Control.BorderBrushProperty, "Gold");
                 }
-                Grid.SetRow(b, i / 4); Grid.SetColumn(b, i % 4);
+                Grid.SetColumn(b, i);
                 nav.Children.Add(b);
             }
+            actionRail.Child = null;
             body.Children.Clear();
             UpdateConnection();
             refresh.IsEnabled = !app.Importing; refresh.Visibility = app.Settings.Source == "" ? Visibility.Visible : Visibility.Collapsed;
@@ -304,7 +366,7 @@ namespace PobOverlay
             }
             if (tab == "Personaje") DrawCharacter(s);
             else if (tab == "Items") DrawItems(s);
-            else if (tab == "Tienda") trade.Draw(body);
+            else if (tab == "Tienda") trade.Draw(body, actionRail);
             else DrawSkills(s);
         }
 
@@ -362,26 +424,7 @@ namespace PobOverlay
 
         void DrawCharacter(Node s)
         {
-            var asc = s["ascendancy"].Text;
             var title = new StackPanel();
-            var identity = new DockPanel { LastChildFill = true };
-            var level = s["level"].Int;
-            var levelBadge = Ui.Text("Nv. " + level, "Good", 12, true);
-            levelBadge.Padding = new Thickness(8, 4, 8, 4);
-            levelBadge.Margin = new Thickness(8, 0, 0, 0);
-            levelBadge.VerticalAlignment = VerticalAlignment.Center;
-            levelBadge.HorizontalAlignment = HorizontalAlignment.Right;
-            levelBadge.Res(TextBlock.BackgroundProperty, "Raised");
-            levelBadge.ToolTip = "Nivel del personaje";
-            System.Windows.Automation.AutomationProperties.SetName(levelBadge, "Nivel " + level);
-            DockPanel.SetDock(levelBadge, Dock.Right);
-            identity.Children.Add(levelBadge);
-            var characterName = Ui.Text(asc != "" && asc != "None" ? asc : s["class"].Text, "Text", 22, true);
-            characterName.TextWrapping = TextWrapping.NoWrap;
-            characterName.TextTrimming = TextTrimming.CharacterEllipsis;
-            characterName.VerticalAlignment = VerticalAlignment.Center;
-            identity.Children.Add(characterName);
-            title.Children.Add(identity);
             if (app.Settings.Source == "")
             {
                 var minutes = app.Settings.SyncMinutes;
@@ -394,7 +437,7 @@ namespace PobOverlay
             var main = s["skills"].FirstOrDefault(k => k["index"].Int == s["mainSkill"].Int);
             if (!string.IsNullOrEmpty(app.SourceNote)) Under(title, Ui.Text(app.SourceNote, "Soft", 12));
             if (app.Settings.Source == "") title.Children.Add(ImportRow());
-            body.Children.Add(Ui.Card(title));
+            if (title.Children.Count > 0) body.Children.Add(Ui.Card(title));
             foreach (var w in s["warnings"]) { var t = Ui.Text(w.Text, "Bad", 12); t.Margin = new Thickness(0, 4, 0, 0); body.Children.Add(t); }
 
             var figures = new Grid { Margin = new Thickness(0, 3, 0, 0) };
@@ -689,6 +732,7 @@ namespace PobOverlay
         void DrawSettings()
         {
             var c = app.Settings;
+            body.Children.Add(Ui.Button("Restablecer orden de pestañas", () => { c.TabOrder = ""; c.Save(); Draw(); }, true));
             var lootButton = Ui.Button("Filtro de loot  " + (lootOpen ? "−" : "+"), () => { lootOpen = !lootOpen; Draw(); }, true);
             lootButton.HorizontalAlignment = HorizontalAlignment.Left;
             body.Children.Add(lootButton);

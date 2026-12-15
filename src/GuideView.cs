@@ -221,6 +221,7 @@ namespace PobOverlay
         {
             var r = result;
             DrawLevelNotice(body);
+            body.Children.Add(new Border { Height = 12, Margin = new Thickness(0,0,0,6), Background = Art.Paint("questmappaneldivider") });
             var head = new StackPanel();
             head.Children.Add(Ui.Text(r["name"].Text, "Text", 15, true));
             var by = new List<string>();

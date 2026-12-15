@@ -10,7 +10,7 @@ namespace PobOverlay
     {
         readonly SavedTrades saved;
         readonly List<Node> ranking = new List<Node>();
-        bool planning, expanded, showAll, offersOpen;
+        bool planning, expanded, showAll;
         int generation, evaluated, skipped;
         string planKey, planError;
         string RankingKey() => app.StateVersion + "|" + Json.Write(WeightArgs());
@@ -77,15 +77,7 @@ namespace PobOverlay
             });
             p.Children.Add(Ui.Row(Ui.Text("¿Qué conviene mejorar primero?", "Text", 14, true), action));
             if (planning) p.Children.Add(Ui.Text("Calculando en PoB · " + evaluated + " de " + mainSlots.Length, "Soft", 12));
-            if (!expanded)
-            {
-                if (app.History.Any(h => !string.IsNullOrWhiteSpace(h.Price)))
-                {
-                    p.Children.Add(Ui.Button("Mis ofertas  " + (offersOpen ? "−" : "+"), () => { offersOpen = !offersOpen; redraw(); }, true));
-                    if (offersOpen) Offers(p);
-                }
-                return Ui.Card(p);
-            }
+            if (!expanded) return Ui.Card(p);
             if (!planning && planError != null) p.Children.Add(Ui.Text(planError, "Bad", 12));
             if (ranking.Count > 0)
             {
@@ -113,7 +105,7 @@ namespace PobOverlay
             if (!planning)
             {
                 p.Children.Add(Ui.Rule());
-                Offers(p);
+
                 p.Children.Add(Ui.Button("Volver a calcular", Rank, true));
             }
             return Ui.Card(p);

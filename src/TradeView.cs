@@ -66,6 +66,7 @@ namespace PobOverlay
         /// <summary>Filtros de un item copiado o del que está puesto en el lugar.</summary>
         public async Task Load(string slot, string text, bool refresh = false)
         {
+            if (!refresh) section = "Buscar";
             this.slot = slot; this.text = text; guide = null;
             error = null; loading = true; seenState = app.StateVersion;
             if (!refresh) { StopRank(); expanded = false; data = null; choices.SetSlot(slot); choices.Chosen = null; }
@@ -86,6 +87,7 @@ namespace PobOverlay
         /// <summary>Filtros que arma la guía para un lugar. Con mejoras, la pestaña arranca en esa búsqueda.</summary>
         public async Task LoadGuide(Dictionary<string, object> g, bool upgrades)
         {
+            section = "Buscar";
             slot = (string)g["slot"]; text = null;
             choices.SetSlot(slot); choices.Chosen = null;
             guide = new Dictionary<string, object> { ["slot"] = g["slot"], ["base"] = g["base"], ["unique"] = g["unique"] };
@@ -103,6 +105,7 @@ namespace PobOverlay
         /// <summary>Mejoras para un lugar, sin partir de un item.</summary>
         public void OpenSlot(string slot)
         {
+            section = "Buscar";
             this.slot = slot; text = null; guide = null; data = null; error = null; mode = "upgrades";
             choices.SetSlot(slot); choices.Chosen = null;
             mods = new List<Row>(); defs = new List<Row>();
@@ -173,8 +176,34 @@ namespace PobOverlay
         internal static double? Num(string s) => double.TryParse((s ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : (double?)null;
 
         bool recentOpen;
-        public void Draw(StackPanel body)
+        string section = "Buscar";
+        readonly HashSet<string> folded = new HashSet<string>();
+
+        public void Draw(StackPanel body, Border actionRail)
         {
+            var sections = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0,0,0,6) };
+            foreach (var label in new[] { "Buscar", "Mejoras", "Ofertas", "Biblioteca" })
+            {
+                var key = Ui.Chip(label, section == label, () => { section = label; redraw(); });
+                key.Padding = new Thickness(2,5,2,5);
+                sections.Children.Add(key);
+            }
+            body.Children.Add(sections);
+            if (section == "Biblioteca")
+            {
+                body.Children.Add(saved.Draw());
+                DrawRecent(body);
+                body.Children.Add(MarketActions.Clear(app));
+                return;
+            }
+            if (section == "Ofertas")
+            {
+                var offers = new StackPanel();
+                Offers(offers);
+                body.Children.Add(Ui.Card(offers));
+                return;
+            }
+            if (section == "Mejoras") { body.Children.Add(SmartShop()); return; }
             // El item puesto en el lugar viene del personaje: si se cargó otro, se piden de nuevo los filtros sin borrar lo que se ve.
             if (!loading && data != null && text == null && guide == null && !string.IsNullOrEmpty(slot) && seenState != app.StateVersion) { var _ = Load(slot, null, true); }
             if (loading && !refreshing) { body.Children.Add(Ui.Text("Armando los filtros…", "Soft")); return; }
@@ -184,32 +213,25 @@ namespace PobOverlay
                 if (!string.IsNullOrEmpty(slot)) { var b = Ui.Button("Ver mejoras para este lugar", () => OpenSlot(slot)); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 8, 0, 0); body.Children.Add(b); }
                 return;
             }
-            if (data == null) body.Children.Add(SmartShop());
-            else
+            if (data != null)
             {
-                var home = Ui.Button("‹  Equipo y prioridades", () => { data = null; slot = text = null; guide = null; redraw(); }, true);
+                var home = Ui.Button("‹  Elegir otra pieza", () => { data = null; slot = text = null; guide = null; redraw(); }, true);
                 home.HorizontalAlignment = HorizontalAlignment.Left;
                 body.Children.Add(home);
             }
-            body.Children.Add(saved.Draw());
             var head = new StackPanel();
             if (data != null) ItemHeader(head); else SlotPicker(head);
             if (!string.IsNullOrEmpty(slot))
             {
                 var modes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
                 modes.Children.Add(Ui.Chip("Parecidos", mode == "similar", () => { if (data == null) { var _ = Load(slot, null); } else { mode = "similar"; redraw(); } }));
-                modes.Children.Add(Ui.Chip("Mejoras", mode == "upgrades", () => { mode = "upgrades"; redraw(); }));
+                modes.Children.Add(Ui.Chip("Por pesos", mode == "upgrades", () => { mode = "upgrades"; redraw(); }));
                 modes.Children.Add(Ui.Chip("Item específico", mode == "specific", () => { mode = "specific"; redraw(); }));
                 head.Children.Add(modes);
-                head.Children.Add(Actions());
+
             }
             body.Children.Add(Ui.Card(head));
-            if (string.IsNullOrEmpty(slot))
-            {
-                body.Children.Add(MarketActions.Clear(app));
-                DrawRecent(body);
-                return;
-            }
+            if (string.IsNullOrEmpty(slot)) return;
 
             body.Children.Add(choices.ItemCard(mode == "similar" && data != null ? data["item"]["base"].Text : null));
 
@@ -246,7 +268,7 @@ namespace PobOverlay
             body.Children.Add(choices.PropsCard("Prohibido", false));
 
             var c = new StackPanel();
-            c.Children.Add(Ui.Title("Filtros de equipo"));
+
             var limits = new WrapPanel();
             limits.Children.Add(Field("Nivel de item mín.", ilvlMin, v => ilvlMin = v));
             limits.Children.Add(Field("Nivel máx.", levelMax, v => levelMax = v));
@@ -257,10 +279,10 @@ namespace PobOverlay
             c.Children.Add(Chips(new[] { "any", "no", "yes" }, new[] { "Cualquiera", "No", "Sí" }, () => corrupted, v => corrupted = v));
             c.Children.Add(Label("Espejado"));
             c.Children.Add(Chips(new[] { "any", "no" }, new[] { "Cualquiera", "No" }, () => mirrored, v => mirrored = v));
-            body.Children.Add(Ui.Card(c));
+            Fold(body, "Filtros de equipo", c);
 
             var p = new StackPanel();
-            p.Children.Add(Ui.Title("Precio y vendedor"));
+
             var price = new WrapPanel();
             price.Children.Add(Field("Precio mín.", app.Settings.TradePriceMin, v => app.Settings.TradePriceMin = v));
             price.Children.Add(Field("Precio máx.", app.Settings.TradePriceMax, v => app.Settings.TradePriceMax = v));
@@ -283,9 +305,25 @@ namespace PobOverlay
             lg.TextChanged += (s, e) => league = lg.Text;
             lg.HorizontalAlignment = HorizontalAlignment.Left;
             p.Children.Add(lg);
-            body.Children.Add(Ui.Card(p));
-            body.Children.Add(Actions());
-            DrawRecent(body);
+            Fold(body, "Precio y vendedor", p);
+            actionRail.Child = Actions();
+        }
+
+        void Fold(StackPanel body, string caption, StackPanel fields)
+        {
+            var container = new StackPanel();
+            var toggle = Ui.Button("", () =>
+            {
+                if (!folded.Add(caption)) folded.Remove(caption);
+                redraw();
+            });
+            toggle.Content = (folded.Contains(caption) ? "＋   " : "−   ") + caption;
+            toggle.HorizontalContentAlignment = HorizontalAlignment.Left;
+            toggle.Res(Control.BackgroundProperty, "Band").Res(Control.ForegroundProperty, "Gold");
+            toggle.Margin = new Thickness(0,0,0,4);
+            container.Children.Add(toggle);
+            if (!folded.Contains(caption)) container.Children.Add(fields);
+            body.Children.Add(Ui.Card(container, 6, 6));
         }
 
         void DrawRecent(StackPanel body)
@@ -340,7 +378,7 @@ namespace PobOverlay
         }
 
         FrameworkElement Actions() => MarketActions.Row(app, () => Search(TradeTarget.Favorites),
-            () => Search(TradeTarget.Browser), !searching && (mode != "specific" || choices.Chosen != null), () => Search(TradeTarget.Saved));
+            () => Search(TradeTarget.Browser), !searching && (mode != "specific" || choices.Chosen != null), () => Search(TradeTarget.Saved), () => { if (data != null) Show(data); else ResetFilters(); redraw(); });
 
         /// <summary>Después de pasar búsquedas, el juego las lee al volver a entrar con el personaje.</summary>
         public static Button Reload(App app) => MarketActions.Exit(app);

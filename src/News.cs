@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.11.0";
+        public const string Version = "0.12.0";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -17,11 +17,11 @@ namespace PobOverlay
             body.Children.Add(title);
 
             var how = new StackPanel();
-            how.Children.Add(Ui.Title("Qué mejorar primero", "Text"));
-            how.Children.Add(Line("\uE721", "En Tienda, Analizar ordena diez lugares según el potencial estimado por PoB. La lupa abre la búsqueda."));
-            how.Children.Add(Line("\uE8FD", "En Comparados, anotá el precio de los objetos copiados para ver cuáles entran en tu presupuesto. Fijá hasta tres para probar el conjunto."));
-            how.Children.Add(Line("\uE74E", "Guardá búsquedas para otras sesiones o quitá un favorito del juego desde Tienda."));
-            how.Children.Add(Line("\uE736", "Desplegá el daño total, las pasivas y el equipo cuando necesites el detalle. El filtro de loot está en Ajustes."));
+            how.Children.Add(Ui.Title("Una nueva vista del mercado", "Gold"));
+            how.Children.Add(Line("\uE77B", "Abrí Personaje desde el retrato. Tienda y Ajustes están arriba, junto a Actualizar."));
+            how.Children.Add(Line("\uE8AB", "Arrastrá las pestañas para ordenarlas. Podés restaurar el orden desde Ajustes."));
+            how.Children.Add(Line("\uE721", "Tienda separa la búsqueda, las mejoras y tus ofertas. En Biblioteca están las guardadas, los favoritos y el historial."));
+            how.Children.Add(Line("\uE711", "La cruz oculta el panel. Para salir, usá Cerrar la app en Ajustes."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary("Entendido", done);

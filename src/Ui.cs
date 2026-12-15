@@ -19,7 +19,7 @@ namespace PobOverlay
         };
         static readonly string[] dark =
         {
-            "#414850", "#F2F2EF", "#BBC2CB", "#0E1013", "#7FD39A", "#F08478", "#ECEBE7", "#8FA6E8", "#E3D27A", "#D99A5B",
+            "#504535", "#EFE6D1", "#C6BBA5", "#080B0B", "#7FD39A", "#F08478", "#ECEBE7", "#8FA6E8", "#E3D27A", "#D99A5B",
             "#E86A6E", "#6C9BF5", "#86D8F2", "#66D3B5", "#F08A52", "#7BBEF5", "#F0D255", "#D97BCE", "#CDBB9E", "#E77C74", "#84CC7E", "#86A5F5", "#CFAE80", "#84CC7E", "#AFCF82", "#F2BC55",
         };
         // Todos con contraste de al menos 4,5:1 sobre el fondo claro y sobre los bloques blancos.
@@ -77,12 +77,13 @@ namespace PobOverlay
             var res = Application.Current.Resources;
             for (int i = 0; i < keys.Length; i++) res[keys[i]] = Brush(Parse(c[i]));
             double o = Math.Max(50, Math.Min(100, opacity)) / 100.0;
-            var bg = Parse(light ? "#F7F6F2" : "#0E1013");
-            var raised = Parse(light ? "#FFFFFF" : "#1A1D22");
+            var bg = Parse(light ? "#F7F6F2" : "#080B0B");
+            var raised = Parse(light ? "#FFFFFF" : "#141311");
             bg.A = (byte)Math.Round(255 * o);
             raised.A = (byte)Math.Round(255 * Math.Min(1, o + (1 - o) * 0.74));
             res["Bg"] = Brush(bg);
             res["Raised"] = Brush(raised);
+            Art.Theme(res, light);
             if (!res.Contains(typeof(ScrollBar)))
             {
                 res[typeof(ScrollBar)] = (Style)XamlReader.Parse(scrollBar);
@@ -141,19 +142,20 @@ namespace PobOverlay
         /// <summary>Bloque levantado: agrupa contenido sobre un fondo más opaco que el de la ventana.</summary>
         public static Border Card(UIElement child, double bottom = 8, double pad = 10)
         {
-            var b = new Border { Child = child, Padding = new Thickness(pad, pad - 2, pad, pad - 2), Margin = new Thickness(0, 0, 0, bottom), CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1) };
+            var b = new Border { Child = child, Padding = new Thickness(pad, pad - 2, pad, pad - 2), Margin = new Thickness(0, 0, 0, bottom), CornerRadius = new CornerRadius(1), BorderThickness = new Thickness(1) };
             return b.Res(Border.BackgroundProperty, "Raised").Res(Border.BorderBrushProperty, "Line");
         }
 
         public static TextBlock Title(string s, string color = "Soft")
         {
-            var t = Text(s, color, 12, true);
+            var t = Text(s, color == "Soft" ? "Gold" : color, 13, true);
+            t.FontFamily = new FontFamily("Georgia");
             t.Margin = new Thickness(0, 0, 0, 4);
             return t;
         }
 
         /// <summary>Botón plano: responde al mouse y al teclado.</summary>
-        public static Button Button(string label, Action click, bool quiet = false) => Make(label, click, quiet ? "Soft" : "Text", quiet ? "Bg" : "Raised", quiet, "Line");
+        public static Button Button(string label, Action click, bool quiet = false) => Make(label, click, quiet ? "Soft" : "Text", quiet ? "Bg" : "Filter", quiet, quiet ? "Line" : "Band");
 
         /// <summary>Botón de un solo icono (Segoe MDL2 Assets, viene con Windows 10). Siempre con ToolTip.</summary>
         public static Button Search(Action click, string tip) => Icon("\uE721", tip, click);
@@ -172,12 +174,12 @@ namespace PobOverlay
         }
 
         /// <summary>La acción principal de una vista.</summary>
-        public static Button Primary(string label, Action click) { var b = Make(label, click, "Ink", "Text", false, "Soft"); b.FontWeight = FontWeights.SemiBold; return b; }
+        public static Button Primary(string label, Action click) { var b = Make(label, click, "Text", "Metal", false, "MetalOver"); b.BorderThickness = new Thickness(0); b.MinHeight = 31; b.FontFamily = new FontFamily("Georgia"); b.FontWeight = FontWeights.SemiBold; return b; }
 
         /// <summary>Opción que se prende y se apaga, dentro de un grupo.</summary>
         public static Button Chip(string label, bool on, Action click)
         {
-            var b = Make(label, click, on ? "Text" : "Soft", on ? "Line" : "Raised", false, "Line");
+            var b = Make(label, click, on ? "Text" : "Soft", on ? "Band" : "Filter", false, "Band");
             b.Padding = new Thickness(8, 3, 8, 4);
             b.Margin = new Thickness(0, 0, 4, 4);
             if (on) { b.FontWeight = FontWeights.SemiBold; b.Res(Control.BorderBrushProperty, "Soft"); }
@@ -186,7 +188,7 @@ namespace PobOverlay
 
         static Button Make(string label, Action click, string fore, string back, bool quiet, string hover)
         {
-            var b = new Button { Content = label, FontSize = 12.5, Padding = new Thickness(10, 5, 10, 5), Cursor = Cursors.Hand, Template = Flat(hover), BorderThickness = new Thickness(1), FocusVisualStyle = null };
+            var b = new Button { HorizontalContentAlignment = HorizontalAlignment.Center, Content = label, FontSize = 12.5, Padding = new Thickness(10, 5, 10, 5), Cursor = Cursors.Hand, Template = Flat(hover), BorderThickness = new Thickness(1), FocusVisualStyle = null };
             b.Res(Control.ForegroundProperty, fore);
             if (quiet) b.Background = Brushes.Transparent; else b.Res(Control.BackgroundProperty, back);
             if (quiet) b.BorderBrush = Brushes.Transparent; else b.Res(Control.BorderBrushProperty, "Line");
@@ -194,7 +196,7 @@ namespace PobOverlay
             return b;
         }
 
-        static ControlTemplate Flat(string hoverKey)
+        internal static ControlTemplate Flat(string hoverKey, string down = null)
         {
             var t = new ControlTemplate(typeof(Button));
             var border = new FrameworkElementFactory(typeof(Border), "b");
@@ -202,7 +204,7 @@ namespace PobOverlay
             border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
             border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
             border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(1));
             var content = new FrameworkElementFactory(typeof(ContentPresenter));
             content.SetValue(FrameworkElement.HorizontalAlignmentProperty, new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));
             content.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
@@ -212,8 +214,8 @@ namespace PobOverlay
             over.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(hoverKey), "b"));
             t.Triggers.Add(over);
             var pressed = new Trigger { Property = ButtonBase.IsPressedProperty, Value = true };
-            pressed.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(hoverKey), "b"));
-            pressed.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("Good"), "b"));
+            pressed.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(down ?? (hoverKey == "MetalOver" ? "MetalDown" : "Line")), "b"));
+            pressed.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("Edge"), "b"));
             t.Triggers.Add(pressed);
             // El foco del teclado se ve como un borde claro, además del fondo.
             var focus = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
@@ -230,7 +232,7 @@ namespace PobOverlay
         {
             var i = new TextBox { Text = value ?? "", FontSize = size, Padding = new Thickness(6, 3, 6, 3), BorderThickness = new Thickness(1), VerticalContentAlignment = VerticalAlignment.Center };
             if (width > 0) i.Width = width;
-            i.Res(Control.BackgroundProperty, "Bg").Res(Control.ForegroundProperty, "Text").Res(Control.BorderBrushProperty, "Soft").Res(TextBox.CaretBrushProperty, "Text");
+            i.Res(Control.BackgroundProperty, "Filter").Res(Control.ForegroundProperty, "Text").Res(Control.BorderBrushProperty, "Edge").Res(TextBox.CaretBrushProperty, "Text");
             i.SelectionBrush = new SolidColorBrush(Color.FromArgb(150, 108, 155, 245));
             return i;
         }

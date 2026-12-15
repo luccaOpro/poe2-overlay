@@ -1,5 +1,9 @@
 # PoB Overlay
 
+**[Descargar 0.12.0 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.12.0/PobOverlay-0.12.0.zip)** · Versión de prueba. Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+
+El retrato abre Personaje y el carrito abre Tienda. Arrastrá las pestañas para ordenarlas. La escoba restablece los filtros de equipo y el globo abre la web. Las búsquedas guardadas, los favoritos y los recientes están en Biblioteca. La cruz oculta el panel y podés cerrar la aplicación desde Ajustes.
+
 Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al instante cuánto cambia tu personaje.
 
 - **Comparar:** mouse sobre el item y Ctrl+C. Aparece un puntaje para tu personaje (0 es igual que ahora, más alto es mejor) y el mismo detalle que muestra Path of Building. El puntaje usa los pesos que elegís en Tienda. Se cierra al mover el mouse.

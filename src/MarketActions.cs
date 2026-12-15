@@ -40,27 +40,43 @@ namespace PobOverlay
             return button;
         }
 
-        public static FrameworkElement Row(App app, Action save, Action web, bool enabled, Action keep = null)
+        public static FrameworkElement Row(App app, Action save, Action web, bool enabled, Action keep = null, Action reset = null)
         {
-            var row = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var favorite = Ui.Primary("Guardar en favorito", save);
+            var row = new Grid { Margin = new Thickness(10, 7, 10, 7) };
+            var left = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
+            var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var favorite = Ui.Primary("Guardar favorito", save);
+            favorite.Width = 166;
+            favorite.HorizontalAlignment = HorizontalAlignment.Center;
+            favorite.ToolTip = "Guardar la búsqueda en los favoritos del Market del juego";
+            favorite.IsEnabled = enabled;
+            row.Children.Add(favorite);
+            row.Children.Add(left);
+            row.Children.Add(right);
             var globe = Ui.Icon("\uE774", "Abrir en la web oficial y guardar en Recientes", web);
-            globe.FontSize = 17;
-            foreach (var b in new[] { favorite, globe, Exit(app), Clear(app) })
+            Art.Key(globe, "optionsiconweb");
+            globe.IsEnabled = enabled;
+            if (reset != null)
             {
-                b.IsEnabled = enabled || b != favorite && b != globe;
-                b.Margin = new Thickness(0, 0, 6, 4);
-                b.MinHeight = b.MinWidth = 32;
-                row.Children.Add(b);
+                var broom = Ui.Icon("\uE75C", "Restablecer filtros del equipo y nivel. Conserva presupuesto y vendedor", reset);
+                Art.Key(broom, "fouriconclear");
+                right.Children.Add(broom);
             }
+            right.Children.Add(globe);
             if (keep != null)
             {
-                var saveLocal = Ui.Icon("\uE74E", "Guardar búsqueda para próximas sesiones", keep);
-                saveLocal.IsEnabled = enabled;
-                saveLocal.MinWidth = saveLocal.MinHeight = 32;
-                row.Children.Add(saveLocal);
+                var local = Ui.Icon("\uE74E", "Guardar en la Biblioteca local", keep);
+                local.IsEnabled = enabled;
+                left.Children.Add(local);
             }
-            return row;
+            left.Children.Add(Exit(app));
+            foreach (var group in new[] { left, right })
+                foreach (Button b in group.Children)
+                {
+                    b.Margin = new Thickness(2,0,2,0);
+                    b.MinHeight = b.MinWidth = 33;
+                }
+            return new Border { Child = row }.Res(Border.BackgroundProperty, "Rail");
         }
 
         public static FrameworkElement Recent(App app, string name, string query, string league)

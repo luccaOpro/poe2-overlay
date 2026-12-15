@@ -97,7 +97,8 @@ namespace PobOverlay
             Load();
             if (name == "Tamed Companion" || name?.StartsWith("Companion: ", StringComparison.Ordinal) == true)
                 name = "Companion: {0}";
-            return !string.IsNullOrEmpty(name) && gems.TryGetValue(name, out var route) ? Box(route, size) : null;
+            if (string.IsNullOrEmpty(name) || !gems.TryGetValue(name, out var route)) return null;
+            return new Border { Background = Art.Paint("skillpanelskilliconframe"), Padding = new Thickness(1), Child = Box(route, size - 2) };
         }
 
         /// <summary>El dibujo de algo con precio: único, moneda, runa, gema... "Uncut Skill Gem (Level 12)" usa el de la gema sin nivel.</summary>
