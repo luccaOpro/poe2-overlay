@@ -33,7 +33,7 @@ namespace PobOverlay
             }
             return false;
         }
-        public static string Review(string text,string[] rules,bool en)
+        public static string Review(string text,string[] rules,bool en,Node state=null)
         {
             string T(string es,string english)=>en?english:es;
             var lines=text.Replace("\r","").Split('\n').Skip(3).Select(x=>x.Trim()).Where(x=>x.Length>0 && !x.StartsWith("----") && !x.StartsWith("{")).Distinct().ToArray();
@@ -50,8 +50,39 @@ namespace PobOverlay
                     break;
                 }
             }
+            if(state!=null)
+            {
+                var elements=new[]{"fire","cold","lightning","chaos"};
+                for(int i=0;i<elements.Length;i++)
+                {
+                    string key=elements[i], local=new[]{"fuego","frío","rayo","caos"}[i];
+                    var current=state["summary"][key].Number;
+                    var cap=state["resistCaps"][key].Number??75;
+                    if(!current.HasValue || current>=cap) continue;
+                    if(lines.Any(line=>Regex.IsMatch(line,"("+key+"|"+local+")",RegexOptions.IgnoreCase)
+                        && Regex.IsMatch(line,"extra|additional|penetrat|exposure|adicional|penetran|exposición",RegexOptions.IgnoreCase)
+                        && !Regex.IsMatch(line,"monsters resist|monster resistance",RegexOptions.IgnoreCase)))
+                        result.Add(colors[0]+T("Resistencia al "+local,key+" resistance")+"  ^7"+current+" / "+cap+"%");
+                }
+            }
             if(result.Count==0) return "^xD8C290"+T("Sin coincidencias · revisá los afijos","No matches · check modifiers");
             return string.Join("\n",result.OrderBy(s=>Array.FindIndex(colors,c=>s.StartsWith(c,StringComparison.Ordinal))).Take(9));
+        }
+    }
+
+    static class StashGroups
+    {
+        public static IEnumerable<string> Build(IEnumerable<string> terms)
+        {
+            string group="";
+            foreach(var term in terms.Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                string value=Regex.Escape(term.Trim().ToLowerInvariant()).Replace(@"\ "," ");
+                if(value.Length>50) continue;
+                if(group.Length+1+value.Length>50 && group!=""){yield return group;group="";}
+                group+=(group==""?"":"|")+value;
+            }
+            if(group!="") yield return group;
         }
     }
 
@@ -71,10 +102,19 @@ namespace PobOverlay
         public double Average=>Maps>0 ? times.Values.Average() : 0;
         public double? Hourly=>(latest-xpStart).TotalMinutes>=1 ? delta/(latest-xpStart).TotalHours : (double?)null;
         public double Gain=>delta;
+        public double? Imported=>latest==default ? (double?)null : initial+delta;
+        int observed;
+        public double? Baseline=>Imported.HasValue && observed>LevelCurve.Level(Imported.Value) ? LevelCurve.Start[observed] : Imported;
+        public readonly LiveProgress Live=new LiveProgress();
+        public bool LiveNow=>Live.Value.HasValue && (DateTime.UtcNow-Live.Seen).TotalSeconds<7;
+        public double? Experience=>LiveNow ? Live.Value : Imported;
+        public double CurrentGain=>LiveNow ? Live.Value.Value-initial : delta;
+        public double? Rate=>LiveNow && (Live.Seen-xpStart).TotalMinutes>=1 ? CurrentGain/(Live.Seen-xpStart).TotalHours : Hourly;
         public void Record(string who,double? xp,DateTime stamp)
         {
-            if(who!=character) { active=""; Reset();character=who;latest=xpStart=default;initial=delta=0; }
+            if(who!=character) { active=""; Reset();observed=0;character=who;latest=xpStart=default;initial=delta=0; }
             if(!xp.HasValue || stamp<=latest) return;
+            Live.Clear();
             if(latest==default) { initial=xp.Value;xpStart=stamp; }
             delta=xp.Value-initial;latest=stamp;
         }
@@ -82,10 +122,22 @@ namespace PobOverlay
         {
             times.Clear();visited.Clear();last=active;
             if(active!="") {times[active]=0;visited.Add(active);}
-            initial+=delta;delta=0;xpStart=latest;
+            if(LiveNow) {initial=Live.Value.Value;latest=Live.Seen;}
+            else initial+=delta;
+            Live.Clear();delta=0;xpStart=latest;
         }
         public void Enter(string line)
         {
+            if(character.Length>0 && Imported.HasValue && line.Contains("] : "))
+            {
+                var up=Regex.Match(line,@"\] : "+Regex.Escape(character)+@"(?: \([^()]+\))? (?:is now level|ahora es de nivel) (\d{1,3})[.!]?\s*$");
+                if(up.Success && int.TryParse(up.Groups[1].Value,out int next) && next<=100 && next>LevelCurve.Level(Baseline.Value))
+                {
+                    observed=next;
+                    Live.Clear();
+                }
+                return;
+            }
             var match=Area.Match(line);
             if(!match.Success) return;
             var zone=match.Groups[1].Value;
@@ -106,7 +158,7 @@ namespace PobOverlay
         }
     }
 
-    // Only area transitions are retained. Start from the last zone in a bounded tail.
+    // Only area transitions and level notifications are retained. Start from the last zone in a bounded tail.
     sealed class ZoneLog
     {
         long offset=-1;
@@ -124,7 +176,7 @@ namespace PobOverlay
                 int n=f.Read(data,0,data.Length);offset+=n;
                 var lines=(pending+Encoding.UTF8.GetString(data,0,n)).Split('\n');
                 pending=lines.Last().Length<4096?lines.Last():"";
-                var events=lines.Take(lines.Length-1).Where(x=>x.Contains("] Generating level ")).ToArray();
+                var events=lines.Take(lines.Length-1).Where(x=>x.Contains("] Generating level ") || (!initial && x.Contains("] : ") && (x.Contains(" is now level ") || x.Contains(" ahora es de nivel ")))).ToArray();
                 return initial && events.Length>0 ? new[]{events.Last()} : events;
             }
         }

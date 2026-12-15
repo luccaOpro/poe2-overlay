@@ -16,7 +16,7 @@ namespace PobOverlay
         readonly DispatcherTimer playTimer=new DispatcherTimer(DispatcherPriority.Background){ Interval=TimeSpan.FromSeconds(1) };
         string clientLog;
         internal bool LogFound => clientLog != null;
-        DateTime lastPoll,findAfter;
+        DateTime lastPoll,findAfter,nextStrip;
         bool polling;
         internal string RuleKey=>Settings.Source!="" ? Settings.Source : owner!="" ? owner : "default";
         internal string[] Rules()
@@ -43,7 +43,7 @@ namespace PobOverlay
 
         async void PollSession(object sender,EventArgs e)
         {
-            if(polling || Quitting || !Settings.TrackMaps || !front) {lastPoll=DateTime.UtcNow;return;}
+            if(polling || Quitting || (!Settings.TrackMaps && !Settings.LiveXp) || !front) {lastPoll=DateTime.UtcNow;return;}
             var now=DateTime.UtcNow;
             bool game=Native.IsGame(Native.ForegroundProcess());
             double elapsed=(now-lastPoll).TotalSeconds;
@@ -52,6 +52,16 @@ namespace PobOverlay
             polling=true;
             try
             {
+                if(Settings.LiveXp && Settings.Source=="" && Session.Baseline is double baseline && now>=nextStrip)
+                {
+                    nextStrip=now.AddSeconds(2);
+                    var gameHandle=gameWindow;
+                    var sample=await Task.Run(()=>XpStrip.Read(gameHandle));
+                    if(Quitting) return;
+                    if(Settings.LiveXp && Session.Baseline==baseline && gameHandle==gameWindow)
+                        Session.Live.Accept(sample,baseline,now);
+                }
+                if(!Settings.TrackMaps && !Settings.LiveXp){UpdateSession();return;}
                 if(clientLog==null && now>=findAfter)
                 {
                     findAfter=now.AddSeconds(30);
@@ -59,9 +69,10 @@ namespace PobOverlay
                 }
                 if(clientLog==null) { UpdateSession(); return; }
                 var events=await Task.Run(()=>zoneLog.Read(clientLog));
-                if(Quitting || !Settings.TrackMaps) return;
-                Session.Tick(elapsed,true);
-                foreach(var line in events) Session.Enter(line);
+                if(Quitting || (!Settings.TrackMaps && !Settings.LiveXp)) return;
+                if(Settings.TrackMaps) Session.Tick(elapsed,true);
+                foreach(var line in events)
+                    if(Settings.TrackMaps || line.Contains("] : ")) Session.Enter(line);
                 UpdateSession();
             }
             catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) { clientLog=null; }
@@ -70,13 +81,16 @@ namespace PobOverlay
         internal void UpdateSession()
         {
             if(dock!=null && dock.ShowClock(Settings.TrackMaps && Session.InMap ? PlaySession.Clock(Session.Current) : null)) Arrange();
+            dock?.SetLevel(Session.LiveNow ? LevelCurve.Level(Session.Experience.Value) : State?["level"].Int??0);
+            dock?.Experience(Session.Experience,Session.Rate,Session.LiveNow);
             panel?.UpdateSession();
         }
     }
 
     partial class PanelWindow
     {
-        bool stashOpen,ruleEditor;
+        bool stashOpen,ruleEditor,sessionOpen;
+        TextBlock progressLabel;
         TextBlock liveClock,liveTotal,liveAverage,liveMaps,liveName,liveXp,liveDelta,liveHistory;
         string previousHistory;
         static TextBlock Meter(StackPanel host,string label,string color)
@@ -89,7 +103,45 @@ namespace PobOverlay
             p.Children.Add(value);host.Children.Add(p);
             return value;
         }
-        void DrawSession()
+        Button ProfileBar(string caption,bool open,Action toggle)
+        {
+            var mark=Ui.Text(open?"−":"+","Gold",16);
+            var button=Ui.Button("",()=>{
+                toggle();
+                open=!open;
+                mark.Text=open?"−":"+";
+            },true);
+            button.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+            button.Margin=new Thickness(0,1,0,4);
+            button.Padding=new Thickness(10,4,10,4);
+            button.MinHeight=32;
+            button.Res(Control.BackgroundProperty,"Filter");
+            var label=Ui.Text(caption,"Text",15);
+            label.FontFamily=Ui.Heading;
+            button.Content=Ui.Row(label,mark);
+            System.Windows.Automation.AutomationProperties.SetName(button,caption);
+            return button;
+        }
+
+        void SessionFold()
+        {
+            liveClock=null;
+            var host=new StackPanel();
+            var caption=Local("Sesión","Session");
+            var bar=ProfileBar(caption,sessionOpen,()=>{
+                sessionOpen=!sessionOpen;
+                host.Children.Clear();
+                liveClock=null;
+                if(sessionOpen) DrawSession(host);
+                app.UpdateSession();
+                app.Arrange();
+            });
+            body.Children.Add(bar);
+            body.Children.Add(host);
+            if(sessionOpen) DrawSession(host);
+        }
+
+        void DrawSession(StackPanel host)
         {
             var session=new StackPanel();
             liveName=Ui.Title("","Gold");liveName.VerticalAlignment=VerticalAlignment.Center;
@@ -110,19 +162,20 @@ namespace PobOverlay
             liveXp=Meter(xp,"XP/h","Good");
             foreach(StackPanel p in xp.Children) p.Width=216;
             session.Children.Add(xp);
-            session.Children.Add(Ui.Text(app.Settings.Source!="" ? Local("XP disponible con el personaje importado.","XP requires an imported character.") :
-                Local("XP entre importaciones separadas por al menos un minuto.","XP between imports at least one minute apart."),"Soft",12));
-            body.Children.Add(Ui.Card(session,10,12));
-            body.Children.Add(Ui.Title(Local("Últimos mapas","Recent maps"),"Gold"));
+            progressLabel=Ui.Text("","Soft",12);
+            session.Children.Add(progressLabel);
+            session.Margin=new Thickness(5,3,5,5);
+            host.Children.Add(session);
+            if(app.Settings.TrackMaps) { host.Children.Add(Ui.Rule(6));host.Children.Add(Ui.Title(Local("Últimos mapas","Recent maps"),"Gold")); }
             liveHistory=Ui.Text("","Text",14);liveHistory.LineHeight=25;
             previousHistory=null;
-            body.Children.Add(liveHistory);
+            if(app.Settings.TrackMaps) host.Children.Add(liveHistory);
             UpdateSession();
         }
         static string Local(string es,string en)=>Lang.English?en:es;
         internal void UpdateSession()
         {
-            if(liveClock==null || tab!="Sesión") return;
+            if(!sessionOpen || liveClock==null || tab!="Personaje") return;
             var s=app.Session;
             liveName.Text=!app.Settings.TrackMaps ? Local("Cronómetro desactivado","Timer disabled") :
                 !app.LogFound && s.Maps==0 ? Local("Esperando el registro del juego","Waiting for game log") :
@@ -131,8 +184,17 @@ namespace PobOverlay
             liveAverage.Text=PlaySession.Clock(s.Average);
             liveTotal.Text=PlaySession.Clock(s.Total);
             liveMaps.Text=s.Maps.ToString();
-            liveXp.Text=s.Hourly.HasValue ? s.Hourly.Value.ToString("N0") : "–";
-            liveDelta.Text=s.Hourly.HasValue ? s.Gain.ToString("+#,0;-#,0;0") : "–";
+            liveXp.Text=s.Rate.HasValue ? s.Rate.Value.ToString("N0") : "–";
+            liveDelta.Text=s.Rate.HasValue ? s.CurrentGain.ToString("+#,0;-#,0;0") : "–";
+            if (s.Experience is double xp && app.Settings.Source=="")
+            {
+                int level=LevelCurve.Level(xp);
+                string progress=(100*LevelCurve.Fraction(level,xp)).ToString("0.0")+"%";
+                string mode=s.LiveNow?Local("En vivo ≈","Live ≈"):Local("Última importación","Last import");
+                progressLabel.Text=mode+"  ·  "+progress+"  ·  "+(level>=100?"MAX":Local("Próximo nivel ","Next level ")+LevelCurve.Eta(xp,s.Rate));
+                if(!s.Rate.HasValue) progressLabel.Text+="\n"+Local("XP/h requiere un minuto entre lecturas.","XP/h needs a minute between readings.");
+            }
+            else progressLabel.Text=Local("XP disponible con el personaje importado.","XP requires an imported character.");
             string history=string.Join("\n",s.Recent.Select(m=>PlaySession.Clock(m.seconds)+"     "+m.name));
             if(history!=previousHistory)
             {
@@ -141,17 +203,18 @@ namespace PobOverlay
             }
         }
 
+        string stashDraft,stashName;
         void StashTools()
         {
             var box=new StackPanel();
-            var toggle=Ui.Button(Local("Buscar en el alijo","Stash search")+(stashOpen?"  −":"  +"),()=>{stashOpen=!stashOpen;Draw();},true);
-            toggle.HorizontalContentAlignment=HorizontalAlignment.Left;
+            var toggle=ProfileBar(Local("Buscar en el alijo","Stash search"),stashOpen,()=>{stashOpen=!stashOpen;Draw();});
             box.Children.Add(toggle);
             if(stashOpen)
             {
                 box.Children.Add(Ui.Rule(7));
                 box.Children.Add(Ui.Text(Local("Copiá un patrón y pegalo en la búsqueda del alijo.","Copy a pattern and paste it into stash search."),"Soft",12));
-                var query=Ui.Box(app.Settings.StashPattern);
+                var query=Ui.Box(stashDraft??app.Settings.StashPattern);
+                query.TextChanged+=(s,e)=>stashDraft=query.Text;
                 var note=Ui.Text("","Gold",12);
                 var choices=new WrapPanel();
                 void Add(string es,string en,string pattern)
@@ -171,6 +234,12 @@ namespace PobOverlay
                     if(app.State["summary"][resists[i]].Number<(app.State["resistCaps"][resists[i]].Number??75))
                         deficits.Add(new[]{"fire","cold","lightning","chaos"}[i]+" resistance");
                 if(deficits.Count>0) Add("Me faltan","Missing",string.Join("|",deficits));
+                int page=1;
+                foreach(var pattern in StashGroups.Build(GuideNext().Select(g=>g.Name)))
+                {
+                    Add("Guía "+page,"Guide "+page,pattern);
+                    page++;
+                }
                 box.Children.Add(choices);
                 var copy=Ui.Icon("\uE8C8",Local("Copiar y guardar patrón","Copy and save pattern"),()=>{
                     var value=query.Text.Trim();
@@ -183,14 +252,38 @@ namespace PobOverlay
                     }
                     catch(Exception) {note.Text=Local("No se pudo copiar o guardar","Could not copy or save");}
                 });
-                box.Children.Add(Ui.Row(query,copy));box.Children.Add(note);
+                box.Children.Add(Ui.Row(query,copy));
+                var library=app.Settings.StashLibrary;
+                var name=Ui.Box(stashName??"");
+                name.MaxLength=32;
+                name.TextChanged+=(s,e)=>stashName=name.Text;
+                box.Children.Add(Ui.Text(Local("Nombre del patrón","Pattern name"),"Soft",12));
+                var save=Ui.Icon("\uE74E",Local("Guardar patrón","Save pattern"),()=>{
+                    var key=name.Text.Trim();
+                    if(key=="" || query.Text.Trim()==""){note.Text=Local("Completá el nombre y el patrón","Enter a name and pattern");return;}
+                    library[key]=query.Text.Trim();app.Settings.Save();Draw();
+                });
+                box.Children.Add(Ui.Row(name,save));
+                box.Children.Add(note);
+                foreach(var pair in library.OrderBy(x=>x.Key))
+                {
+                    var use=Ui.Chip(pair.Key,false,()=>{name.Text=pair.Key;query.Text=pair.Value;});
+                    use.ToolTip=pair.Value;
+                    box.Children.Add(Ui.Row(use,Ui.Icon("\uE74D",Local("Eliminar patrón","Delete pattern"),()=>{
+                        library.Remove(pair.Key);app.Settings.Save();Draw();
+                    })));
+                }
             }
-            body.Children.Add(stashOpen ? Ui.Card(box,10,10) : (UIElement)box);
+            body.Children.Add(box);
         }
 
         void MapSettings()
         {
             var c=app.Settings;
+            body.Children.Add(Ui.Switch(Local("Leer barra de XP en vivo","Read live XP bar"),c.LiveXp,on=>{
+                c.LiveXp=on;app.Session.Live.Clear();c.Save();app.UpdateSession();Draw();
+            }));
+            body.Children.Add(Ui.Text(Local("Solo lee la franja de XP del juego en primer plano. No guarda imágenes. Si falla, usa la última importación.","Reads only the XP strip while the game is focused. No images saved. Falls back to the last import."),"Soft",12));
             body.Children.Add(Ui.Switch(Local("Cronómetro de mapas","Map timer"),c.TrackMaps,on=>{
                 c.TrackMaps=on;c.Save();app.UpdateSession();Draw();
             }));

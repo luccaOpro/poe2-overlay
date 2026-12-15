@@ -35,6 +35,7 @@ namespace PobOverlay
     {
         public string Text, Name, Title, Base, Rarity, Slot, League;
         public double Dps, Ehp, Score;
+        public string Quote;
         public string Price = "", Currency = "chaos", WeightKey;
     }
 
@@ -332,7 +333,14 @@ namespace PobOverlay
             string text;
             try { text = Clipboard.ContainsText() ? Clipboard.GetText() : null; }
             catch (System.Runtime.InteropServices.COMException) { return; }
-            if (text == null || text.Length > 20000 || !text.StartsWith("Item Class:", StringComparison.Ordinal)) return;
+            if (text == null || text.Length > 20000) return;
+            if(text.StartsWith("Clase de objeto:") || text.StartsWith("Clase de objetos:"))
+            {
+                var category=text.Split('\n')[0].Split(':').Last().Trim();
+                if(!MapRules.IsMap(category)) return;
+                text="Item Class: "+category+text.Substring(text.Split('\n')[0].Length);
+            }
+            if(!text.StartsWith("Item Class:",StringComparison.Ordinal)) return;
             Native.GetCursorPos(out var at);
             if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
             {
@@ -348,11 +356,12 @@ namespace PobOverlay
             var item = ItemText.Parse(text);
             if(Settings.MapAlerts && MapRules.IsMap(item.Class))
             {
-                compare.Waystone(at,text,MapRules.Review(text,Rules(),Lang.English));
+                compare.Waystone(at,text,MapRules.Review(text,Rules(),Lang.English,State));
                 return;
             }
             string price = Lang.English ? "Checking price…" : "Consultando precio…";
             compare.Copied(at,text,price);
+            string completedQuote=null;
             async Task Check()
             {
                 string lg = League;
@@ -367,7 +376,13 @@ namespace PobOverlay
                     price = Lang.English ? "Price lookup failed" : "No se pudo consultar el precio";
                     Log.Write("precio: "+e.Message);
                 }
-                if (id == compareId) compare.SetPrice(price);
+                if (id == compareId && lg==League)
+                {
+                    completedQuote=price;
+                    compare.SetPrice(price);
+                    var entry=History.LastOrDefault(x=>x.Text==text && x.League==lg);
+                    if(entry!=null){entry.Quote=price;StateChanged();}
+                }
             }
             string initialLeague = League;
             var checking = Check();
@@ -375,13 +390,13 @@ namespace PobOverlay
             {
                 if (State == null) await LoadBuild();
                 if (id != compareId || !compare.IsVisible) return;
-                if (League != initialLeague) checking = Check();
+                if (League != initialLeague) {completedQuote=null; checking = Check();}
                 int version = StateVersion;
                 var r = await Engine.Call("compare", CompareArgs(text));
                 if (id != compareId || version != StateVersion || !compare.IsVisible) return;
                 if (r["recognized"].True)
                 {
-                    Remember(text,r);
+                    Remember(text,r,completedQuote);
                     compare.Result(at,r,compact:Settings.CompactCompare,copiedText:text);
                     compare.SetPrice(price);
                 }
@@ -408,7 +423,7 @@ namespace PobOverlay
 
         void StateChanged()
         {
-            dock.SetLevel(State?["level"].Int ?? 0);
+            UpdateSession();
             panel.Changed();
         }
 
@@ -419,7 +434,7 @@ namespace PobOverlay
             StateVersion++;
         }
 
-        public void Remember(string text, Node r)
+        public void Remember(string text, Node r, string quote=null)
         {
             if (r["equippedIn"].Exists || r["results"].Count == 0) return;
             var best = r["results"].Select(x => new Compared
@@ -427,11 +442,12 @@ namespace PobOverlay
                 League = League, Text = text, Name = r["item"]["name"].Text, Title = r["item"]["title"].Text, Base = r["item"]["base"].Text, Rarity = r["item"]["rarity"].Text, Slot = x["slot"].Text,
                 Dps = x["dpsPct"].Number ?? 0, Ehp = x["ehpPct"].Number ?? 0, Score = x["score"].Number ?? 0,
             }).OrderByDescending(x => x.Score).First();
-            var old = History.FirstOrDefault(x => x.Text == text);
+            var old = History.FirstOrDefault(x => x.Text == text && x.League == League);
+            best.Quote=quote;
             best.WeightKey = Json.Write(Weights());
             best.Currency = old?.Currency ?? (string.IsNullOrEmpty(Settings.TradeCurrency) ? "chaos" : Settings.TradeCurrency);
             best.Price = old?.League == League ? old?.Price ?? "" : "";
-            History.RemoveAll(x => x.Text == text);
+            History.RemoveAll(x => x.Text == text && x.League == League);
             History.Add(best);
             if (History.Count > 50) History.RemoveAt(0);
             StateChanged();

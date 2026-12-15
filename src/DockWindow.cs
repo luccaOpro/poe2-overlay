@@ -17,6 +17,7 @@ namespace PobOverlay
                 (Page: "Guía", Icon: "\uE736"), (Page: "Precios", Icon: "\uE8EC"), (Page: "Sesión", Icon: "\uE916"), (Page: "Ajustes", Icon: "\uE713") };
         readonly StackPanel shortcuts = new StackPanel();
         readonly TextBlock nv = Ui.Text("Nv", "Soft", 11);
+        readonly Border meter=new Border { Height=3,Width=0,HorizontalAlignment=HorizontalAlignment.Left };
         readonly TextBlock clock = Ui.Text("", "Gold", 11);
         readonly TextBlock level = Ui.Text("–", "Text", 17, true);
         readonly Path mark = new Path { Data = Geometry.Parse("M7,2 L2,8 L7,14"), StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Width = 10, Height = 16, Stretch = Stretch.None, HorizontalAlignment = HorizontalAlignment.Center, RenderTransformOrigin = new Point(0.5, 0.5) };
@@ -54,6 +55,8 @@ namespace PobOverlay
             stack.Children.Add(mark);
             stack.Children.Add(nv);
             stack.Children.Add(level);
+            meter.Res(Border.BackgroundProperty,"Gold");
+            stack.Children.Add(new Border { Width=29, Height=3,Child=meter,Margin=new Thickness(0,2,0,1) }.Res(Border.BackgroundProperty,"Line"));
             clock.Visibility=Visibility.Collapsed;
             clock.TextAlignment=TextAlignment.Center;
             clock.TextWrapping=TextWrapping.NoWrap;
@@ -124,6 +127,15 @@ namespace PobOverlay
             ResizeDock();
         }
 
+        public void Experience(double? xp,double? rate,bool live)
+        {
+            if(!xp.HasValue) {meter.Width=0;level.ToolTip=null;return;}
+            int lv=LevelCurve.Level(xp.Value);
+            var fraction=LevelCurve.Fraction(lv,xp.Value);
+            meter.Width=29*fraction;
+            level.ToolTip=(live?"≈ ":"")+(100*fraction).ToString("0.0")+"%  ·  "+LevelCurve.Eta(xp.Value,rate);
+        }
+
         public bool ShowClock(string value)
         {
             var visible=value==null?Visibility.Collapsed:Visibility.Visible;
@@ -134,7 +146,7 @@ namespace PobOverlay
 
         void ResizeDock()
         {
-            WantedHeight = Ui.DockHeight + (clock.Visibility==Visibility.Visible ? 20 : 0) + (shortcuts.Children.Count - 2) * 30 + next.Children.Count * IconStep;
+            WantedHeight = Ui.DockHeight + 6 + (clock.Visibility==Visibility.Visible ? 20 : 0) + (shortcuts.Children.Count - 2) * 30 + next.Children.Count * IconStep;
             Height = WantedHeight;
         }
 

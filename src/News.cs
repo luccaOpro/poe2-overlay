@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.13.0";
+        public const string Version = "0.13.1";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -22,7 +22,7 @@ namespace PobOverlay
             how.Children.Add(Line("\uE721",en?"Ctrl+C compares equipment and checks asking prices. Similar matches may use wider ranges.":"Ctrl+C compara equipo y consulta ofertas. Las coincidencias aproximadas pueden tener rangos más amplios."));
             how.Children.Add(Line("\uE8EC",en?"One price per seller. The sample is drawn from the cheapest listings, not completed sales.":"Un precio por vendedor. La muestra usa las ofertas más económicas. No registra ventas cerradas."));
             how.Children.Add(Line("\uE707",en?"Copy a waystone to check marked modifiers. Edit your build rules in Settings.":"Copiá una piedra de mapa para ver alertas. Editá las reglas de tu build en Ajustes."));
-            how.Children.Add(Line("\uE916",en?"Session shows map times and XP between imports. Find stash searches in Profile.":"Sesión muestra tiempos de mapas y XP entre importaciones. Las búsquedas de alijo están en Perfil."));
+            how.Children.Add(Line("\uE916",en?"Expand Session in Profile for map times and XP. Optional live XP is in Settings.":"Desplegá Sesión en Perfil para ver tiempos de mapas y XP. Activá la lectura en vivo en Ajustes."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary("Entendido", done);

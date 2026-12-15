@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -58,22 +59,39 @@ namespace PobOverlay
 
             var types = Types;
             var _ = prices.Ensure(types);
+            var cache = new Dictionary<Price,UIElement>();
+            var card = new StackPanel();
+            var frame = Ui.Card(card, 6);
             fill = () =>
             {
-                list.Children.Clear(); foot.Children.Clear();
+                foot.Children.Clear();
                 var q = query.Trim();
                 var rows = prices.All(types).Where(p => q == "" || p.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).OrderByDescending(p => p.Ex).ToList();
                 if (rows.Count == 0)
                 {
+                    list.Children.Clear();
                     var error = prices.Error(types);
                     list.Children.Add(Ui.Text(prices.Loading(types) ? "Cargando…" : error ?? (q != "" ? "Nada con ese nombre." : "Sin precios para la liga " + app.League + "."), error != null && !prices.Loading(types) ? "Bad" : "Soft"));
                 }
                 else
                 {
-                    var card = new StackPanel();
-                    foreach (var p in rows.Take(MaxRows)) card.Children.Add(Row(p));
-                    if (rows.Count > MaxRows) card.Children.Add(Ui.Text("Seguí escribiendo para ver más.", "Soft", 12));
-                    list.Children.Add(Ui.Card(card, 6));
+                    var visible=rows.Take(MaxRows).ToArray();
+                    if(cache.Count>MaxRows*2)
+                        foreach(var p in cache.Keys.Except(visible).ToArray()) cache.Remove(p);
+                    int i=0;
+                    foreach(var p in visible)
+                    {
+                        if(!cache.TryGetValue(p,out var row)) cache[p]=row=Row(p);
+                        if(i>=card.Children.Count || card.Children[i]!=row)
+                        {
+                            if(card.Children.Contains(row)) card.Children.Remove(row);
+                            card.Children.Insert(i,row);
+                        }
+                        i++;
+                    }
+                    if(card.Children.Count>i) card.Children.RemoveRange(i,card.Children.Count-i);
+                    if(rows.Count>MaxRows) card.Children.Add(Ui.Text("Seguí escribiendo para ver más.", "Soft", 12));
+                    if(!list.Children.Contains(frame)){list.Children.Clear();list.Children.Add(frame);}
                 }
                 var at = prices.OldestAt(types, out var offline);
                 var age = at == null ? "" : DateTime.Now - at.Value < TimeSpan.FromMinutes(1) ? "recién" : "hace " + Ago(DateTime.Now - at.Value);

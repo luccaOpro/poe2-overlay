@@ -50,7 +50,7 @@ namespace PobOverlay
         static Node Request(string path,string payload=null)
         {
             var r=(HttpWebRequest)WebRequest.Create(Host+path);
-            r.UserAgent="PobOverlay/0.13.0 (contact: github.com/luccaOpro/poe2-overlay)";
+            r.UserAgent="PobOverlay/0.13.1 (contact: github.com/luccaOpro/poe2-overlay)";
             r.Accept="application/json"; r.AllowAutoRedirect=false;
             r.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
             r.Timeout=r.ReadWriteTimeout=6000;
@@ -120,6 +120,13 @@ namespace PobOverlay
                     if (target.ContainsKey(id)) partial=true;
                     target[id]=new { id, value=values };
                 }
+                var primary=details["defences"].Where(d=>new[]{"ar","ev","es","dps"}.Contains(d["id"].Text) && d["value"].Number>0)
+                    .OrderByDescending(d=>d["value"].Number).FirstOrDefault();
+                if(primary!=null)
+                {
+                    var min=Math.Floor(primary["value"].Number.Value*(broad?.75:.85));
+                    if(min>0) filters["equipment_filters"]=new {filters=new Dictionary<string,object>{{primary["id"].Text,new {min}}}};
+                }
                 int count=explicitMods.Count;
                 if (count==0 || (rarity=="Rare" && count<2)) return null;
                 int required=broad && rarity=="Rare" && count>=4 ? count-1 : count;
@@ -128,12 +135,49 @@ namespace PobOverlay
                 if (implicitMods.Count>0) groups.Add(new {type="and",filters=implicitMods.Values.ToArray()});
                 filters["misc_filters"]=new {filters=new {corrupted=new {option=details["item"]["corrupted"].True ? "true" : "false"}}};
                 label=(required<count ? L("Mín.","Min.") : broad ? L("Aprox.","Similar") : L("Afijos","Mods"))+" "+required+"/"+count+(partial ? L(" parcial"," partial") : "");
+                if(primary!=null) label+=" · "+primary["id"].Text.ToUpperInvariant()+" ≥ "+Math.Floor(primary["value"].Number.Value*(broad?.75:.85));
             }
             if(groups.Count==0) groups.Add(new {type="and",filters=new object[0]});
             return Json.Write(new { query=new { status=new {option="securable"},type=basis,stats=groups,filters }, sort=new {price="asc"} });
         }
 
-        internal static string Sample(Node result,string basis,string rarity,string label,Func<string,double?> rate=null)
+        internal static string Coverage(Node result,string body,string basis,string rarity)
+        {
+            if(result==null || body==null || rarity=="Normal") return "";
+            var group=Json.Read(body)["query"]["stats"].FirstOrDefault();
+            if(group==null || group["filters"].Count==0) return "";
+            int full=0,total=0,minimum=0;
+            int requested=group["filters"].Count;
+            int needed=group["type"].Text=="count" ? group["value"]["min"].Int : requested;
+            foreach(var row in result["result"])
+            {
+                var item=row["item"];
+                if(item["baseType"].Text!=basis || item["rarity"].Text!=rarity || !(row["listing"]["price"]["amount"].Number>0)) continue;
+                total++;
+                bool Match(Node filter)
+                {
+                    var id=filter["id"].Text;
+                    return item["explicitMods"].Any(mod=>{
+                        string hash=mod["hash"].Text;
+                        if(hash!=id && hash!="stat."+id) return false;
+                        var min=filter["value"]["min"].Number;
+                        var max=filter["value"]["max"].Number;
+                        if(!min.HasValue && !max.HasValue) return true;
+                        var numbers=Regex.Matches(mod["description"].Text,@"[-+]?\d+(?:\.\d+)?");
+                        return numbers.Count==1 && double.TryParse(numbers[0].Value,NumberStyles.Float,CultureInfo.InvariantCulture,out double value)
+                            && (!min.HasValue || value>=min) && (!max.HasValue || value<=max);
+                    });
+                }
+                int matched=group["filters"].Count(Match);
+                if(matched>=needed) minimum++;
+                if(matched==requested) full++;
+            }
+            if(total==0) return "";
+            string complete=L("Todos los afijos explícitos buscados","All requested explicit mods")+" "+full+"/"+total;
+            return "\n"+L("Anuncios verificados · ","Verified listings · ")+(needed<requested ? L("Mínimo ","Minimum ")+minimum+"/"+total+" · " : "")+complete;
+        }
+
+        internal static string Sample(Node result,string basis,string rarity,string label,Func<string,double?> rate=null,string body=null)
         {
             if (result == null) return L("Sin ofertas de compra inmediata","No instant buyout listings");
             var offers=result["result"].Where(x=>x["item"]["baseType"].Text==basis && x["item"]["rarity"].Text==rarity)
@@ -158,10 +202,10 @@ namespace PobOverlay
                 double median=(sorted[(n-1)/2]+sorted[n/2])/2;
                 string amount=n>=3 ? "≈ "+F(median)+" "+unit+"  ·  "+L("Desde ","From ")+F(sorted[0])+" "+unit :
                     F(sorted[0])+(sorted.Last()>sorted[0]?"–"+F(sorted.Last()):"")+" "+unit;
-                bool weak=n<4 || sorted.Last()>sorted.First()*3 || group.Any(x=>x.seller=="");
-                return amount+"  ·  "+n+L(n==1?" vendedor":" vendedores",n==1?" seller":" sellers")+(weak?L(" · baja confianza"," · low confidence"):"");
+                bool weak=label.Contains("partial") || label.Contains("parcial") || label.StartsWith("Min.") || label.StartsWith("Mín.") || n<4 || sorted.Last()>sorted.First()*3 || group.Any(x=>x.seller=="");
+                return amount+"  ·  "+n+L(n==1?" vendedor":" vendedores",n==1?" seller":" sellers")+(weak?L(" · baja confianza"," · low confidence"):L(" · confianza media"," · medium confidence"));
             }
-            return label+"  ·  "+string.Join("\n",values.GroupBy(x=>x.currency).Select(Format));
+            return label+"  ·  "+string.Join("\n",values.GroupBy(x=>x.currency).Select(Format))+Coverage(result,body,basis,rarity);
         }
 
         public static async Task<string> Check(string league,string basis,string rarity,Func<bool> valid,Node details=null,Func<string,double?> rate=null)
@@ -175,8 +219,8 @@ namespace PobOverlay
                 if(!valid()) return null;
                 if(Cache.TryGetValue(key,out var hit) && hit.until>DateTime.UtcNow)
                 {
-                    if(hit.broad) Query(basis,rarity,details,true,out label);
-                    return Sample(hit.rows,basis,rarity,label,rate);
+                    if(hit.broad) body=Query(basis,rarity,details,true,out label);
+                    return Sample(hit.rows,basis,rarity,label,rate,body);
                 }
                 if(pause>DateTime.UtcNow) return L("Mercado en pausa","Market cooldown")+" · "+Math.Ceiling((pause-DateTime.UtcNow).TotalSeconds)+" s";
                 bool expanded=false;
@@ -190,7 +234,7 @@ namespace PobOverlay
                     {
                         var wider=await Task.Run(()=>Request(path,relaxed));
                         if(!valid()) return null;
-                        if(wider["result"].Count>search["result"].Count) {search=wider;label=widerLabel;expanded=true;}
+                        if(wider["result"].Count>search["result"].Count) {body=relaxed;search=wider;label=widerLabel;expanded=true;}
                     }
                 }
                 Node rows=null;
@@ -206,14 +250,15 @@ namespace PobOverlay
                         var seller=x["listing"]["account"]["name"].Text;
                         if(!idsBySeller.ContainsKey(seller)) idsBySeller[seller]=idsBySeller.Count+1;
                         var p=x["listing"]["price"];
-                        return new {item=new {baseType=x["item"]["baseType"].Text,rarity=x["item"]["rarity"].Text},
+                        return new {item=new {baseType=x["item"]["baseType"].Text,rarity=x["item"]["rarity"].Text,
+                            explicitMods=x["item"]["explicitMods"].Select(m=>new {hash=m["hash"].Text,description=m["description"].Text}).ToArray()},
                             listing=new {account=new {name=seller==""?"":idsBySeller[seller].ToString()},price=new {amount=p["amount"].Number,currency=p["currency"].Text}}};
                     }).ToArray()}));
 
                 }
                 foreach(var old in Cache.Where(x=>x.Value.until<DateTime.UtcNow).Select(x=>x.Key).ToArray()) Cache.Remove(old);
                 Cache[key]=(DateTime.UtcNow.AddMinutes(5),rows,expanded);
-                return Sample(rows,basis,rarity,label,rate);
+                return Sample(rows,basis,rarity,label,rate,body);
             }
             catch(Exception e)
             {

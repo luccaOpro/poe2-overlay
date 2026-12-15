@@ -27,7 +27,7 @@ namespace PobOverlay
 
     partial class PanelWindow : Window
     {
-        static readonly string[] allTabs = { "Personaje", "Items", "Habilidades", "Tienda", "Guía", "Precios", "Comparados", "Sesión", "Ajustes" };
+        static readonly string[] allTabs = { "Personaje", "Items", "Habilidades", "Tienda", "Guía", "Precios", "Comparados", "Ajustes" };
         readonly TextBlock identityTitle = Ui.Text("Personaje", "Text", 14, true);
         readonly Button portrait;
         readonly Border face = new Border { Width = 33, Height = 33 };
@@ -150,7 +150,7 @@ namespace PobOverlay
         readonly AdviceView advice;
         HashSet<int> supportsOpen = new HashSet<int>();
         string tipSlot, tipKind;
-        public string ActivePage => tab;
+        public string ActivePage => tab == "Personaje" && sessionOpen ? "Sesión" : tab;
         string tab = "Personaje", openSlot;
         Dictionary<int, Node> damage;
         HashSet<int> picked;
@@ -338,7 +338,16 @@ namespace PobOverlay
             status.Visibility = string.IsNullOrWhiteSpace(status.Text) ? Visibility.Collapsed : Visibility.Visible;
         }
         public List<object> Weights() => trade.WeightArgs();
-        public void Select(string name) { if (news) NewsRead(); tab = name; scroll.ScrollToTop(); Draw(); app.Arrange(); }
+        public void Select(string name)
+        {
+            if (news) NewsRead();
+            // Keep saved sidebar shortcuts working after moving Session into Profile.
+            if (name == "Sesión") { sessionOpen = true; name = "Personaje"; }
+            tab = name;
+            scroll.ScrollToTop();
+            Draw();
+            app.Arrange();
+        }
 
         /// <summary>Abre el editor de búsqueda de la tienda para un item.</summary>
         public Task OpenTrade(string slot, string text)
@@ -520,12 +529,12 @@ namespace PobOverlay
             if (tab != "Precios") prices.Leave();
             if (tab == "Precios") { prices.Draw(body); return; }
             if (tab == "Ajustes") { DrawSettings(); return; }
-            if (tab == "Sesión") { DrawSession(); return; }
             if (tab == "Comparados") { DrawHistory(); return; }
             if (tab == "Guía") { guide.Draw(body); return; }
             var s = app.State;
             if (s == null)
             {
+                if (tab == "Personaje") SessionFold();
                 body.Children.Add(Ui.Text(app.Problem ?? "Cargando tu personaje…", "Soft"));
                 if (app.Problem != null) { Actions(("Reintentar", app.Reload)); body.Children.Add(ImportRow()); }
                 return;
@@ -622,6 +631,7 @@ namespace PobOverlay
             for (int i = 0; i < 4; i++) cells.Children.Add(ResistCell(resistNames[i], resistKeys[i], sum[resists[i]].Number, app.State["resistCaps"][resists[i]].Number ?? 75));
             overview.Children.Add(cells);
             body.Children.Add(Ui.Card(overview, 10, 14));
+            SessionFold();
             StashTools();
             if (Compact) return;
             DrawAct(s["act"]);
@@ -848,9 +858,9 @@ namespace PobOverlay
 
         void DrawHistory()
         {
-            if (app.History.Count == 0) { body.Children.Add(Ui.Text("Nada comparado. En el juego: mouse sobre un item y Ctrl+C.", "Soft")); return; }
+            if (!app.History.Any(x=>x.League==app.League)) { body.Children.Add(Ui.Text("Nada comparado. En el juego: mouse sobre un item y Ctrl+C.", "Soft")); return; }
             DrawPair();
-            foreach (var h in app.History.OrderByDescending(x => x.Score).ToList())
+            foreach (var h in app.History.Where(x=>x.League==app.League).OrderByDescending(x => x.Score).ToList())
             {
                 var p = new StackPanel();
                 var who = new StackPanel();
@@ -859,6 +869,7 @@ namespace PobOverlay
                 var score = Ui.Text(CompareWindow.Points(h.Score), Math.Round(h.Score) == 0 ? "Soft" : h.Score > 0 ? "Good" : "Bad", 20, true);
                 score.ToolTip = Lang.T("Puntaje para tu personaje, con los pesos de Tienda. 0 es igual que ahora.");
                 p.Children.Add(Ui.Row(Ui.Beside(Icons.Item(h.Title, h.Base, h.Rarity, 36), who), score));
+                if(!string.IsNullOrEmpty(h.Quote)) p.Children.Add(Ui.Text(h.Quote,"Gold",12));
                 p.Children.Add(Ui.Row(Ui.Text("Daño"), Delta(h.Dps)));
                 p.Children.Add(Ui.Row(Ui.Text("Vida efectiva"), Delta(h.Ehp)));
                 p.Children.Add(trade.OfferCost(h));

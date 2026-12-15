@@ -80,6 +80,35 @@ namespace PobOverlay
                 }
                 finally { File.Delete(file); }
             }
+            {
+                var levels=LevelCurve.Start;
+                Ok(Enumerable.Range(1,100).All(i=>LevelCurve.Level(levels[i])==i),"umbrales de nivel");
+                Ok(LevelCurve.Eta(levels[61],levels[62]-levels[61]).StartsWith("1 h"),"tiempo hasta subir");
+                var live=new LiveProgress();
+                var now=DateTime.UtcNow;
+                Ok(!live.Accept(.1,levels[20],now) && live.Accept(.101,levels[20],now),"dos lecturas estables");
+                Ok(!live.Accept(.9,levels[20],now) && !live.Accept(null,levels[20],now),"ignora saltos");
+                var session=new PlaySession();
+                session.Record("Test",levels[50],now);
+                session.Enter("[INFO] : Other (Ranger) is now level 51");
+                Ok(session.Baseline==levels[50],"ignora otro personaje");
+                session.Enter("[INFO] : Test (Ranger) is now level 51");
+                Ok(session.Baseline==levels[51] && session.Experience==levels[50],"avanza solo la referencia de lectura");
+                session.Record("Other",levels[10],now);
+                Ok(session.Baseline==levels[10],"reinicia al cambiar");
+                var marks=Enumerable.Repeat(100d,1536).ToArray();
+                var light=Enumerable.Range(0,1536).Select(i=>i<650?135d:30d).ToArray();
+                var warm=light.Select(x=>x>100?.3:0).ToArray();
+                Ok(!BarRead.Fraction(light,warm,marks).HasValue,"sin marcas");
+                for(int j=1;j<=19;j++) marks[(int)Math.Round(1536*(.5+(j-10)*.0503))]=20;
+                Ok(Math.Abs((BarRead.Fraction(light,warm,marks)??0)-.423)<.02,"barra simulada");
+                Ok(StashGroups.Build(new[]{"Fire","fire","Ice",new string('a',48)}).SequenceEqual(new[]{"fire|ice",new string('a',48)}),"agrupa sin cortar");
+                var state=Json.Read(Json.Write(new {summary=new {cold=44},resistCaps=new {cold=65}}));
+                Ok(MapRules.Review("a\nb\nc\nExtra damage as Cold",new[]{"","",""},true,state).Contains("44 / 65"),"resistencia según personaje");
+                var rows=Json.Read(Json.Write(new {result=new[]{14,2}.Select(n=>new {item=new {baseType="Ring",rarity="Magic",explicitMods=new[]{new {hash="stat.explicit.stat_1",description="+"+n+"% to Cold Resistance"}}},listing=new {price=new {amount=1}}}).ToArray()}));
+                var body=Json.Write(new {query=new {stats=new[]{new {filters=new[]{new {id="explicit.stat_1",value=new {min=10,max=15}}}}}}});
+                Ok(MarketQuote.Coverage(rows,body,"Ring","Magic").EndsWith("1/2"),"verifica valores");
+            }
             var dir = Path.Combine(Path.GetTempPath(), "pob-market-" + Guid.NewGuid().ToString("N"));
             var backups = dir + "-backups";
             string At(int i) => Path.Combine(dir, "TradeMarketSearch" + i + ".data");
