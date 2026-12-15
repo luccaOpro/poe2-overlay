@@ -25,13 +25,31 @@ namespace PobOverlay
             }
         }
 
+        static Brush Tab(bool active, bool light)
+        {
+            var shape = Geometry.Parse("M0,31 L8,6 Q10,1 14,1 L98,1 Q102,1 104,6 L112,31 Z");
+            var fill = Paint(active ? "marketbrowsertabactive" : "marketbrowsertabinactive").Clone();
+            fill.Viewbox = new Rect(.10,.10,.80,.86);
+            Brush face = light ? (active ? Brushes.White : Brushes.WhiteSmoke) : (Brush)fill;
+            var edge = new SolidColorBrush(ParseEdge(active, light));
+            var drawing = new GeometryDrawing(face, new Pen(edge, .8), shape);
+            var result = new DrawingBrush(drawing) { Stretch = Stretch.Fill };
+            result.Freeze();
+            return result;
+        }
+
+        static Color ParseEdge(bool active, bool light) => light ? Color.FromRgb(155,140,119) :
+            active ? Color.FromRgb(147,118,72) : Color.FromRgb(66,57,46);
+
         public static void Theme(ResourceDictionary r, bool light)
         {
+            r["Active"] = Tab(true, light);
+            r["Idle"] = Tab(false, light);
             r["Gold"] = new SolidColorBrush(light ? Color.FromRgb(104,69,23) : Color.FromRgb(224,196,137));
             r["Edge"] = new SolidColorBrush(light ? Color.FromRgb(112,94,69) : Color.FromRgb(141,114,69));
             foreach (var pair in new[] { "Metal:metalnormal", "MetalOver:metalhover", "MetalDown:metalpressed",
                 "Square:squarenormal", "SquareOver:squarehover", "SquareDown:squarepressed",
-                "Active:marketbrowsertabactive", "Idle:marketbrowsertabinactive", "Rail:marketbrowsermainsearchbotbg",
+                "Rail:marketbrowsermainsearchbotbg",
                 "Filter:marketbrowserfilterlongbg", "Band:marketbrowsersubtitlebg" })
             {
                 var parts = pair.Split(':');

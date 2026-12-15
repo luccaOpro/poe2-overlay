@@ -38,7 +38,84 @@ namespace PobOverlay
         readonly App app;
         readonly StackPanel body = new StackPanel { Margin = new Thickness(10, 9, 10, 9) };
         readonly Border actionRail = new Border();
-        readonly Grid nav = new Grid { Margin = new Thickness(10, 0, 10, 8) };
+        const double TabWidth = 112;
+        readonly StackPanel nav = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
+        readonly ScrollViewer strip = new ScrollViewer
+        {
+            Height = 31, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false,
+            CanContentScroll = false, ClipToBounds = true, Margin = new Thickness(4,0,4,0)
+        };
+        double offset, startOffset, startX;
+        bool tracking, sliding;
+        string lastTab;
+
+        void Pan(double x)
+        {
+            double viewport = strip.ViewportWidth > 0 ? strip.ViewportWidth : PanelWidth - 10;
+            offset = Math.Max(0, Math.Min(x, nav.Children.Count * TabWidth - viewport));
+            strip.ScrollToHorizontalOffset(offset);
+        }
+
+        void Reveal(int index)
+        {
+            double viewport = strip.ViewportWidth > 0 ? strip.ViewportWidth : PanelWidth - 10;
+            double left = index * TabWidth;
+            Pan(Math.Max(left + TabWidth - viewport, Math.Min(offset, left)));
+        }
+
+        FrameworkElement TabStrip()
+        {
+            strip.Content = nav;
+            strip.Res(Control.BackgroundProperty, "Bg");
+            strip.PreviewMouseWheel += (_, e) => { Pan(offset - e.Delta * TabWidth / 120); e.Handled = true; };
+            strip.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) return;
+                startX = e.GetPosition(strip).X;
+                startOffset = offset;
+                tracking = true;
+                sliding = false;
+            };
+            strip.PreviewMouseMove += (_, e) =>
+            {
+                if (!tracking || e.LeftButton != MouseButtonState.Pressed) return;
+                double delta = e.GetPosition(strip).X - startX;
+                if (!sliding)
+                {
+                    if (Math.Abs(delta) < SystemParameters.MinimumHorizontalDragDistance) return;
+                    // Take capture away from the button so a drag cannot also activate it.
+                    if (!strip.CaptureMouse()) return;
+                    sliding = true;
+                    strip.Cursor = Cursors.ScrollWE;
+                }
+                Pan(startOffset - delta);
+                e.Handled = true;
+            };
+            strip.PreviewMouseLeftButtonUp += (_, e) =>
+            {
+                tracking = false;
+                if (!sliding) return;
+                e.Handled = true;
+                strip.ReleaseMouseCapture();
+            };
+            strip.LostMouseCapture += (_, e) =>
+            {
+                if (e.OriginalSource != strip) return;
+                tracking = sliding = false;
+                strip.Cursor = null;
+            };
+            strip.AllowDrop = true;
+            strip.PreviewDragOver += (_, e) =>
+            {
+                if (!e.Data.GetDataPresent("PobOverlay.Tab")) return;
+                double x = e.GetPosition(strip).X;
+                if (x < 20) Pan(offset - 5);
+                else if (x > strip.ActualWidth - 20) Pan(offset + 5);
+            };
+            return strip;
+        }
+
         readonly TextBlock status = Ui.Text("", "Soft", 12);
         readonly Button reattach, refresh;
         readonly TextBlock refreshConnection = Ui.Text("", "Soft", 11, true);
@@ -147,9 +224,7 @@ namespace PobOverlay
             var foot = new Border { Child = status, Padding = new Thickness(14, 7, 14, 8), BorderThickness = new Thickness(0, 1, 0, 0) }.Res(Border.BorderBrushProperty, "Line");
             scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
             var all = new DockPanel();
-            nav.Margin = new Thickness(8, 0, 8, 0);
-            nav.Res(Panel.BackgroundProperty, "Bg");
-            var top = new Border { Child = new StackPanel { Children = { drag, nav } }, BorderThickness = new Thickness(0, 0, 0, 1) }.Res(Border.BackgroundProperty, "Filter").Res(Border.BorderBrushProperty, "Line");
+            var top = new Border { Child = new StackPanel { Children = { drag, TabStrip() } }, BorderThickness = new Thickness(0, 0, 0, 1) }.Res(Border.BackgroundProperty, "Filter").Res(Border.BorderBrushProperty, "Line");
             DockPanel.SetDock(top, Dock.Top);
             all.Children.Add(top);
             DockPanel.SetDock(foot, Dock.Bottom);
@@ -322,25 +397,30 @@ namespace PobOverlay
             face.Background = Art.Paint(cls.ToLowerInvariant());
             portrait.Content = face.Background == null ? (object)"\uE77B" : face;
             var shown = order.Where(x => tabs.Contains(x) && x != "Ajustes" && x != "Personaje").ToArray();
-            nav.ColumnDefinitions.Clear();
-            foreach (var key in shown) nav.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(key.Length + 3, GridUnitType.Star) });
             for (int i = 0; i < shown.Length; i++)
             {
                 var name = shown[i];
                 var b = Ui.Button(name == "Items" ? "Ítems" : name, () => Select(name), true);
-                b.Padding = new Thickness(1, 6, 1, 6);
-                b.Margin = new Thickness(1, 0, 1, 0);
-                b.MinHeight = 33;
-                b.BorderThickness = new Thickness(0,0,0,2);
+                b.Width = TabWidth;
+                b.Height = 28;
+                b.VerticalAlignment = VerticalAlignment.Bottom;
+                b.Padding = new Thickness(2,3,2,1);
+                b.BorderThickness = new Thickness(0);
                 b.FontFamily = Ui.Heading;
-                b.FontSize = 12;
-                b.ToolTip = name + " · Arrastrá para ordenar";
-                b.Res(Control.ForegroundProperty, "Soft");
+                b.FontSize = 12.5;
+                b.Template = Ui.Flat("Active", "Idle");
+                b.ToolTip = name + " · Arrastrá para desplazar · Mayús + arrastrar para ordenar";
+                b.Res(Control.ForegroundProperty, "Soft").Res(Control.BackgroundProperty, "Idle");
+                b.GotKeyboardFocus += (_, e) =>
+                {
+                    int index = nav.Children.IndexOf(b);
+                    if (index >= 0 && Mouse.LeftButton != MouseButtonState.Pressed) Reveal(index);
+                };
                 Point origin = default;
                 b.PreviewMouseLeftButtonDown += (_, e) => origin = e.GetPosition(nav);
                 b.PreviewMouseMove += (_, e) =>
                 {
-                    if (!b.IsMouseCaptured || e.LeftButton != MouseButtonState.Pressed) return;
+                    if (tracking || !b.IsMouseCaptured || e.LeftButton != MouseButtonState.Pressed) return;
                     var pos = e.GetPosition(nav);
                     if (Math.Abs(pos.X - origin.X) < 8) return;
                     b.ReleaseMouseCapture();
@@ -364,12 +444,15 @@ namespace PobOverlay
                 if (name == tab && !news)
                 {
                     b.FontWeight = FontWeights.SemiBold;
-                    b.BorderThickness = new Thickness(0, 0, 0, 2);
-                    b.Res(Control.ForegroundProperty, "Gold").Res(Control.BackgroundProperty, "Raised").Res(Control.BorderBrushProperty, "Gold");
+                    b.Height = 31;
+                    b.Res(Control.ForegroundProperty, "Gold").Res(Control.BackgroundProperty, "Active");
                 }
-                Grid.SetColumn(b, i);
                 nav.Children.Add(b);
             }
+            int current = Array.IndexOf(shown, tab);
+            if (lastTab != tab && current >= 0) Reveal(current);
+            else Pan(offset);
+            lastTab = tab;
             actionRail.Child = null;
             body.Children.Clear();
             UpdateConnection();
@@ -756,7 +839,7 @@ namespace PobOverlay
         void DrawSettings()
         {
             var c = app.Settings;
-            body.Children.Add(Ui.Button("Restablecer orden de pestañas", () => { c.TabOrder = ""; c.Save(); Draw(); }, true));
+            body.Children.Add(Ui.Button("Restablecer orden de pestañas", () => { c.TabOrder = ""; offset = 0; c.Save(); Draw(); }, true));
             var lootButton = Ui.Button("Filtro de loot  " + (lootOpen ? "−" : "+"), () => { lootOpen = !lootOpen; Draw(); }, true);
             lootButton.HorizontalAlignment = HorizontalAlignment.Left;
             body.Children.Add(lootButton);
