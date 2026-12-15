@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.12.0";
+        public const string Version = "0.12.2";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -18,9 +18,9 @@ namespace PobOverlay
 
             var how = new StackPanel();
             how.Children.Add(Ui.Title("Una nueva vista del mercado", "Gold"));
-            how.Children.Add(Line("\uE77B", "Abrí Personaje desde el retrato. Tienda y Ajustes están arriba, junto a Actualizar."));
+            how.Children.Add(Line("\uE77B", "Abrí Personaje desde el retrato. Tienda está en la fila de pestañas. Ajustes se abre desde el engranaje."));
             how.Children.Add(Line("\uE8AB", "Arrastrá las pestañas para ordenarlas. Podés restaurar el orden desde Ajustes."));
-            how.Children.Add(Line("\uE721", "Tienda separa la búsqueda, las mejoras y tus ofertas. En Biblioteca están las guardadas, los favoritos y el historial."));
+            how.Children.Add(Line("\uE721", "Guardar favorito agrega la búsqueda al Market del juego. El disquete guarda en Biblioteca. El globo abre la web y la flecha abre una ventana de comercio."));
             how.Children.Add(Line("\uE711", "La cruz oculta el panel. Para salir, usá Cerrar la app en Ajustes."));
             body.Children.Add(Ui.Card(how));
 

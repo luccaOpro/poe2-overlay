@@ -105,14 +105,16 @@ namespace PobOverlay
         public UIElement ItemCard(string quickBase)
         {
             var p = new StackPanel();
-            var left = new StackPanel { Orientation = Orientation.Horizontal };
-            var title = Ui.Text("Item específico", "Soft", 12);
+            var left = new DockPanel();
+            var title = Ui.Text("Base o único", "Soft", 13);
             title.VerticalAlignment = VerticalAlignment.Center;
             title.Margin = new Thickness(0, 0, 8, 0);
             left.Children.Add(title);
             var value = Ui.Text(Chosen?.Name ?? "Cualquiera", Chosen == null ? "Text" : Chosen.Unique ? "Unique" : "Text", 12.5, Chosen != null);
             var shown = Chosen == null ? value : Ui.Beside(Icons.Item(Chosen.Unique ? Chosen.Name : null, Chosen.Unique ? Chosen.BaseType : Chosen.Name, Chosen.Unique ? "UNIQUE" : "NORMAL", 24), value, 6);
             shown.VerticalAlignment = VerticalAlignment.Center;
+            shown.HorizontalAlignment = HorizontalAlignment.Right;
+            value.TextTrimming = TextTrimming.CharacterEllipsis;
             left.Children.Add(shown);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             var pick = Ui.Button(choosingItem ? "Cerrar" : Chosen == null ? "Elegir" : "Cambiar", () => { choosingItem = !choosingItem; adding = null; filter = ""; redraw(); });
@@ -136,7 +138,8 @@ namespace PobOverlay
                 p.Children.Add(chip);
             }
             if (choosingItem) p.Children.Add(ItemPicker());
-            return Ui.Card(p);
+            p.Margin = new Thickness(0,5,0,5);
+            return p;
         }
 
         async void LoadBases()

@@ -1,8 +1,8 @@
 # PoB Overlay
 
-**[Descargar 0.12.1 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.12.1/PobOverlay-0.12.1.zip)** · Versión de prueba. Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.12.2 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.12.2/PobOverlay-0.12.2.zip)** · Versión de prueba. Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
-El retrato abre Personaje y la bolsa abre Tienda. Elegí la pieza a la izquierda y la vista de Tienda en el selector derecho. Buscar abre la ventana de comercio. La estrella guarda en favoritos del juego y el disquete en la Biblioteca local. Arrastrá las pestañas para ordenarlas. La escoba restablece los filtros de equipo y el globo abre la web. Las búsquedas guardadas, los favoritos y los recientes están en Biblioteca. La cruz oculta el panel y podés cerrar la aplicación desde Ajustes.
+El retrato abre Personaje. Tienda está en la fila de pestañas. Elegí la pieza a la izquierda y la vista de Tienda en el selector derecho. Guardar favorito agrega la búsqueda al Market del juego. El disquete guarda en la Biblioteca local y la flecha abre la ventana de comercio. Arrastrá las pestañas para ordenarlas. La escoba restablece los filtros de equipo y el globo abre la web. Las búsquedas guardadas, los favoritos y los recientes están en Biblioteca. La cruz oculta el panel y podés cerrar la aplicación desde Ajustes.
 
 Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al instante cuánto cambia tu personaje.
 

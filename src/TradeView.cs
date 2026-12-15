@@ -182,7 +182,7 @@ namespace PobOverlay
         FrameworkElement SearchLine()
         {
             var modes = new[] { "Buscar", "Mejoras", "Ofertas", "Biblioteca" };
-            var selector = Ui.Menu(section, modes, i => { section = modes[i]; redraw(); });
+            var selector = Ui.Menu(section == "Buscar" ? "Filtros" : section, new[] { "Filtros", "Mejoras", "Ofertas", "Biblioteca" }, i => { section = modes[i]; redraw(); });
             selector.Width = 129;
             var line = new DockPanel { Margin = new Thickness(0,0,0,5) };
             DockPanel.SetDock(selector, Dock.Right);
@@ -278,48 +278,64 @@ namespace PobOverlay
             toggle.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             toggle.Res(Control.BackgroundProperty, "Band");
             toggle.Margin = new Thickness(0,2,0,6);
-            body.Children.Add(toggle);
-            if (!advanced)
-            {
-                var actions = Actions();
-                actions.Margin = new Thickness(0,6,0,0);
-                body.Children.Add(actions);
-                return;
-            }
             actionRail.Child = Actions();
-            var head = new StackPanel();
-            if (!string.IsNullOrEmpty(slot))
-            {
-                var modes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-                modes.Children.Add(Ui.Chip("Parecidos", mode == "similar", () => { if (data == null) { var _ = Load(slot, null); } else { mode = "similar"; redraw(); } }));
-                modes.Children.Add(Ui.Chip("Por pesos", mode == "upgrades", () => { mode = "upgrades"; redraw(); }));
-                modes.Children.Add(Ui.Chip("Item específico", mode == "specific", () => { mode = "specific"; redraw(); }));
-                head.Children.Add(modes);
-
-            }
-            body.Children.Add(Ui.Card(head));
+            var method = Ui.Menu(mode == "similar" ? "Parecidos" : mode == "specific" ? "Ítem específico" : "Por pesos",
+                new[] { "Parecidos", "Por pesos", "Ítem específico" }, i =>
+                {
+                    if (i == 0 && data == null) { var _ = Load(slot, null); return; }
+                    mode = i == 0 ? "similar" : i == 1 ? "upgrades" : "specific";
+                    redraw();
+                });
+            method.Width = 194;
+            var label = Ui.Text("Tipo de búsqueda", "Soft", 13);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            body.Children.Add(Ui.Row(label, method));
             if (string.IsNullOrEmpty(slot)) return;
 
             body.Children.Add(choices.ItemCard(mode == "similar" && data != null ? data["item"]["base"].Text : null));
 
+            if (!advanced)
+            {
+                var seller = Ui.Menu(statusNames[Math.Max(0, Array.IndexOf(statusIds, app.Settings.TradeStatus))],
+                    statusNames, i => { app.Settings.TradeStatus = statusIds[i]; redraw(); });
+                seller.Width = 194;
+                var sellerLabel = Ui.Text("Vendedor", "Soft", 13);
+                sellerLabel.VerticalAlignment = VerticalAlignment.Center;
+                body.Children.Add(Ui.Row(sellerLabel, seller));
+                var leagueLabel = Ui.Text("Liga", "Soft", 13);
+                leagueLabel.VerticalAlignment = VerticalAlignment.Center;
+                var leagueValue = Ui.Text(string.IsNullOrWhiteSpace(league) ? app.League : league, "Text", 13);
+                leagueValue.ToolTip = "Se cambia en Opciones avanzadas";
+                leagueValue.MaxWidth = 260;
+                var leagueLine = Ui.Row(leagueLabel, leagueValue);
+                leagueLine.Margin = new Thickness(0,6,0,9);
+                body.Children.Add(leagueLine);
+            }
+            body.Children.Add(toggle);
+            if (!advanced)
+            {
+                DrawRecent(body);
+                return;
+            }
+
             if (mode == "similar" && data != null)
             {
-                if (mods.Count > 0) body.Children.Add(Ui.Card(Rows("Propiedades", mods, true)));
-                if (defs.Count > 0) body.Children.Add(Ui.Card(Rows("Defensas", defs, false)));
+                if (mods.Count > 0) body.Children.Add(Rows("Propiedades", mods, true));
+                if (defs.Count > 0) body.Children.Add(Rows("Defensas", defs, false));
                 var f = new StackPanel();
                 f.Children.Add(Ui.Title("Rareza"));
                 f.Children.Add(Chips(rarityIds, rarityNames, () => rarity, v => rarity = v));
-                body.Children.Add(Ui.Card(f));
+                body.Children.Add(f);
             }
             else if (mode == "upgrades")
             {
-                body.Children.Add(Ui.Card(Improve()));
+                body.Children.Add(Improve());
                 if (runeSlots.Contains(slot))
                 {
                     var r = new StackPanel();
                     r.Children.Add(Ui.Title("Runas"));
                     r.Children.Add(Chips(new[] { "no", "yes" }, new[] { "No contarlas", "Contarlas" }, () => runes ? "yes" : "no", v => runes = v == "yes"));
-                    body.Children.Add(Ui.Card(r));
+                    body.Children.Add(r);
                 }
                 var req = GuideRequired();
                 if (req.Count > 0)
@@ -327,7 +343,7 @@ namespace PobOverlay
                     var g = new StackPanel();
                     g.Children.Add(Ui.Check("Exigir lo que pide la guía", requireGuide, v => requireGuide = v));
                     foreach (var m in req) { var t = Words.Rich(m["text"].Text, "Soft", 12); t.Margin = new Thickness(24, 1, 0, 0); g.Children.Add(t); }
-                    body.Children.Add(Ui.Card(g));
+                    body.Children.Add(g);
                 }
             }
 
@@ -385,7 +401,8 @@ namespace PobOverlay
             toggle.Margin = new Thickness(0,0,0,4);
             container.Children.Add(toggle);
             if (!folded.Contains(caption)) container.Children.Add(fields);
-            body.Children.Add(Ui.Card(container, 6, 6));
+            container.Margin = new Thickness(0,6,0,6);
+            body.Children.Add(container);
         }
 
         void DrawRecent(StackPanel body)
@@ -404,7 +421,7 @@ namespace PobOverlay
                         recent.Children.Add(entryPanel);
                     }
                 }
-                body.Children.Add(Ui.Card(recent));
+                body.Children.Add(recent);
             }
         }
 
@@ -507,6 +524,7 @@ namespace PobOverlay
         UIElement Improve()
         {
             var p = new StackPanel();
+            p.Margin = new Thickness(0, 8, 0, 8);
             p.Children.Add(Ui.Title("Prioridad de mejora"));
             if (stats == null)
             {

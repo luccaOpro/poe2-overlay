@@ -45,11 +45,11 @@ namespace PobOverlay
             var row = new Grid { Margin = new Thickness(10, 7, 10, 7) };
             var left = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var favorite = Ui.Primary(search == null ? "Guardar favorito" : "Buscar", search ?? save);
+            var favorite = Ui.Primary("Guardar favorito", save);
             favorite.Width = search == null ? 166 : 198;
             favorite.FontSize = search == null ? 12 : 14;
             favorite.HorizontalAlignment = HorizontalAlignment.Center;
-            favorite.ToolTip = search == null ? "Guardar en los favoritos del Market" : "Buscar en la ventana de comercio";
+            favorite.ToolTip = "Guardar la búsqueda en Favoritos del Market del juego";
             favorite.IsEnabled = enabled;
             row.Children.Add(favorite);
             row.Children.Add(left);
@@ -72,9 +72,9 @@ namespace PobOverlay
             }
             if (search != null)
             {
-                var star = Ui.Icon("\uE734", "Guardar en favoritos del Market", save);
-                star.IsEnabled = enabled;
-                left.Children.Add(star);
+                var window = Ui.Icon("\uE8A7", "Buscar en una ventana de comercio independiente", search);
+                window.IsEnabled = enabled;
+                left.Children.Add(window);
             }
             else left.Children.Add(Exit(app));
             foreach (var group in new[] { left, right })
