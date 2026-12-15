@@ -10,7 +10,7 @@ namespace PobOverlay
     class TradeChoices
     {
         public class Pick { public string Name, BaseType; public bool Unique; }
-        class Prop { public string Id, Text, Kind, Min = ""; }
+        class Prop { public string Id, Text, Kind, Min = "", Max = ""; }
 
         const int MaxProps = 5, MaxRows = 40;
 
@@ -74,6 +74,8 @@ namespace PobOverlay
                 var d = new Dictionary<string, object> { ["id"] = p.Id };
                 var n = TradeView.Num(p.Min);
                 if (n != null) d["min"] = n.Value;
+                var max = TradeView.Num(p.Max);
+                if (max != null) d["max"] = max.Value;
                 return d;
             }
             if (Of(required).Count > 0) a["required"] = Of(required).Select(Entry).ToList();
@@ -212,6 +214,22 @@ namespace PobOverlay
 
         // ---------------------------------------------------------------- Obligatorio / Prohibido
 
+        public void ClearProps()
+        {
+            Of(required).Clear();
+            Of(blocked).Clear();
+            adding = null;
+            filter = "";
+        }
+
+        public bool InvalidRange() => Of(required).Concat(Of(blocked)).Any(p =>
+        {
+            var min = TradeView.Num(p.Min);
+            var max = TradeView.Num(p.Max);
+            return (!string.IsNullOrWhiteSpace(p.Min) && (!min.HasValue || double.IsNaN(min.Value) || double.IsInfinity(min.Value))) ||
+                (!string.IsNullOrWhiteSpace(p.Max) && (!max.HasValue || double.IsNaN(max.Value) || double.IsInfinity(max.Value))) || min > max;
+        });
+
         public UIElement PropsCard(string title, bool must)
         {
             var list = Of(must ? required : blocked);
@@ -219,16 +237,21 @@ namespace PobOverlay
             var rivals = Of(must ? blocked : required);
             var p = new StackPanel();
             bool open = adding == key;
-            var add = Ui.Button(open ? "Cerrar" : "Agregar", () => { adding = open ? null : key; choosingItem = false; filter = ""; redraw(); });
+            var add = Ui.Button(open ? "Cerrar" : "+   Añadir modificador", () => { adding = open ? null : key; choosingItem = false; filter = ""; redraw(); });
             add.Padding = new Thickness(8, 2, 8, 3);
             add.IsEnabled = list.Count < MaxProps || open;
-            var head = Ui.Row(Ui.Title(title), add);
-            add.VerticalAlignment = VerticalAlignment.Center;
-            p.Children.Add(head);
+            var heading = Ui.Title(title, "Text");
+            heading.Padding = new Thickness(8, 7, 8, 7);
+            heading.Res(TextBlock.BackgroundProperty, "Band");
+            p.Children.Add(heading);
             foreach (var prop in list) p.Children.Add(PropRow(prop, list));
+            add.FontFamily = Ui.Heading;
+            add.MinHeight = 28;
+            add.Margin = new Thickness(0,3,0,5);
+            p.Children.Add(add);
             if (list.Count >= MaxProps) p.Children.Add(Ui.Text("Máximo " + MaxProps + ".", "Soft", 12));
             if (open) p.Children.Add(PropPicker(list, rivals));
-            return Ui.Card(p);
+            return p;
         }
 
         static string KindNote(string kind) => kind == "implicit" ? "implícito" : kind == "corrupted" ? "corrupto" : kind == "pseudo" ? "total" : "";
@@ -240,6 +263,7 @@ namespace PobOverlay
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var text = Label(prop);
+            text.Margin = new Thickness(7,0,0,0);
             text.VerticalAlignment = VerticalAlignment.Center;
             g.Children.Add(text);
             var min = Ui.Box(prop.Min, 52, 12.5);
@@ -247,12 +271,22 @@ namespace PobOverlay
             min.Margin = new Thickness(8, 0, 0, 0);
             min.ToolTip = "Mínimo";
             min.TextChanged += (s, e) => prop.Min = min.Text;
-            Grid.SetColumn(min, 1);
-            g.Children.Add(min);
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var lower = Ui.Limit(min, "Mín.");
+            Grid.SetColumn(lower, 2);
+            g.Children.Add(lower);
+            var max = Ui.Box(prop.Max, 52, 12.5);
+            max.Margin = new Thickness(3,0,0,0);
+            max.ToolTip = "Máximo";
+            max.TextChanged += (s,e) => prop.Max = max.Text;
+            var upper = Ui.Limit(max, "Máx.");
+            Grid.SetColumn(upper, 3);
+            g.Children.Add(upper);
+            g.Res(Grid.BackgroundProperty, "Filter");
             var x = Ui.Button("×", () => { list.Remove(prop); redraw(); }, true);
             x.Padding = new Thickness(7, 1, 7, 2);
             x.ToolTip = "Quitar";
-            Grid.SetColumn(x, 2);
+            Grid.SetColumn(x, 1);
             g.Children.Add(x);
             return g;
         }

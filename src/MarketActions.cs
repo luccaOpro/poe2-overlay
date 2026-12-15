@@ -40,15 +40,16 @@ namespace PobOverlay
             return button;
         }
 
-        public static FrameworkElement Row(App app, Action save, Action web, bool enabled, Action keep = null, Action reset = null)
+        public static FrameworkElement Row(App app, Action save, Action web, bool enabled, Action keep = null, Action reset = null, Action search = null)
         {
             var row = new Grid { Margin = new Thickness(10, 7, 10, 7) };
             var left = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var favorite = Ui.Primary("Guardar favorito", save);
-            favorite.Width = 166;
+            var favorite = Ui.Primary(search == null ? "Guardar favorito" : "Buscar", search ?? save);
+            favorite.Width = search == null ? 166 : 198;
+            favorite.FontSize = search == null ? 12 : 14;
             favorite.HorizontalAlignment = HorizontalAlignment.Center;
-            favorite.ToolTip = "Guardar la búsqueda en los favoritos del Market del juego";
+            favorite.ToolTip = search == null ? "Guardar en los favoritos del Market" : "Buscar en la ventana de comercio";
             favorite.IsEnabled = enabled;
             row.Children.Add(favorite);
             row.Children.Add(left);
@@ -58,7 +59,7 @@ namespace PobOverlay
             globe.IsEnabled = enabled;
             if (reset != null)
             {
-                var broom = Ui.Icon("\uE75C", "Restablecer filtros del equipo y nivel. Conserva presupuesto y vendedor", reset);
+                var broom = Ui.Icon("\uE75C", "Limpiar modificadores y restablecer filtros de equipo. Conserva presupuesto y vendedor", reset);
                 Art.Key(broom, "fouriconclear");
                 right.Children.Add(broom);
             }
@@ -69,7 +70,13 @@ namespace PobOverlay
                 local.IsEnabled = enabled;
                 left.Children.Add(local);
             }
-            left.Children.Add(Exit(app));
+            if (search != null)
+            {
+                var star = Ui.Icon("\uE734", "Guardar en favoritos del Market", save);
+                star.IsEnabled = enabled;
+                left.Children.Add(star);
+            }
+            else left.Children.Add(Exit(app));
             foreach (var group in new[] { left, right })
                 foreach (Button b in group.Children)
                 {

@@ -66,7 +66,7 @@ namespace PobOverlay
         /// <summary>Filtros de un item copiado o del que está puesto en el lugar.</summary>
         public async Task Load(string slot, string text, bool refresh = false)
         {
-            if (!refresh) section = "Buscar";
+            if (!refresh) { section = "Buscar"; advanced = true; }
             this.slot = slot; this.text = text; guide = null;
             error = null; loading = true; seenState = app.StateVersion;
             if (!refresh) { StopRank(); expanded = false; data = null; choices.SetSlot(slot); choices.Chosen = null; }
@@ -87,7 +87,7 @@ namespace PobOverlay
         /// <summary>Filtros que arma la guía para un lugar. Con mejoras, la pestaña arranca en esa búsqueda.</summary>
         public async Task LoadGuide(Dictionary<string, object> g, bool upgrades)
         {
-            section = "Buscar";
+            section = "Buscar"; advanced = true;
             slot = (string)g["slot"]; text = null;
             choices.SetSlot(slot); choices.Chosen = null;
             guide = new Dictionary<string, object> { ["slot"] = g["slot"], ["base"] = g["base"], ["unique"] = g["unique"] };
@@ -125,7 +125,7 @@ namespace PobOverlay
         /// <summary>Solo para las capturas de desarrollo.</summary>
         public async Task Sample(string mode, string open)
         {
-            this.mode = mode;
+            this.mode = mode; advanced = true;
             await choices.Sample(open);
             redraw();
         }
@@ -177,23 +177,72 @@ namespace PobOverlay
 
         bool recentOpen;
         string section = "Buscar";
+        bool advanced;
+
+        FrameworkElement SearchLine()
+        {
+            var modes = new[] { "Buscar", "Mejoras", "Ofertas", "Biblioteca" };
+            var selector = Ui.Menu(section, modes, i => { section = modes[i]; redraw(); });
+            selector.Width = 129;
+            var line = new DockPanel { Margin = new Thickness(0,0,0,5) };
+            DockPanel.SetDock(selector, Dock.Right);
+            line.Children.Add(selector);
+            if (section == "Buscar")
+            {
+                var slots = mainSlots.Concat(app.State["items"].Select(i => i["slot"].Text)
+                    .Where(x => x != "" && !x.StartsWith("Jewel"))).Distinct().ToArray();
+                var field = Ui.Menu(Names.Slot(slot), slots.Select(Names.Slot).ToArray(), i => { if (slots[i] != slot || data != null) OpenSlot(slots[i]); });
+                var glass = Ui.Text("\uE721","Soft",12);
+                glass.FontFamily = new FontFamily("Segoe MDL2 Assets");
+                var caption = Ui.Text(Names.Slot(slot), "Text", 16);
+                caption.FontStyle = FontStyles.Italic;
+                field.Content = Ui.Beside(glass, caption, 10);
+                field.Margin = new Thickness(0,0,6,0);
+                field.Res(Control.BackgroundProperty,"Bg");
+                line.Children.Add(field);
+            }
+            else line.Children.Add(Ui.Title("Tienda"));
+            return line;
+        }
+
+        FrameworkElement BudgetLine()
+        {
+            var settings = app.Settings;
+            var amount = Ui.Box(settings.TradePriceMax, 66, 14);
+            amount.ToolTip = "Presupuesto máximo";
+            amount.TextAlignment = TextAlignment.Center;
+            amount.TextChanged += (_, e) => settings.TradePriceMax = amount.Text;
+            var currency = Ui.Menu(currencyNames[Math.Max(0, Array.IndexOf(currencyIds, settings.TradeCurrency))],
+                currencyNames, i => { settings.TradeCurrency = currencyIds[i]; redraw(); });
+            currency.Width = 145;
+            var line = new DockPanel { Margin = new Thickness(0,0,0,6) }.Res(Panel.BackgroundProperty, "Filter");
+            foreach (var child in new FrameworkElement[] { amount, currency })
+            {
+                DockPanel.SetDock(child, Dock.Right);
+                line.Children.Add(child);
+            }
+            var label = Ui.Title("Presupuesto máximo", "Text");
+            label.Margin = new Thickness(6,0,0,0);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            line.Children.Add(label);
+            return line;
+        }
         readonly HashSet<string> folded = new HashSet<string>();
 
         public void Draw(StackPanel body, Border actionRail)
         {
-            var sections = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0,0,0,6) };
-            foreach (var label in new[] { "Buscar", "Mejoras", "Ofertas", "Biblioteca" })
+            if (string.IsNullOrEmpty(slot) && data == null && !loading)
             {
-                var key = Ui.Chip(label, section == label, () => { section = label; redraw(); });
-                key.Padding = new Thickness(2,5,2,5);
-                sections.Children.Add(key);
+                slot = mainSlots.FirstOrDefault(x => app.State["items"].Any(i => i["slot"].Text == x)) ?? mainSlots[0];
+                choices.SetSlot(slot);
+                ResetFilters();
             }
-            body.Children.Add(sections);
+            body.Children.Add(SearchLine());
             if (section == "Biblioteca")
             {
                 body.Children.Add(saved.Draw());
                 DrawRecent(body);
-                body.Children.Add(MarketActions.Clear(app));
+                body.Children.Add(Ui.Row(MarketActions.Clear(app), MarketActions.Exit(app)));
                 return;
             }
             if (section == "Ofertas")
@@ -215,12 +264,30 @@ namespace PobOverlay
             }
             if (data != null)
             {
-                var home = Ui.Button("‹  Elegir otra pieza", () => { data = null; slot = text = null; guide = null; redraw(); }, true);
-                home.HorizontalAlignment = HorizontalAlignment.Left;
-                body.Children.Add(home);
+                var item = new StackPanel();
+                ItemHeader(item);
+                body.Children.Add(item);
             }
+            body.Children.Add(BudgetLine());
+            body.Children.Add(choices.PropsCard("Modificadores", true));
+            var toggle = Ui.Button("", () => { advanced = !advanced; redraw(); });
+            var textLabel = Ui.Title("Opciones avanzadas", "Text");
+            textLabel.Margin = new Thickness(0);
+            textLabel.VerticalAlignment = VerticalAlignment.Center;
+            toggle.Content = Ui.Row(textLabel, Ui.Text(advanced ? "−" : "+", "Gold", 15));
+            toggle.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            toggle.Res(Control.BackgroundProperty, "Band");
+            toggle.Margin = new Thickness(0,2,0,6);
+            body.Children.Add(toggle);
+            if (!advanced)
+            {
+                var actions = Actions();
+                actions.Margin = new Thickness(0,6,0,0);
+                body.Children.Add(actions);
+                return;
+            }
+            actionRail.Child = Actions();
             var head = new StackPanel();
-            if (data != null) ItemHeader(head); else SlotPicker(head);
             if (!string.IsNullOrEmpty(slot))
             {
                 var modes = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
@@ -264,7 +331,6 @@ namespace PobOverlay
                 }
             }
 
-            body.Children.Add(choices.PropsCard("Obligatorio", true));
             body.Children.Add(choices.PropsCard("Prohibido", false));
 
             var c = new StackPanel();
@@ -285,7 +351,6 @@ namespace PobOverlay
 
             var price = new WrapPanel();
             price.Children.Add(Field("Precio mín.", app.Settings.TradePriceMin, v => app.Settings.TradePriceMin = v));
-            price.Children.Add(Field("Precio máx.", app.Settings.TradePriceMax, v => app.Settings.TradePriceMax = v));
             p.Children.Add(price);
             var budgets = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
             budgets.Children.Add(Label("Tope rápido"));
@@ -296,8 +361,6 @@ namespace PobOverlay
             }
             budgets.Children.Add(Ui.Chip("Sin tope", string.IsNullOrEmpty(app.Settings.TradePriceMax), () => { app.Settings.TradePriceMax = ""; app.Settings.Save(); redraw(); }));
             p.Children.Add(budgets);
-            p.Children.Add(Label("Moneda"));
-            p.Children.Add(Chips(currencyIds, currencyNames, () => app.Settings.TradeCurrency, v => app.Settings.TradeCurrency = v));
             p.Children.Add(Label("Vendedor"));
             p.Children.Add(Chips(statusIds, statusNames, () => app.Settings.TradeStatus, v => app.Settings.TradeStatus = v));
             p.Children.Add(Label("Liga (vacío: " + app.League + ")"));
@@ -306,7 +369,6 @@ namespace PobOverlay
             lg.HorizontalAlignment = HorizontalAlignment.Left;
             p.Children.Add(lg);
             Fold(body, "Precio y vendedor", p);
-            actionRail.Child = Actions();
         }
 
         void Fold(StackPanel body, string caption, StackPanel fields)
@@ -368,17 +430,8 @@ namespace PobOverlay
         }
 
         /// <summary>Sin item: se elige el lugar y se buscan mejoras para el personaje.</summary>
-        void SlotPicker(StackPanel head)
-        {
-            head.Children.Add(Ui.Title("Lugar del equipo"));
-            var w = new WrapPanel();
-            var names = mainSlots.Concat(app.State["items"].Select(i => i["slot"].Text).Where(s => !mainSlots.Contains(s) && !s.StartsWith("Jewel")));
-            foreach (var s in names) { var name = s; w.Children.Add(Ui.Chip(Names.Slot(s), name == slot, () => OpenSlot(name))); }
-            head.Children.Add(w);
-        }
-
         FrameworkElement Actions() => MarketActions.Row(app, () => Search(TradeTarget.Favorites),
-            () => Search(TradeTarget.Browser), !searching && (mode != "specific" || choices.Chosen != null), () => Search(TradeTarget.Saved), () => { if (data != null) Show(data); else ResetFilters(); redraw(); });
+            () => Search(TradeTarget.Browser), !searching && (mode != "specific" || choices.Chosen != null), () => Search(TradeTarget.Saved), () => { choices.ClearProps(); if (data != null) Show(data); else ResetFilters(); redraw(); }, () => Search(TradeTarget.Window));
 
         /// <summary>Después de pasar búsquedas, el juego las lee al volver a entrar con el personaje.</summary>
         public static Button Reload(App app) => MarketActions.Exit(app);
@@ -699,6 +752,7 @@ namespace PobOverlay
         {
             var c = app.Settings;
             if (searching) return;
+            if (choices.InvalidRange()) { app.TradeStatus("Revisá los mínimos y máximos de los modificadores."); return; }
             var min = Num(c.TradePriceMin);
             var max = Num(c.TradePriceMax);
             if ((!string.IsNullOrWhiteSpace(c.TradePriceMin) && !min.HasValue) ||

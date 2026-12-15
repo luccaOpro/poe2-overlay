@@ -27,16 +27,16 @@ namespace PobOverlay
 
     partial class PanelWindow : Window
     {
-        static readonly string[] allTabs = { "Personaje", "Items", "Habilidades", "Comparados", "Tienda", "Guía", "Precios", "Ajustes" };
+        static readonly string[] allTabs = { "Personaje", "Comparados", "Items", "Habilidades", "Tienda", "Guía", "Precios", "Ajustes" };
         readonly TextBlock identityTitle = Ui.Text("Personaje", "Text", 14, true);
         readonly TextBlock identityDetail = Ui.Text("", "Gold", 12);
-        readonly Button portrait = Ui.Icon("\uE77B", "Personaje", () => { });
-        readonly Border face = new Border { Width = 37, Height = 37, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(2) };
+        readonly Button portrait;
+        readonly Border face = new Border { Width = 33, Height = 33 };
         string[] order => (app.Settings.TabOrder ?? "").Split('|').Concat(allTabs).Where(allTabs.Contains).Distinct().ToArray();
         string[] tabs => app.Settings.Prices ? allTabs : allTabs.Where(t => t != "Precios").ToArray();
         public const double PanelWidth = 460, PanelHeight = 660;
         readonly App app;
-        readonly StackPanel body = new StackPanel { Margin = new Thickness(14, 10, 14, 14) };
+        readonly StackPanel body = new StackPanel { Margin = new Thickness(10, 9, 10, 9) };
         readonly Border actionRail = new Border();
         readonly Grid nav = new Grid { Margin = new Thickness(10, 0, 10, 8) };
         readonly TextBlock status = Ui.Text("", "Soft", 12);
@@ -76,7 +76,8 @@ namespace PobOverlay
             IsVisibleChanged += (s, e) => { look.IsEnabled = IsVisible; if (IsVisible) app.LookAtPob(); };
             app.Prices.Changed += () => { if (tab == "Items" || tab == "Habilidades") Redraw(); };
 
-            var head = new DockPanel { Margin = new Thickness(14, 8, 8, 4) };
+            var head = new DockPanel { Margin = new Thickness(11, 0, 11, 5) };
+            var bar = new DockPanel { Margin = new Thickness(12, 5, 10, 3) };
             var close = Ui.Icon("\uE711", "Ocultar", app.HidePanel);
             close.Background = new RadialGradientBrush(Color.FromRgb(152,49,33), Color.FromRgb(62,12,9));
             close.Foreground = Brushes.Bisque;
@@ -84,41 +85,62 @@ namespace PobOverlay
             close.Width = close.Height = 28;
             close.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(close, Dock.Right);
-            head.Children.Add(close);
+            bar.Children.Add(close);
             reattach = Ui.Icon("\uE718", "Volver a pegar", app.Reattach);
             reattach.Visibility = Visibility.Collapsed;
             DockPanel.SetDock(reattach, Dock.Right);
-            head.Children.Add(reattach);
-            foreach (var item in new[] { Ui.Icon("\uE713", "Ajustes", () => Select("Ajustes")), Ui.Icon("\uE7BF", "Tienda", () => Select("Tienda")) })
-            {
-                DockPanel.SetDock(item, Dock.Right);
-                head.Children.Add(item);
-            }
-            DockPanel.SetDock(refresh = Ui.Icon("\uE72C", "Actualizar mi personaje", app.Import), Dock.Right);
+            bar.Children.Add(reattach);
+            var gear = Ui.Icon("\uE713", "Ajustes", () => Select("Ajustes"));
+            DockPanel.SetDock(gear, Dock.Right);
+            bar.Children.Add(gear);
+            refresh = Ui.Primary("Actualizar", app.Import);
+            refresh.Width = 112;
+            DockPanel.SetDock(refresh, Dock.Right);
             head.Children.Add(refresh);
+            var shop = Ui.Icon("\uE719", "Tienda", () => Select("Tienda"));
+            shop.FontSize = 18;
+            shop.Margin = new Thickness(0,0,6,0);
+            shop.Res(Control.ForegroundProperty,"Gold");
+            DockPanel.SetDock(shop, Dock.Right);
+            head.Children.Add(shop);
             refreshConnection.Margin = new Thickness(8, 0, 8, 0);
             refreshConnection.VerticalAlignment = VerticalAlignment.Center;
-            refreshConnection.MaxWidth = 93;
+            refreshConnection.MaxWidth = 175;
             refreshConnection.TextWrapping = TextWrapping.NoWrap;
             refreshConnection.TextTrimming = TextTrimming.CharacterEllipsis;
             DockPanel.SetDock(refreshConnection, Dock.Right);
-            head.Children.Add(refreshConnection);
-            portrait.Click += (_, e) => Select("Personaje");
-            portrait.Padding = new Thickness(3);
-            portrait.Background = Art.Paint("partyportraitframe");
+            bar.Children.Add(refreshConnection);
+            var brand = Ui.Text("PoB Overlay   0.12", "Gold", 14, true);
+            brand.VerticalAlignment = VerticalAlignment.Center;
+            brand.FontFamily = Ui.Heading;
+            bar.Children.Add(brand);
+            portrait = Ui.Icon("\uE77B", "Personaje", () => Select("Personaje"));
+            portrait.VerticalAlignment = VerticalAlignment.Center;
+            portrait.Padding = new Thickness(0);
+            portrait.BorderThickness = new Thickness(0);
+            portrait.Background = Brushes.Transparent;
             portrait.Margin = new Thickness(0, 0, 7, 0);
-            face.Res(Border.BorderBrushProperty, "Edge");
+
             head.Children.Add(portrait);
-            var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            foreach (var line in new[] { identityTitle, identityDetail })
+            var labels = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
+            foreach (var line in new[] { identityDetail, identityTitle })
             {
+                if (line == identityDetail)
+                {
+                    DockPanel.SetDock(line, Dock.Right);
+                    line.Padding = new Thickness(6,3,6,3);
+                    line.Res(TextBlock.BackgroundProperty, "Filter");
+                }
+                line.VerticalAlignment = VerticalAlignment.Center;
                 line.TextWrapping = TextWrapping.NoWrap;
                 line.TextTrimming = TextTrimming.CharacterEllipsis;
                 labels.Children.Add(line);
             }
-            identityTitle.FontFamily = new FontFamily("Georgia");
+            identityTitle.FontFamily = Ui.Reading;
+            identityTitle.FontSize = 16;
+            identityDetail.FontFamily = Ui.Heading;
             head.Children.Add(labels);
-            var drag = new Border { Child = head, Background = Brushes.Transparent };
+            var drag = new Border { Child = new StackPanel { Children = { bar, head } }, Background = Brushes.Transparent };
             drag.MouseLeftButtonDown += (s, e) =>
             {
                 if (e.ButtonState != MouseButtonState.Pressed || FindUp<Button>(e.OriginalSource as DependencyObject) != null) return;
@@ -128,8 +150,8 @@ namespace PobOverlay
             var foot = new Border { Child = status, Padding = new Thickness(14, 7, 14, 8), BorderThickness = new Thickness(0, 1, 0, 0) }.Res(Border.BorderBrushProperty, "Line");
             scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
             var all = new DockPanel();
-            nav.Margin = new Thickness(10, 2, 10, 0);
-            var top = new Border { Child = new StackPanel { Children = { drag, nav } }, BorderThickness = new Thickness(0, 0, 0, 1) }.Res(Border.BackgroundProperty, "Raised").Res(Border.BorderBrushProperty, "Line");
+            nav.Margin = new Thickness(4, 0, 4, 0);
+            var top = new Border { Child = new StackPanel { Children = { drag, nav } }, BorderThickness = new Thickness(0, 0, 0, 1) }.Res(Border.BackgroundProperty, "Filter").Res(Border.BorderBrushProperty, "Line");
             DockPanel.SetDock(top, Dock.Top);
             all.Children.Add(top);
             DockPanel.SetDock(foot, Dock.Bottom);
@@ -296,7 +318,8 @@ namespace PobOverlay
             var nameText = state?["name"].Text ?? "";
             var role = asc == "" || asc == "None" ? cls : asc;
             identityTitle.Text = string.IsNullOrWhiteSpace(nameText) ? (role == "" ? "Personaje" : role) : nameText;
-            identityDetail.Text = state == null ? "Path of Building" : (identityTitle.Text == role ? cls : role) + "  ·  Nv. " + state["level"].Int;
+            identityDetail.Text = state == null ? "" : "Nivel " + state["level"].Int;
+            portrait.ToolTip = role == "" ? "Personaje" : "Personaje · " + role;
             identityTitle.ToolTip = identityTitle.Text;
             face.Background = Art.Paint(cls.ToLowerInvariant());
             portrait.Content = face.Background == null ? (object)"\uE77B" : face;
@@ -308,10 +331,12 @@ namespace PobOverlay
                 var name = shown[i];
                 var b = Ui.Button(name == "Items" ? "Ítems" : name, () => Select(name), true);
                 b.Padding = new Thickness(3, 5, 3, 5);
-                b.Margin = new Thickness(2, 1, 2, 1);
-                b.MinHeight = 30;
+                b.Margin = new Thickness(1, 0, 1, 0);
+                b.MinHeight = 37;
+                b.FontFamily = Ui.Heading;
+                b.FontSize = 12;
                 b.ToolTip = name + " · Arrastrá para ordenar";
-                b.Res(Control.BackgroundProperty, "Idle");
+                b.Res(Control.BackgroundProperty, "Idle").Res(Control.ForegroundProperty, "Text");
                 Point origin = default;
                 b.PreviewMouseLeftButtonDown += (_, e) => origin = e.GetPosition(nav);
                 b.PreviewMouseMove += (_, e) =>

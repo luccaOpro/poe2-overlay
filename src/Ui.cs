@@ -29,6 +29,41 @@ namespace PobOverlay
             "#B42A31", "#2B5BC4", "#0E6F8C", "#0B7A62", "#B8501A", "#1F6FB0", "#7F6A00", "#A2379A", "#6E5A38", "#B03A32", "#2E7A2A", "#3B54B8", "#7E5C1E", "#2E7A2A", "#4F7418", "#8F5E00",
         };
 
+        public static readonly FontFamily Heading = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Cinzel");
+        public static readonly FontFamily Reading = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Fontin");
+
+        public static Button Menu(string value, string[] labels, Action<int> choose)
+        {
+            Button button = null;
+            button = Button("", () =>
+            {
+                var list = new StackPanel();
+                var popup = new Popup { PlacementTarget = button, Placement = PlacementMode.Bottom, StaysOpen = false,
+                    Child = Frame(new Border { Child = list, Padding = new Thickness(2), MinWidth = button.ActualWidth }.Res(Border.BackgroundProperty, "Raised")) };
+                for (int i = 0; i < labels.Length; i++)
+                {
+                    int index = i;
+                    var option = Button(labels[i], () => { popup.IsOpen = false; choose(index); });
+                    option.HorizontalContentAlignment = HorizontalAlignment.Left;
+                    option.FontFamily = Reading;
+                    list.Children.Add(option);
+                }
+                popup.IsOpen = true;
+            });
+            var label = Text(value, "Text", 13);
+            label.FontFamily = Heading;
+            label.TextWrapping = TextWrapping.NoWrap;
+            label.TextTrimming = TextTrimming.CharacterEllipsis;
+            var arrow = Text("▼", "Gold", 12);
+            arrow.FontFamily = Reading;
+            button.Content = Row(label, arrow);
+            button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            button.Padding = new Thickness(7, 2, 7, 2);
+            button.MinHeight = 31;
+            System.Windows.Automation.AutomationProperties.SetName(button, value);
+            return button;
+        }
+
         public const double DockWidth = 40, DockHeight = 154;
 
         const string xmlns = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
@@ -149,7 +184,7 @@ namespace PobOverlay
         public static TextBlock Title(string s, string color = "Soft")
         {
             var t = Text(s, color == "Soft" ? "Gold" : color, 13, true);
-            t.FontFamily = new FontFamily("Georgia");
+            t.FontFamily = Heading;
             t.Margin = new Thickness(0, 0, 0, 4);
             return t;
         }
@@ -174,7 +209,7 @@ namespace PobOverlay
         }
 
         /// <summary>La acción principal de una vista.</summary>
-        public static Button Primary(string label, Action click) { var b = Make(label, click, "Text", "Metal", false, "MetalOver"); b.BorderThickness = new Thickness(0); b.MinHeight = 31; b.FontFamily = new FontFamily("Georgia"); b.FontWeight = FontWeights.SemiBold; return b; }
+        public static Button Primary(string label, Action click) { var b = Make(label, click, "Text", "Metal", false, "MetalOver"); b.BorderThickness = new Thickness(0); b.MinHeight = 31; b.FontFamily = Heading; b.FontWeight = FontWeights.SemiBold; return b; }
 
         /// <summary>Opción que se prende y se apaga, dentro de un grupo.</summary>
         public static Button Chip(string label, bool on, Action click)
@@ -238,6 +273,28 @@ namespace PobOverlay
         }
 
         /// <summary>El campo con una lupa a la derecha mientras está vacío.</summary>
+        public static Grid Limit(TextBox box, string placeholder)
+        {
+            var grid = new Grid { Margin = new Thickness(3, 0, 0, 0) };
+            var hint = Text(placeholder, "Soft", 12);
+            hint.HorizontalAlignment = HorizontalAlignment.Center;
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            hint.IsHitTestVisible = false;
+            hint.Opacity = .74;
+            box.Margin = new Thickness(0);
+            box.TextAlignment = TextAlignment.Center;
+            box.Res(Control.BorderBrushProperty, "Line");
+            box.Res(Control.BackgroundProperty, "Bg");
+            box.MinHeight = 27;
+            void Update() => hint.Visibility = string.IsNullOrEmpty(box.Text) && !box.IsKeyboardFocused ? Visibility.Visible : Visibility.Collapsed;
+            box.TextChanged += (s,e) => Update();
+            box.IsKeyboardFocusedChanged += (s,e) => Update();
+            Update();
+            grid.Children.Add(box);
+            grid.Children.Add(hint);
+            return grid;
+        }
+
         public static UIElement Search(TextBox box)
         {
             var glass = Text("\uE721", "Soft", 12.5);
@@ -276,7 +333,7 @@ namespace PobOverlay
             w.ShowActivated = false;
             w.FontFamily = new FontFamily("Segoe UI");
             w.UseLayoutRounding = true;
-            TextOptions.SetTextFormattingMode(w, TextFormattingMode.Display);
+            TextOptions.SetTextFormattingMode(w, TextFormattingMode.Ideal);
         }
 
         public static Border Frame(UIElement child, CornerRadius? corners = null)
