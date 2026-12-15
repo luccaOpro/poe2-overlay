@@ -7,6 +7,8 @@ namespace PobOverlay
 {
     public class Settings
     {
+        public string Language { get; set; } = "es";
+        public bool Reenter { get; set; } = true;
         public string TabOrder { get; set; } = "";
         public string Theme { get; set; } = "dark";
         public int SyncMinutes { get; set; } = 10;
@@ -81,7 +83,7 @@ namespace PobOverlay
         {
             Directory.CreateDirectory(Folder);
             var tmp = File_ + ".tmp";
-            File.WriteAllText(tmp, Json.Write(new { TabOrder, Theme, Shortcuts, PanelKey, CompactCompare, CompactPanel, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, Prices, FilterBase, FilterBases, FilterUniques, FilterValuable, FilterMin, GuideFile, NewsSeen, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
+            File.WriteAllText(tmp, Json.Write(new { Language, Reenter, TabOrder, Theme, Shortcuts, PanelKey, CompactCompare, CompactPanel, Source, MainSkills, TradeLeague, PobFolder, PanelLeft, PanelTop, Opacity, DockSide, DockAt, FullDpsSkills, Acts, TradeWeights, Icons, Prices, FilterBase, FilterBases, FilterUniques, FilterValuable, FilterMin, GuideFile, NewsSeen, TradeStatus, TradeCurrency, TradePriceMin, TradePriceMax, TradePreset }));
             if (File.Exists(File_)) File.Replace(tmp, File_, null); else File.Move(tmp, File_);
         }
 

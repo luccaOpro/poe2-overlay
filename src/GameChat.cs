@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace PobOverlay
 {
     /// <summary>
-    /// La única vez que la app escribe en el juego: un clic del jugador en "Recargar market" manda un solo "/exit" al chat.
+    /// Recargar Market envía /exit una vez y permite confirmar la selección con Enter.
     /// No se llama desde ningún otro lado ni se repite.
     /// </summary>
     static class GameChat
@@ -42,6 +42,24 @@ namespace PobOverlay
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return Enter; }
         }
+
+        // One optional confirmation. Cancel on focus change or manual input.
+        public static async Task<bool> ConfirmSelection(IntPtr game)
+        {
+            var last = new LastInput { Size = (uint)Marshal.SizeOf(typeof(LastInput)) };
+            if (!GetLastInputInfo(ref last)) return false;
+            uint start = last.Tick;
+            for (int i = 0; i < 40; ++i)
+            {
+                await Task.Delay(100);
+                if (Native.GetForegroundWindow() != game || !GetLastInputInfo(ref last) || last.Tick != start) return false;
+            }
+            Send(Key(Enter, false), Key(Enter, true));
+            return true;
+        }
+
+        [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint Size, Tick; }
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput info);
 
         public static async Task Exit(IntPtr game)
         {

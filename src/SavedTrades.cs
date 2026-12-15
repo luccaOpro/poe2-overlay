@@ -55,7 +55,7 @@ namespace PobOverlay
                 try { Store(name, query, league); }
                 catch (Exception e) { app.TradeStatus("No se pudo guardar la búsqueda. " + e.Message); }
             });
-            button.ToolTip = "Guardar fuera del juego para usarla en otra sesión";
+            button.ToolTip = Lang.T("Guardar fuera del juego para usarla en otra sesión");
             return button;
         }
 
@@ -82,7 +82,7 @@ namespace PobOverlay
                             var now = MarketSaves.NameOf(file);
                             if ((string.IsNullOrEmpty(now) ? Path.GetFileName(file) : now) != title)
                             { redraw(); app.TradeStatus("Cambió la lista. Revisá el favorito."); return; }
-                            if (MessageBox.Show(Window.GetWindow(panel), "¿Borrar «" + title + "» del juego? Se guardará una copia.", "Favoritos", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                            if (MessageBox.Show(Window.GetWindow(panel), Lang.T("¿Borrar «") + title + Lang.T("» del juego? Se guardará una copia."), Lang.T("Favoritos"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                             MarketSaves.RemoveOne(MarketSaves.Folder, file, Path.Combine(Settings.Folder, "market-backups"), bytes);
                             redraw(); app.TradeStatus("Favorito quitado. Si abriste el market, usá Exit.");
                         }
@@ -103,7 +103,7 @@ namespace PobOverlay
                     restore.Children.Add(fav); restore.Children.Add(web); row.Children.Add(restore);
                     var remove = Ui.Button("Quitar", () =>
                     {
-                        if (MessageBox.Show(Window.GetWindow(panel), "¿Quitar esta búsqueda guardada?", "Búsquedas guardadas", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                        if (MessageBox.Show(Window.GetWindow(panel), Lang.T("¿Quitar esta búsqueda guardada?"), Lang.T("Búsquedas guardadas"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                         try { Persist(entries.Where(x => x != item).ToList()); redraw(); } catch (Exception e) { app.TradeStatus("No se pudo actualizar. " + e.Message); }
                     }, true);
                     remove.HorizontalAlignment = HorizontalAlignment.Left;

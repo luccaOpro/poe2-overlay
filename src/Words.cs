@@ -54,7 +54,7 @@ namespace PobOverlay
         {
             var t = new TextBlock { FontSize = size, TextWrapping = TextWrapping.Wrap };
             t.SetResourceReference(TextBlock.ForegroundProperty, baseKey);
-            foreach (var r in Runs(text, baseKey, numbers)) t.Inlines.Add(r);
+            foreach (var r in Runs(Lang.T(text), baseKey, numbers)) t.Inlines.Add(r);
             return t;
         }
     }

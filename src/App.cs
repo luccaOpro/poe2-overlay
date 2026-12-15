@@ -99,6 +99,7 @@ namespace PobOverlay
         {
             base.OnStartup(e);
             DispatcherUnhandledException += (s, x) => { Log.Write(x.Exception.ToString()); panel?.Status(x.Exception.Message); x.Handled = true; };
+            Lang.English = Settings.Language == "en";
             Ui.Apply(Settings.Theme, Settings.Opacity);
             Icons.On = Settings.Icons;
             compare = new CompareWindow();
@@ -122,6 +123,11 @@ namespace PobOverlay
             tray = new Forms.NotifyIcon { Text = "PoB Overlay", Icon = MakeIcon(), Visible = true, ContextMenuStrip = new Forms.ContextMenuStrip() };
             tray.ContextMenuStrip.Items.Add("Abrir panel", null, (s, x) => ShowPanel(true));
             tray.ContextMenuStrip.Items.Add("Cerrar", null, (s, x) => Quit());
+            tray.ContextMenuStrip.Opening += (_, e) =>
+            {
+                tray.ContextMenuStrip.Items[0].Text = Lang.T("Abrir panel");
+                tray.ContextMenuStrip.Items[1].Text = Lang.T("Cerrar");
+            };
             tray.MouseClick += (s, x) => { if (x.Button == Forms.MouseButtons.Left) ShowPanel(true); };
 
             reloadSoon.Tick += (s, x) => { reloadSoon.Stop(); if (!Importing && (Engine.Running || panel.IsVisible || Native.GameRunning())) Reload(); };
@@ -678,10 +684,22 @@ namespace PobOverlay
         }
 
         /// <summary>Un clic, un "/exit": al volver a entrar con el personaje, el juego lee los favoritos nuevos.</summary>
+        bool reloadingMarket;
         public async void ReloadMarket()
         {
-            try { await GameChat.Exit(gameWindow); if (ImportNext == NextStep.ReloadMarket) Note("", false); panel.Status("Entrá de nuevo con tu personaje."); }
+            if (reloadingMarket) return;
+            reloadingMarket = true;
+            try
+            {
+                var game = gameWindow;
+                await GameChat.Exit(game);
+                if (ImportNext == NextStep.ReloadMarket) Note("", false);
+                panel.Status("Entrá de nuevo con tu personaje.");
+                if (Settings.Reenter && await GameChat.ConfirmSelection(game))
+                    panel.Status("Enter enviado al juego.");
+            }
             catch (Exception e) { Log.Write("recargar: " + e.Message); panel.Status(e.Message); }
+            finally { reloadingMarket = false; }
         }
 
         /// <summary>Manda la búsqueda al market del juego (con nombre) o la abre en la web (sin nombre).</summary>

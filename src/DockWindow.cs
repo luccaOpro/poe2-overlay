@@ -57,7 +57,7 @@ namespace PobOverlay
             stack.Children.Add(next);
             frame = Ui.Frame(stack).Res(Border.BackgroundProperty, "Raised"); // más firme que el panel: es chica y siempre se ve
             frame.Cursor = Cursors.Hand;
-            frame.ToolTip = "Clic para abrir o cerrar. Mantené apretado para moverla.";
+            frame.ToolTip = Lang.T("Clic para abrir o cerrar. Mantené apretado para moverla.");
             Content = frame;
             frame.MouseLeftButtonDown += (s, e) =>
             {

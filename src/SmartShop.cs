@@ -116,12 +116,12 @@ namespace PobOverlay
             var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             row.Children.Add(Ui.Text("Precio   ", "Soft", 12));
             var input = Ui.Box(item.Price, 70);
-            input.ToolTip = "Precio de la oferta para el análisis de Tienda";
+            input.ToolTip = Lang.T("Precio de la oferta para el análisis de Tienda");
             input.TextChanged += (s, e) => item.Price = input.Text;
             row.Children.Add(input);
             var menu = new ContextMenu();
             var money = Ui.Button(item.Currency + " ▾", () => menu.IsOpen = true, true);
-            money.ToolTip = "Elegir moneda";
+            money.ToolTip = Lang.T("Elegir moneda");
             menu.PlacementTarget = money;
             foreach (var id in currencyIds.Skip(1))
             {

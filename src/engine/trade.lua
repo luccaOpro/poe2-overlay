@@ -405,6 +405,16 @@ end
 
 -- Mejoras para un lugar: el generador de PoB pesa cada propiedad según cuánto mejora a este personaje.
 function M.upgrades(build, slotName, p, revision)
+	if p.unweighted then
+		local item = wornAs(build.itemsTab, slotName, p.type)
+		if not item then
+			local base = M.baseList(build, slotName).bases[1]
+			if not base then error("No hay una base para este lugar.", 0) end
+			item = M.guideItem({ slot = slotName, base = base.name })
+		end
+		p.category = true
+		return M.search(item, slotName, p)
+	end
 	local query = weighted(build, slotName, p, revision)
 	if p.name then group(query, "type_filters").rarity = nil end
 	choices(query, p)

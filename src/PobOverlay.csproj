@@ -10,7 +10,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>PobOverlay</AssemblyName>
     <RootNamespace>PobOverlay</RootNamespace>
-    <Version>0.12.2</Version>
+    <Version>0.12.3</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -24,6 +24,7 @@
     <Resource Include="Fonts/*.ttf" />
     <EmbeddedResource Include="Fonts/OFL.txt" />
     <EmbeddedResource Include="Art/*.png" LogicalName="art.%(Filename).png" />
+    <EmbeddedResource Include="en.tsv" LogicalName="en.tsv" />
     <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
     <EmbeddedResource Include="icons.tsv" LogicalName="icons.tsv" />
     <None Include="engine\*.lua" CopyToOutputDirectory="PreserveNewest" LinkBase="engine" />

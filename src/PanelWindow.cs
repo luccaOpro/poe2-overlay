@@ -116,8 +116,9 @@ namespace PobOverlay
             return strip;
         }
 
-        readonly TextBlock status = Ui.Text("", "Soft", 12);
-        readonly Button reattach, refresh;
+        readonly TextBlock source = Ui.Text("", "Soft", 12);
+        readonly TextBlock status = Ui.Text("", "Gold", 12);
+        readonly Button reattach, refresh, closeButton, settingsButton, pobButton;
         readonly TextBlock refreshConnection = Ui.Text("", "Soft", 11, true);
         readonly Border importBar = new Border { Height = 3, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(1.5) }.Res(Border.BackgroundProperty, "Good");
         readonly DispatcherTimer look = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(3) };
@@ -155,11 +156,11 @@ namespace PobOverlay
 
             var head = new DockPanel { Margin = new Thickness(11, 0, 11, 5) };
             var bar = new DockPanel { Margin = new Thickness(12, 5, 10, 3) };
-            var close = Ui.Icon("\uE711", "Ocultar", app.HidePanel);
-            close.Background = new RadialGradientBrush(Color.FromRgb(152,49,33), Color.FromRgb(62,12,9));
-            close.Foreground = Brushes.Bisque;
-            close.Clip = new EllipseGeometry(new Point(14,14), 12, 12);
-            close.Width = close.Height = 28;
+            var close = closeButton = Ui.Icon("\uE711", "Ocultar", app.HidePanel);
+            close.Content = null;
+            close.Template = Ui.Flat("CloseHover", "CloseDown");
+            close.Res(Control.BackgroundProperty, "Close");
+            close.Width = close.Height = 29;
             close.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(close, Dock.Right);
             bar.Children.Add(close);
@@ -167,7 +168,7 @@ namespace PobOverlay
             reattach.Visibility = Visibility.Collapsed;
             DockPanel.SetDock(reattach, Dock.Right);
             bar.Children.Add(reattach);
-            var gear = Ui.Icon("\uE713", "Ajustes", () => Select("Ajustes"));
+            var gear = settingsButton = Ui.Icon("\uE713", "Ajustes", () => Select("Ajustes"));
             DockPanel.SetDock(gear, Dock.Right);
             bar.Children.Add(gear);
             refresh = Ui.Primary("Actualizar", app.Import);
@@ -181,7 +182,7 @@ namespace PobOverlay
             refreshConnection.TextTrimming = TextTrimming.CharacterEllipsis;
             DockPanel.SetDock(refreshConnection, Dock.Right);
             bar.Children.Add(refreshConnection);
-            var openPob = Ui.Icon("\uE8A7", "Abrir o mostrar Path of Building", app.OpenPob);
+            var openPob = pobButton = Ui.Icon("\uE8A7", "Abrir o mostrar Path of Building", app.OpenPob);
             DockPanel.SetDock(openPob, Dock.Right);
             bar.Children.Add(openPob);
             var brand = Ui.Text("PoB Overlay   0.12", "Gold", 14, true);
@@ -192,6 +193,7 @@ namespace PobOverlay
             portrait.VerticalAlignment = VerticalAlignment.Center;
             portrait.Padding = new Thickness(0);
             portrait.BorderThickness = new Thickness(0);
+            portrait.Template = Ui.Flat("Filter");
             portrait.Background = Brushes.Transparent;
             portrait.Margin = new Thickness(0, 0, 7, 0);
 
@@ -210,8 +212,9 @@ namespace PobOverlay
                 line.TextTrimming = TextTrimming.CharacterEllipsis;
                 labels.Children.Add(line);
             }
-            identityTitle.FontFamily = Ui.Reading;
-            identityTitle.FontSize = 16;
+            identityTitle.FontFamily = Ui.Heading;
+            identityTitle.FontWeight = FontWeights.Normal;
+            identityTitle.FontSize = 17;
             identityDetail.FontFamily = Ui.Heading;
             head.Children.Add(labels);
             var drag = new Border { Child = new StackPanel { Children = { bar, head } }, Background = Brushes.Transparent };
@@ -221,18 +224,22 @@ namespace PobOverlay
                 DragMove();
                 app.Detach(Left, Top);
             };
-            var foot = new Border { Child = status, Padding = new Thickness(14, 7, 14, 8), BorderThickness = new Thickness(0, 1, 0, 0) }.Res(Border.BorderBrushProperty, "Line");
+            source.FontSize = 10.5;
+            source.Margin = new Thickness(13,0,8,3);
+            source.TextTrimming = TextTrimming.CharacterEllipsis;
+            source.TextWrapping = TextWrapping.NoWrap;
+            status.Margin = new Thickness(12,2,12,5);
+            status.Visibility = Visibility.Collapsed;
             scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
             var all = new DockPanel();
-            var top = new Border { Child = new StackPanel { Children = { drag, TabStrip() } }, BorderThickness = new Thickness(0, 0, 0, 1) }.Res(Border.BackgroundProperty, "Filter").Res(Border.BorderBrushProperty, "Line");
+            var top = new Border { Child = new StackPanel { Children = { drag, source, TabStrip(), status } }, BorderThickness = new Thickness(0, 0, 0, 1) }.Res(Border.BackgroundProperty, "Filter").Res(Border.BorderBrushProperty, "Line");
             DockPanel.SetDock(top, Dock.Top);
             all.Children.Add(top);
-            DockPanel.SetDock(foot, Dock.Bottom);
-            all.Children.Add(foot);
+
             DockPanel.SetDock(actionRail, Dock.Bottom);
             all.Children.Add(actionRail);
             all.Children.Add(scroll);
-            Content = Ui.Frame(all, new CornerRadius(1)).Res(Border.BorderBrushProperty, "Edge");
+            Content = new Border { Child = all }.Res(Border.BackgroundProperty, "Bg");
             PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) app.HidePanel(); };
             Closing += (s, e) => { if (!app.Quitting) { e.Cancel = true; Hide(); } };
             // La ventana no toma el foco, salvo que el jugador haga clic en un campo de texto para escribir.
@@ -295,7 +302,23 @@ namespace PobOverlay
         public void ShowNews() { news = true; scroll.ScrollToTop(); Draw(); }
         void NewsRead() { news = false; if (HasNews) { app.Settings.NewsSeen = News.Version; app.Settings.Save(); } }
         public void Redraw() { if (IsVisible) Draw(); }
-        public void Status(string s) => status.Text = s;
+        void UpdateSource()
+        {
+            string note = app.SourceNote ?? "";
+            string prefix = identityTitle.Text + ", ";
+            if (note.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) note = note.Substring(prefix.Length);
+            source.Text = Lang.T(note);
+            source.ToolTip = app.SourceNote;
+        }
+
+        public void Status(string s)
+        {
+            UpdateSource();
+
+            source.Visibility = string.IsNullOrWhiteSpace(source.Text) ? Visibility.Collapsed : Visibility.Visible;
+            status.Text = s == app.SourceNote ? "" : Lang.T(s);
+            status.Visibility = string.IsNullOrWhiteSpace(status.Text) ? Visibility.Collapsed : Visibility.Visible;
+        }
         public List<object> Weights() => trade.WeightArgs();
         public void Select(string name) { if (news) NewsRead(); tab = name; scroll.ScrollToTop(); Draw(); app.Arrange(); }
 
@@ -372,16 +395,17 @@ namespace PobOverlay
             void Apply(TextBlock indicator)
             {
                 if (indicator == null) return;
-                indicator.Text = app.ConnectionLabel;
-                indicator.ToolTip = app.ConnectionTip;
+                indicator.Text = Lang.T(app.ConnectionLabel);
+                indicator.ToolTip = Lang.T(app.ConnectionTip);
                 indicator.Res(TextBlock.ForegroundProperty, app.ConnectionColor);
             }
             Apply(refreshConnection);
-            refresh.ToolTip = "Actualizar mi personaje · " + app.ConnectionLabel;
+            refresh.ToolTip = Lang.T("Actualizar mi personaje · " + app.ConnectionLabel);
         }
 
         void Draw()
         {
+            Lang.English = app.Settings.Language == "en";
             Icons.Scale = Dpi;
             if (!tabs.Contains(tab)) tab = "Personaje";
             nav.Children.Clear();
@@ -390,9 +414,13 @@ namespace PobOverlay
             var asc = state?["ascendancy"].Text ?? "";
             var nameText = state?["name"].Text ?? "";
             var role = asc == "" || asc == "None" ? cls : asc;
-            identityTitle.Text = string.IsNullOrWhiteSpace(nameText) ? (role == "" ? "Personaje" : role) : nameText;
-            identityDetail.Text = state == null ? "" : "Nivel " + state["level"].Int;
-            portrait.ToolTip = role == "" ? "Personaje" : "Personaje · " + role;
+            identityTitle.Text = string.IsNullOrWhiteSpace(nameText) ? (role == "" ? Lang.T("Personaje") : role) : nameText;
+            identityDetail.Text = state == null ? "" : Lang.T("Nivel") + " " + state["level"].Int;
+            closeButton.ToolTip = Lang.T("Ocultar");
+            settingsButton.ToolTip = Lang.T("Ajustes");
+            pobButton.ToolTip = Lang.T("Abrir o mostrar Path of Building");
+            reattach.ToolTip = Lang.T("Volver a pegar");
+            portrait.ToolTip = Lang.T(role == "" ? "Personaje" : "Personaje · ") + role;
             identityTitle.ToolTip = identityTitle.Text;
             face.Background = Art.Paint(cls.ToLowerInvariant());
             portrait.Content = face.Background == null ? (object)"\uE77B" : face;
@@ -409,7 +437,7 @@ namespace PobOverlay
                 b.FontFamily = Ui.Heading;
                 b.FontSize = 12.5;
                 b.Template = Ui.Flat("Active", "Idle");
-                b.ToolTip = name + " · Arrastrá para desplazar · Mayús + arrastrar para ordenar";
+                b.ToolTip = Lang.T(name + " · Arrastrá para desplazar · Mayús + arrastrar para ordenar");
                 b.Res(Control.ForegroundProperty, "Soft").Res(Control.BackgroundProperty, "Idle");
                 b.GotKeyboardFocus += (_, e) =>
                 {
@@ -439,7 +467,7 @@ namespace PobOverlay
                     app.Settings.Save();
                     Draw();
                 };
-                System.Windows.Automation.AutomationProperties.SetName(b, "Ir a " + name);
+                System.Windows.Automation.AutomationProperties.SetName(b, Lang.T("Ir a " + name));
                 System.Windows.Automation.AutomationProperties.SetHelpText(b, name == tab && !news ? "Pestaña actual" : "");
                 if (name == tab && !news)
                 {
@@ -453,10 +481,12 @@ namespace PobOverlay
             if (lastTab != tab && current >= 0) Reveal(current);
             else Pan(offset);
             lastTab = tab;
+            UpdateSource();
+            source.Visibility = string.IsNullOrWhiteSpace(source.Text) ? Visibility.Collapsed : Visibility.Visible;
             actionRail.Child = null;
             body.Children.Clear();
             UpdateConnection();
-            refresh.Content = app.Importing ? "Actualizando…" : "Actualizar";
+            refresh.Content = Lang.T(app.Importing ? "Actualizando…" : "Actualizar");
             refresh.IsEnabled = !app.Importing; refresh.Visibility = app.Settings.Source == "" ? Visibility.Visible : Visibility.Collapsed;
             if (news) { News.Draw(body, () => { NewsRead(); tab = "Personaje"; scroll.ScrollToTop(); Draw(); }); return; }
             DrawUpdate();
@@ -535,13 +565,13 @@ namespace PobOverlay
             {
                 var minutes = app.Settings.SyncMinutes;
                 var cadence = Ui.Text(minutes == 0 ? "Actualización manual" : "Actualización automática · " + minutes + " min", "Soft", 12);
-                cadence.ToolTip = "Se configura en Ajustes. Solo se ejecuta mientras jugás con el panel cerrado.";
+                cadence.ToolTip = Lang.T("Se configura en Ajustes. Solo se ejecuta mientras jugás con el panel cerrado.");
                 title.Children.Add(cadence);
             }
             var sum = s["summary"];
             var kind = DpsKind(sum);
             var main = s["skills"].FirstOrDefault(k => k["index"].Int == s["mainSkill"].Int);
-            if (!string.IsNullOrEmpty(app.SourceNote)) Under(title, Ui.Text(app.SourceNote, "Soft", 12));
+
             if (app.Settings.Source == "" && (app.Importing || app.ImportNote != "" || app.ImportNext == App.NextStep.Login || app.ImportNext == App.NextStep.Connect || app.ImportNext == App.NextStep.ReloadMarket)) title.Children.Add(ImportRow());
             if (title.Children.Count > 0) { title.Margin = new Thickness(4,0,4,8); body.Children.Add(title); }
             foreach (var w in s["warnings"]) { var t = Ui.Text(w.Text, "Bad", 12); t.Margin = new Thickness(0, 4, 0, 0); body.Children.Add(t); }
@@ -717,7 +747,7 @@ namespace PobOverlay
                 if (picked.Count == 0) picked.Add(s["mainSkill"].Int);
             }
             Actions(("Aplicar", () => app.ApplyFullDps(picked.OrderBy(x => x).ToList())), (damage == null ? "Calcular daño" : "Recalcular", LoadDamage));
-            ((Button)((WrapPanel)body.Children[body.Children.Count - 1]).Children[0]).ToolTip = "Suma el daño de las habilidades tildadas";
+            ((Button)((WrapPanel)body.Children[body.Children.Count - 1]).Children[0]).ToolTip = Lang.T("Suma el daño de las habilidades tildadas");
             if (DpsKind(s["summary"]) == "total" && FullDps.Count > 0)
             {
                 var p = new StackPanel();
@@ -797,7 +827,7 @@ namespace PobOverlay
                 who.Children.Add(Ui.Text(h.Name, Ui.Rarity(h.Rarity), 13.5, true));
                 who.Children.Add(Ui.Text(Names.Slot(h.Slot), "Soft", 12));
                 var score = Ui.Text(CompareWindow.Points(h.Score), Math.Round(h.Score) == 0 ? "Soft" : h.Score > 0 ? "Good" : "Bad", 20, true);
-                score.ToolTip = "Puntaje para tu personaje, con los pesos de Tienda. 0 es igual que ahora.";
+                score.ToolTip = Lang.T("Puntaje para tu personaje, con los pesos de Tienda. 0 es igual que ahora.");
                 p.Children.Add(Ui.Row(Ui.Beside(Icons.Item(h.Title, h.Base, h.Rarity, 36), who), score));
                 p.Children.Add(Ui.Row(Ui.Text("Daño"), Delta(h.Dps)));
                 p.Children.Add(Ui.Row(Ui.Text("Vida efectiva"), Delta(h.Ehp)));
@@ -839,7 +869,15 @@ namespace PobOverlay
         void DrawSettings()
         {
             var c = app.Settings;
+            var languages = new WrapPanel();
+            foreach (var code in new[] { "es", "en" })
+                languages.Children.Add(Ui.Chip(code == "es" ? "Español" : "English", c.Language == code, () =>
+                {
+                    c.Language = code; c.Save(); Lang.English = code == "en"; Draw();
+                }));
+            body.Children.Add(Ui.Row(Ui.Title("Idioma"), languages));
             body.Children.Add(Ui.Button("Restablecer orden de pestañas", () => { c.TabOrder = ""; offset = 0; c.Save(); Draw(); }, true));
+            body.Children.Add(Ui.Check("Volver a entrar con Enter tras /exit", c.Reenter, v => { c.Reenter = v; c.Save(); }));
             var lootButton = Ui.Button("Filtro de loot  " + (lootOpen ? "−" : "+"), () => { lootOpen = !lootOpen; Draw(); }, true);
             lootButton.HorizontalAlignment = HorizontalAlignment.Left;
             body.Children.Add(lootButton);

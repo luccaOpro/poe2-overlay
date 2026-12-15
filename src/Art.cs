@@ -43,6 +43,9 @@ namespace PobOverlay
 
         public static void Theme(ResourceDictionary r, bool light)
         {
+            r["Close"] = Paint("buttonclosenormal");
+            r["CloseHover"] = Paint("buttonclosehover");
+            r["CloseDown"] = Paint("buttonclosedown");
             r["Active"] = Tab(true, light);
             r["Idle"] = Tab(false, light);
             r["Gold"] = new SolidColorBrush(light ? Color.FromRgb(104,69,23) : Color.FromRgb(224,196,137));
@@ -50,7 +53,7 @@ namespace PobOverlay
             foreach (var pair in new[] { "Metal:metalnormal", "MetalOver:metalhover", "MetalDown:metalpressed",
                 "Square:squarenormal", "SquareOver:squarehover", "SquareDown:squarepressed",
                 "Rail:marketbrowsermainsearchbotbg",
-                "Filter:marketbrowserfilterlongbg", "Band:marketbrowsersubtitlebg" })
+                "Tray:marketbrowsermainsearchtopbg", "SearchField:marketbrowsermainsearchbar", "Filter:marketbrowserfilterlongbg", "Band:marketbrowsersubtitlebg" })
             {
                 var parts = pair.Split(':');
                 r[parts[0]] = light ? r[parts[0].EndsWith("Over") || parts[0].EndsWith("Down") ? "Line" : "Raised"] : Paint(parts[1]);
@@ -59,7 +62,7 @@ namespace PobOverlay
 
         public static void Key(Button button, string name)
         {
-            button.Content = new Image { Source = Paint(name).ImageSource, Width = 19, Height = 19, Stretch = Stretch.Uniform };
+            if (name != null) button.Content = new Image { Source = Paint(name).ImageSource, Width = 19, Height = 19, Stretch = Stretch.Uniform };
             button.Padding = new Thickness(5);
             button.BorderThickness = new Thickness(0);
             button.Res(Control.BackgroundProperty, "Square");

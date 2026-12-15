@@ -29,7 +29,7 @@ namespace PobOverlay
             "#B42A31", "#2B5BC4", "#0E6F8C", "#0B7A62", "#B8501A", "#1F6FB0", "#7F6A00", "#A2379A", "#6E5A38", "#B03A32", "#2E7A2A", "#3B54B8", "#7E5C1E", "#2E7A2A", "#4F7418", "#8F5E00",
         };
 
-        public static readonly FontFamily Heading = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Cinzel");
+        public static readonly FontFamily Heading = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#FrizQuadrataITC");
         public static readonly FontFamily Reading = new FontFamily(new Uri("pack://application:,,,/"), "./Fonts/#Fontin");
 
         public static Button Menu(string value, string[] labels, Action<int> choose)
@@ -60,7 +60,7 @@ namespace PobOverlay
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.Padding = new Thickness(7, 2, 7, 2);
             button.MinHeight = 31;
-            System.Windows.Automation.AutomationProperties.SetName(button, value);
+            System.Windows.Automation.AutomationProperties.SetName(button, Lang.T(value));
             return button;
         }
 
@@ -130,7 +130,7 @@ namespace PobOverlay
         public static T Res<T>(this T e, DependencyProperty p, string key) where T : FrameworkElement { e.SetResourceReference(p, key); return e; }
 
         public static TextBlock Text(string s, string color = "Text", double size = 12.5, bool bold = false) =>
-            new TextBlock { Text = s, FontSize = Math.Max(12, size), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap }.Res(TextBlock.ForegroundProperty, color);
+            new TextBlock { Text = Lang.T(s), FontSize = Math.Max(12, size), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap }.Res(TextBlock.ForegroundProperty, color);
 
         public static string Rarity(string r) => r == "MAGIC" ? "Magic" : r == "RARE" ? "Rare" : r == "UNIQUE" || r == "RELIC" ? "Unique" : "Normal";
 
@@ -203,8 +203,9 @@ namespace PobOverlay
             b.MinWidth = b.MinHeight = 28;
             b.Padding = new Thickness(4);
             b.HorizontalContentAlignment = HorizontalAlignment.Center;
-            b.ToolTip = tip;
-            System.Windows.Automation.AutomationProperties.SetName(b, tip);
+            Art.Key(b, null);
+            b.ToolTip = Lang.T(tip);
+            System.Windows.Automation.AutomationProperties.SetName(b, Lang.T(tip));
             return b;
         }
 
@@ -223,7 +224,7 @@ namespace PobOverlay
 
         static Button Make(string label, Action click, string fore, string back, bool quiet, string hover)
         {
-            var b = new Button { HorizontalContentAlignment = HorizontalAlignment.Center, Content = label, FontSize = 12.5, Padding = new Thickness(10, 5, 10, 5), Cursor = Cursors.Hand, Template = Flat(hover), BorderThickness = new Thickness(1), FocusVisualStyle = null };
+            var b = new Button { HorizontalContentAlignment = HorizontalAlignment.Center, Content = Lang.T(label), FontSize = 12.5, Padding = new Thickness(10, 5, 10, 5), Cursor = Cursors.Hand, Template = Flat(hover), BorderThickness = new Thickness(1), FocusVisualStyle = null };
             b.Res(Control.ForegroundProperty, fore);
             if (quiet) b.Background = Brushes.Transparent; else b.Res(Control.BackgroundProperty, back);
             if (quiet) b.BorderBrush = Brushes.Transparent; else b.Res(Control.BorderBrushProperty, "Line");
@@ -310,12 +311,16 @@ namespace PobOverlay
             box.Margin = new Thickness(0);
             g.Children.Add(box);
             g.Children.Add(glass);
-            return g;
+            box.Res(Control.BackgroundProperty, "SearchField");
+            box.Padding = new Thickness(12,5,28,5);
+            box.BorderThickness = new Thickness(0);
+            box.MinHeight = 32;
+            return new Border { Child = g, Padding = new Thickness(4), HorizontalAlignment = g.HorizontalAlignment }.Res(Border.BackgroundProperty, "Tray");
         }
 
         public static CheckBox Check(string label, bool on, Action<bool> changed)
         {
-            var c = new CheckBox { IsChecked = on, Content = label, FontSize = 12.5 };
+            var c = new CheckBox { IsChecked = on, Content = Lang.T(label), FontSize = 12.5 };
             c.Res(Control.ForegroundProperty, "Text");
             c.Click += (s, e) => changed(c.IsChecked == true);
             return c;

@@ -185,7 +185,7 @@ namespace PobOverlay
         {
             var p = new StackPanel();
             p.Children.Add(Ui.Text(Path.GetFileNameWithoutExtension(f.Name), "Text", 12.5, current));
-            p.Children.Add(Ui.Text("niveles " + from + " al " + to, "Soft", 12));
+            p.Children.Add(Ui.Text("niveles " + from + " – " + to, "Soft", 12));
             var b = Ui.Button("", click);
             b.Content = p;
             b.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -202,7 +202,7 @@ namespace PobOverlay
             var (from, to) = LevelRange(new FileInfo(file));
             if (level >= from && level <= to) return;
             var p = new StackPanel();
-            p.Children.Add(Ui.Text("Esta guía es para el nivel " + from + " al " + to + " y tu personaje es nivel " + level + ".", "Bad", 12.5, true));
+            p.Children.Add(Ui.Text("Esta guía es para el nivel " + from + " – " + to + " y tu personaje es nivel " + level + ".", "Bad", 12.5, true));
             var fit = Files().Where(f => f.FullName != file).Select(f => (File: f, Range: LevelRange(f))).Where(x => level >= x.Range.From && level <= x.Range.To).OrderByDescending(x => x.Range.From).ToList();
             if (fit.Count == 0) p.Children.Add(Ui.Text("Ninguna guía cubre tu nivel.", "Soft", 12));
             else
@@ -364,7 +364,7 @@ namespace PobOverlay
             var p = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
             var row = new WrapPanel();
             var go = Ui.Primary("Guardar en favoritos", () => { var _ = SaveMarket(slots); });
-            go.ToolTip = "Guarda estas piezas como favoritos del market del juego";
+            go.ToolTip = Lang.T("Guarda estas piezas como favoritos del market del juego");
             go.IsEnabled = !marketBusy;
             go.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(go);

@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.12.2";
+        public const string Version = "0.12.3";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -17,11 +17,11 @@ namespace PobOverlay
             body.Children.Add(title);
 
             var how = new StackPanel();
-            how.Children.Add(Ui.Title("Una nueva vista del mercado", "Gold"));
-            how.Children.Add(Line("\uE77B", "Abrí Personaje desde el retrato. Tienda está en la fila de pestañas. Ajustes se abre desde el engranaje."));
+            how.Children.Add(Ui.Title("Filtros del Market", "Gold"));
+            how.Children.Add(Line("\uE77B", "Marcá un grupo para activar sus filtros. Al cerrarlo se conservan los valores sin enviarlos."));
             how.Children.Add(Line("\uE8AB", "Arrastrá la barra o usá la rueda para recorrer las pestañas. Con Mayús + arrastrar cambiás el orden. Podés restaurar el orden desde Ajustes."));
-            how.Children.Add(Line("\uE721", "Guardar favorito agrega la búsqueda al Market del juego. El disquete guarda en Biblioteca. El globo abre la web y la flecha abre una ventana de comercio."));
-            how.Children.Add(Line("\uE711", "La cruz oculta el panel. Para salir, usá Cerrar la app en Ajustes."));
+            how.Children.Add(Line("\uE721", "Buscar abre la web. El disquete guarda en Biblioteca, la estrella guarda un favorito y la escoba borra todos los favoritos con respaldo."));
+            how.Children.Add(Line("\uE711", "La flecha circular envía /exit. Podés desactivar el segundo Enter desde Ajustes."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary("Entendido", done);

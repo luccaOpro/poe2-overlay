@@ -66,7 +66,7 @@ namespace PobOverlay
         /// <summary>Filtros de un item copiado o del que está puesto en el lugar.</summary>
         public async Task Load(string slot, string text, bool refresh = false)
         {
-            if (!refresh) { section = "Buscar"; advanced = true; }
+            if (!refresh) { section = "Buscar"; groups.UnionWith(new[] { "type", "ranking" }); }
             this.slot = slot; this.text = text; guide = null;
             error = null; loading = true; seenState = app.StateVersion;
             if (!refresh) { StopRank(); expanded = false; data = null; choices.SetSlot(slot); choices.Chosen = null; }
@@ -87,7 +87,7 @@ namespace PobOverlay
         /// <summary>Filtros que arma la guía para un lugar. Con mejoras, la pestaña arranca en esa búsqueda.</summary>
         public async Task LoadGuide(Dictionary<string, object> g, bool upgrades)
         {
-            section = "Buscar"; advanced = true;
+            section = "Buscar"; groups.UnionWith(new[] { "type", "ranking" });
             slot = (string)g["slot"]; text = null;
             choices.SetSlot(slot); choices.Chosen = null;
             guide = new Dictionary<string, object> { ["slot"] = g["slot"], ["base"] = g["base"], ["unique"] = g["unique"] };
@@ -125,7 +125,7 @@ namespace PobOverlay
         /// <summary>Solo para las capturas de desarrollo.</summary>
         public async Task Sample(string mode, string open)
         {
-            this.mode = mode; advanced = true;
+            this.mode = mode; groups.UnionWith(new[] { "type", "ranking" });
             await choices.Sample(open);
             redraw();
         }
@@ -177,7 +177,8 @@ namespace PobOverlay
 
         bool recentOpen;
         string section = "Buscar";
-        bool advanced;
+        // Display and query use the same group keys. Disabled groups retain their draft values.
+        readonly HashSet<string> groups = new HashSet<string>();
 
         FrameworkElement SearchLine()
         {
@@ -198,18 +199,20 @@ namespace PobOverlay
                 caption.FontStyle = FontStyles.Italic;
                 field.Content = Ui.Beside(glass, caption, 10);
                 field.Margin = new Thickness(0,0,6,0);
-                field.Res(Control.BackgroundProperty,"Bg");
+                field.Res(Control.BackgroundProperty,"SearchField");
+                field.BorderThickness = new Thickness(0);
+                field.Padding = new Thickness(14,3,12,3);
                 line.Children.Add(field);
             }
             else line.Children.Add(Ui.Title("Tienda"));
-            return line;
+            return new Border { Child = line, Padding = new Thickness(6,6,6,1), Margin = new Thickness(-5,0,-5,6) }.Res(Border.BackgroundProperty, "Tray");
         }
 
         FrameworkElement BudgetLine()
         {
             var settings = app.Settings;
             var amount = Ui.Box(settings.TradePriceMax, 66, 14);
-            amount.ToolTip = "Presupuesto máximo";
+            amount.ToolTip = Lang.T("Presupuesto máximo");
             amount.TextAlignment = TextAlignment.Center;
             amount.TextChanged += (_, e) => settings.TradePriceMax = amount.Text;
             var currency = Ui.Menu(currencyNames[Math.Max(0, Array.IndexOf(currencyIds, settings.TradeCurrency))],
@@ -227,7 +230,7 @@ namespace PobOverlay
             line.Children.Add(label);
             return line;
         }
-        readonly HashSet<string> folded = new HashSet<string>();
+
 
         public void Draw(StackPanel body, Border actionRail)
         {
@@ -242,7 +245,7 @@ namespace PobOverlay
             {
                 body.Children.Add(saved.Draw());
                 DrawRecent(body);
-                body.Children.Add(Ui.Row(MarketActions.Clear(app), MarketActions.Exit(app)));
+                actionRail.Child = Ui.Row(MarketActions.Clear(app), MarketActions.Exit(app));
                 return;
             }
             if (section == "Ofertas")
@@ -268,141 +271,127 @@ namespace PobOverlay
                 ItemHeader(item);
                 body.Children.Add(item);
             }
-            body.Children.Add(BudgetLine());
-            body.Children.Add(choices.PropsCard("Modificadores", true));
-            var toggle = Ui.Button("", () => { advanced = !advanced; redraw(); });
-            var textLabel = Ui.Title("Opciones avanzadas", "Text");
-            textLabel.Margin = new Thickness(0);
-            textLabel.VerticalAlignment = VerticalAlignment.Center;
-            toggle.Content = Ui.Row(textLabel, Ui.Text(advanced ? "−" : "+", "Gold", 15));
-            toggle.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            toggle.Res(Control.BackgroundProperty, "Band");
-            toggle.Margin = new Thickness(0,2,0,6);
             actionRail.Child = Actions();
-            var method = Ui.Menu(mode == "similar" ? "Parecidos" : mode == "specific" ? "Ítem específico" : "Por pesos",
-                new[] { "Parecidos", "Por pesos", "Ítem específico" }, i =>
+            Fold(body, "type", "Tipo de objeto", () =>
+            {
+                var method = Ui.Menu(mode == "similar" ? "Parecidos" : mode == "specific" ? "Ítem específico" : "Por pesos",
+                    new[] { "Parecidos", "Por pesos", "Ítem específico" }, i =>
+                    {
+                        if (i == 0 && data == null) { var _ = Load(slot, null); return; }
+                        mode = i == 0 ? "similar" : i == 1 ? "upgrades" : "specific";
+                        redraw();
+                    });
+                method.Width = 194;
+                var label = Ui.Text("Tipo de búsqueda", "Soft", 13);
+                label.VerticalAlignment = VerticalAlignment.Center;
+                body.Children.Add(Ui.Row(label, method));
+
+
+                body.Children.Add(choices.ItemCard(mode == "similar" && data != null ? data["item"]["base"].Text : null));
+                if (mode == "similar" && data != null)
+                    body.Children.Add(Chips(rarityIds, rarityNames, () => rarity, v => rarity = v));
+            });
+            Fold(body, "equipment", "Filtros de equipo", () =>
+            {
+                var c = new StackPanel();
+
+                var limits = new WrapPanel();
+                limits.Children.Add(Field("Nivel de item mín.", ilvlMin, v => ilvlMin = v));
+                limits.Children.Add(Field("Nivel máx.", levelMax, v => levelMax = v));
+                limits.Children.Add(Field("Engarces mín.", sockets, v => sockets = v));
+                if (mode == "similar") limits.Children.Add(Field("Calidad mín.", quality, v => quality = v));
+                c.Children.Add(limits);
+                c.Children.Add(Label("Corrupción"));
+                c.Children.Add(Chips(new[] { "any", "no", "yes" }, new[] { "Cualquiera", "No", "Sí" }, () => corrupted, v => corrupted = v));
+                c.Children.Add(Label("Espejado"));
+                c.Children.Add(Chips(new[] { "any", "no" }, new[] { "Cualquiera", "No" }, () => mirrored, v => mirrored = v));
+                body.Children.Add(c);
+            });
+            Fold(body, "ranking", "Prioridad de mejora", () =>
+            {
+                if (groups.Contains("type") && mode == "similar" && data != null)
                 {
-                    if (i == 0 && data == null) { var _ = Load(slot, null); return; }
-                    mode = i == 0 ? "similar" : i == 1 ? "upgrades" : "specific";
-                    redraw();
-                });
-            method.Width = 194;
-            var label = Ui.Text("Tipo de búsqueda", "Soft", 13);
-            label.VerticalAlignment = VerticalAlignment.Center;
-            body.Children.Add(Ui.Row(label, method));
-            if (string.IsNullOrEmpty(slot)) return;
+                    if (mods.Count > 0) body.Children.Add(Rows("Propiedades", mods, true));
+                    if (defs.Count > 0) body.Children.Add(Rows("Defensas", defs, false));
 
-            body.Children.Add(choices.ItemCard(mode == "similar" && data != null ? data["item"]["base"].Text : null));
-
-            if (!advanced)
-            {
-                var seller = Ui.Menu(statusNames[Math.Max(0, Array.IndexOf(statusIds, app.Settings.TradeStatus))],
-                    statusNames, i => { app.Settings.TradeStatus = statusIds[i]; redraw(); });
-                seller.Width = 194;
-                var sellerLabel = Ui.Text("Vendedor", "Soft", 13);
-                sellerLabel.VerticalAlignment = VerticalAlignment.Center;
-                body.Children.Add(Ui.Row(sellerLabel, seller));
-                var leagueLabel = Ui.Text("Liga", "Soft", 13);
-                leagueLabel.VerticalAlignment = VerticalAlignment.Center;
-                var leagueValue = Ui.Text(string.IsNullOrWhiteSpace(league) ? app.League : league, "Text", 13);
-                leagueValue.ToolTip = "Se cambia en Opciones avanzadas";
-                leagueValue.MaxWidth = 260;
-                var leagueLine = Ui.Row(leagueLabel, leagueValue);
-                leagueLine.Margin = new Thickness(0,6,0,9);
-                body.Children.Add(leagueLine);
-            }
-            body.Children.Add(toggle);
-            if (!advanced)
-            {
-                DrawRecent(body);
-                return;
-            }
-
-            if (mode == "similar" && data != null)
-            {
-                if (mods.Count > 0) body.Children.Add(Rows("Propiedades", mods, true));
-                if (defs.Count > 0) body.Children.Add(Rows("Defensas", defs, false));
-                var f = new StackPanel();
-                f.Children.Add(Ui.Title("Rareza"));
-                f.Children.Add(Chips(rarityIds, rarityNames, () => rarity, v => rarity = v));
-                body.Children.Add(f);
-            }
-            else if (mode == "upgrades")
-            {
-                body.Children.Add(Improve());
-                if (runeSlots.Contains(slot))
-                {
-                    var r = new StackPanel();
-                    r.Children.Add(Ui.Title("Runas"));
-                    r.Children.Add(Chips(new[] { "no", "yes" }, new[] { "No contarlas", "Contarlas" }, () => runes ? "yes" : "no", v => runes = v == "yes"));
-                    body.Children.Add(r);
                 }
-                var req = GuideRequired();
-                if (req.Count > 0)
+                else if (!groups.Contains("type") || mode == "upgrades")
                 {
-                    var g = new StackPanel();
-                    g.Children.Add(Ui.Check("Exigir lo que pide la guía", requireGuide, v => requireGuide = v));
-                    foreach (var m in req) { var t = Words.Rich(m["text"].Text, "Soft", 12); t.Margin = new Thickness(24, 1, 0, 0); g.Children.Add(t); }
-                    body.Children.Add(g);
+                    body.Children.Add(Improve());
+                    if (runeSlots.Contains(slot))
+                    {
+                        var r = new StackPanel();
+                        r.Children.Add(Ui.Title("Runas"));
+                        r.Children.Add(Chips(new[] { "no", "yes" }, new[] { "No contarlas", "Contarlas" }, () => runes ? "yes" : "no", v => runes = v == "yes"));
+                        body.Children.Add(r);
+                    }
+                    var req = GuideRequired();
+                    if (req.Count > 0)
+                    {
+                        var g = new StackPanel();
+                        g.Children.Add(Ui.Check("Exigir lo que pide la guía", requireGuide, v => requireGuide = v));
+                        foreach (var m in req) { var t = Words.Rich(m["text"].Text, "Soft", 12); t.Margin = new Thickness(24, 1, 0, 0); g.Children.Add(t); }
+                        body.Children.Add(g);
+                    }
                 }
-            }
-
-            body.Children.Add(choices.PropsCard("Prohibido", false));
-
-            var c = new StackPanel();
-
-            var limits = new WrapPanel();
-            limits.Children.Add(Field("Nivel de item mín.", ilvlMin, v => ilvlMin = v));
-            limits.Children.Add(Field("Nivel máx.", levelMax, v => levelMax = v));
-            limits.Children.Add(Field("Engarces mín.", sockets, v => sockets = v));
-            if (mode == "similar") limits.Children.Add(Field("Calidad mín.", quality, v => quality = v));
-            c.Children.Add(limits);
-            c.Children.Add(Label("Corrupción"));
-            c.Children.Add(Chips(new[] { "any", "no", "yes" }, new[] { "Cualquiera", "No", "Sí" }, () => corrupted, v => corrupted = v));
-            c.Children.Add(Label("Espejado"));
-            c.Children.Add(Chips(new[] { "any", "no" }, new[] { "Cualquiera", "No" }, () => mirrored, v => mirrored = v));
-            Fold(body, "Filtros de equipo", c);
-
-            var p = new StackPanel();
-
-            var price = new WrapPanel();
-            price.Children.Add(Field("Precio mín.", app.Settings.TradePriceMin, v => app.Settings.TradePriceMin = v));
-            p.Children.Add(price);
-            var budgets = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
-            budgets.Children.Add(Label("Tope rápido"));
-            foreach (var amount in new[] { "1", "5", "10", "20" })
+                else body.Children.Add(Ui.Text("Elegí Por pesos o Parecidos en Tipo de objeto.", "Soft"));
+            });
+            Fold(body, "price", "Precio y vendedor", () =>
             {
-                var cap = amount;
-                budgets.Children.Add(Ui.Chip(cap, app.Settings.TradePriceMax == cap, () => { app.Settings.TradePriceMax = cap; app.Settings.Save(); redraw(); }));
-            }
-            budgets.Children.Add(Ui.Chip("Sin tope", string.IsNullOrEmpty(app.Settings.TradePriceMax), () => { app.Settings.TradePriceMax = ""; app.Settings.Save(); redraw(); }));
-            p.Children.Add(budgets);
-            p.Children.Add(Label("Vendedor"));
-            p.Children.Add(Chips(statusIds, statusNames, () => app.Settings.TradeStatus, v => app.Settings.TradeStatus = v));
-            p.Children.Add(Label("Liga (vacío: " + app.League + ")"));
-            var lg = Ui.Box(league, 160);
-            lg.TextChanged += (s, e) => league = lg.Text;
-            lg.HorizontalAlignment = HorizontalAlignment.Left;
-            p.Children.Add(lg);
-            Fold(body, "Precio y vendedor", p);
+                body.Children.Add(BudgetLine());
+                var p = new StackPanel();
+
+                var price = new WrapPanel();
+                price.Children.Add(Field("Precio mín.", app.Settings.TradePriceMin, v => app.Settings.TradePriceMin = v));
+                p.Children.Add(price);
+                var budgets = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+                budgets.Children.Add(Label("Tope rápido"));
+                foreach (var amount in new[] { "1", "5", "10", "20" })
+                {
+                    var cap = amount;
+                    budgets.Children.Add(Ui.Chip(cap, app.Settings.TradePriceMax == cap, () => { app.Settings.TradePriceMax = cap; app.Settings.Save(); redraw(); }));
+                }
+                budgets.Children.Add(Ui.Chip("Sin tope", string.IsNullOrEmpty(app.Settings.TradePriceMax), () => { app.Settings.TradePriceMax = ""; app.Settings.Save(); redraw(); }));
+                p.Children.Add(budgets);
+                p.Children.Add(Label("Vendedor"));
+                p.Children.Add(Chips(statusIds, statusNames, () => app.Settings.TradeStatus, v => app.Settings.TradeStatus = v));
+                p.Children.Add(Label("Liga (vacío: " + app.League + ")"));
+                var lg = Ui.Box(league, 160);
+                lg.TextChanged += (s, e) => league = lg.Text;
+                lg.HorizontalAlignment = HorizontalAlignment.Left;
+                p.Children.Add(lg);
+                body.Children.Add(p);
+            });
+            Fold(body, "required", "Modificadores", () => body.Children.Add(choices.PropsCard("Modificadores", true)));
+            Fold(body, "blocked", "Modificadores excluidos", () => body.Children.Add(choices.PropsCard("Prohibido", false)));
         }
 
-        void Fold(StackPanel body, string caption, StackPanel fields)
+        void Fold(StackPanel body, string key, string caption, Action draw)
         {
-            var container = new StackPanel();
+            bool active = groups.Contains(key);
             var toggle = Ui.Button("", () =>
             {
-                if (!folded.Add(caption)) folded.Remove(caption);
+                if (!groups.Add(key)) groups.Remove(key);
                 redraw();
             });
-            toggle.Content = (folded.Contains(caption) ? "＋   " : "−   ") + caption;
-            toggle.HorizontalContentAlignment = HorizontalAlignment.Left;
-            toggle.Res(Control.BackgroundProperty, "Band").Res(Control.ForegroundProperty, "Gold");
-            toggle.Margin = new Thickness(0,0,0,4);
-            container.Children.Add(toggle);
-            if (!folded.Contains(caption)) container.Children.Add(fields);
-            container.Margin = new Thickness(0,6,0,6);
-            body.Children.Add(container);
+            var mark = Ui.Text(active ? "✓" : "", "Gold", 15, true);
+            mark.FontFamily = new FontFamily("Segoe UI Symbol");
+            mark.TextAlignment = TextAlignment.Center;
+            mark.VerticalAlignment = VerticalAlignment.Center;
+            var box = new Border { Width = 22, Height = 22, Child = mark }.Res(Border.BackgroundProperty, active ? "SquareOver" : "Square");
+            var label = Ui.Text(caption, "Text", 15);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            label.FontFamily = Ui.Heading;
+            toggle.Content = Ui.Row(label, box);
+            toggle.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            toggle.Res(Control.BackgroundProperty, "Band");
+            toggle.Padding = new Thickness(7, 1, 4, 1);
+            toggle.MinHeight = 31;
+            toggle.Margin = new Thickness(0,2,0,5);
+            System.Windows.Automation.AutomationProperties.SetName(toggle, Lang.T(caption));
+            System.Windows.Automation.AutomationProperties.SetItemStatus(toggle, Lang.T(active ? "Activado" : "Desactivado"));
+            body.Children.Add(toggle);
+            if (active) draw();
         }
 
         void DrawRecent(StackPanel body)
@@ -448,14 +437,14 @@ namespace PobOverlay
 
         /// <summary>Sin item: se elige el lugar y se buscan mejoras para el personaje.</summary>
         FrameworkElement Actions() => MarketActions.Row(app, () => Search(TradeTarget.Favorites),
-            () => Search(TradeTarget.Browser), !searching && (mode != "specific" || choices.Chosen != null), () => Search(TradeTarget.Saved), () => { choices.ClearProps(); if (data != null) Show(data); else ResetFilters(); redraw(); }, () => Search(TradeTarget.Window));
+            () => Search(TradeTarget.Browser), !searching && (!groups.Contains("type") || mode != "specific" || choices.Chosen != null), () => Search(TradeTarget.Saved));
 
         /// <summary>Después de pasar búsquedas, el juego las lee al volver a entrar con el personaje.</summary>
         public static Button Reload(App app) => MarketActions.Exit(app);
 
         string MarketName()
         {
-            var what = mode == "upgrades" ? "mejoras" : choices.Chosen?.Name ?? (guide != null ? "guia" : data != null ? data["item"]["name"].Text : "");
+            var what = !groups.Contains("type") ? "" : mode == "upgrades" ? (groups.Contains("ranking") ? "mejoras" : "") : choices.Chosen?.Name ?? (guide != null ? "guia" : data != null ? data["item"]["name"].Text : "");
             return MarketSaves.NameFor(MarketSaves.SearchPrefix.Substring(MarketSaves.Prefix.Length) + Names.Slot(slot), what);
         }
 
@@ -502,9 +491,9 @@ namespace PobOverlay
         public List<object> WeightArgs() => Weights().Where(x => x.Value > 0).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
 
         /// <summary>Pone una propiedad en "Obligatorio" de la búsqueda de mejoras que se acaba de abrir.</summary>
-        public bool RequireMinimum(string id, string text, int min) => choices.RequireMinimum(id, text, min);
+        public bool RequireMinimum(string id, string text, int min) { groups.Add("required"); return choices.RequireMinimum(id, text, min); }
 
-        public void Require(string id, string text, string kind) => choices.Require(id, text, kind);
+        public void Require(string id, string text, string kind) { groups.Add("required"); choices.Require(id, text, kind); }
 
         void SaveWeights()
         {
@@ -525,7 +514,7 @@ namespace PobOverlay
         {
             var p = new StackPanel();
             p.Margin = new Thickness(0, 8, 0, 8);
-            p.Children.Add(Ui.Title("Prioridad de mejora"));
+
             if (stats == null)
             {
                 if (statsError != null) p.Children.Add(Ui.Text(statsError, "Bad"));
@@ -581,7 +570,7 @@ namespace PobOverlay
                 string gem = k["gems"].FirstOrDefault(g => !g["support"].True)?["name"].Text ?? label;
                 var pick = Ui.Chip("", marked <= 1 && index == s["mainSkill"].Int, () => app.UseOnly(index));
                 pick.Content = Icons.GemLabel(gem, label, 24);
-                pick.ToolTip = "Usar solo " + label;
+                pick.ToolTip = Lang.T("Usar solo " + label);
                 System.Windows.Automation.AutomationProperties.SetName(pick, pick.ToolTip.ToString());
                 w.Children.Add(pick);
             }
@@ -618,7 +607,7 @@ namespace PobOverlay
             g.Children.Add(slider); g.Children.Add(box);
             var x = Ui.Button("×", () => { w.Remove(s.Id); SaveWeights(); redraw(); }, true);
             x.Padding = new Thickness(7, 1, 7, 2);
-            x.ToolTip = "Quitar";
+            x.ToolTip = Lang.T("Quitar");
             Grid.SetColumn(x, 3);
             g.Children.Add(x);
             return g;
@@ -770,31 +759,41 @@ namespace PobOverlay
         {
             var c = app.Settings;
             if (searching) return;
-            if (choices.InvalidRange()) { app.TradeStatus("Revisá los mínimos y máximos de los modificadores."); return; }
+            bool price = groups.Contains("price"), gear = groups.Contains("equipment"), type = groups.Contains("type");
+            bool ranking = groups.Contains("ranking"), required = groups.Contains("required"), blocked = groups.Contains("blocked");
+            string mode = type ? this.mode : "upgrades";
+            if (choices.InvalidRange(required, blocked)) { app.TradeStatus("Revisá los mínimos y máximos de los modificadores."); return; }
             var min = Num(c.TradePriceMin);
             var max = Num(c.TradePriceMax);
-            if ((!string.IsNullOrWhiteSpace(c.TradePriceMin) && !min.HasValue) ||
+            if (price && ((!string.IsNullOrWhiteSpace(c.TradePriceMin) && !min.HasValue) ||
                 (!string.IsNullOrWhiteSpace(c.TradePriceMax) && !max.HasValue) ||
-                min < 0 || max < 0 || min > max || double.IsNaN(min ?? 0) || double.IsNaN(max ?? 0) || double.IsInfinity(min ?? 0) || double.IsInfinity(max ?? 0))
+                min < 0 || max < 0 || min > max || double.IsNaN(min ?? 0) || double.IsNaN(max ?? 0) || double.IsInfinity(min ?? 0) || double.IsInfinity(max ?? 0)))
             {
                 app.TradeStatus("Revisá el presupuesto. Usá importes positivos y un máximo igual o mayor al mínimo.");
                 return;
             }
             c.Save();
-            var a = new Dictionary<string, object> { ["slot"] = slot, ["status"] = c.TradeStatus };
-            Put(a, "priceMin", c.TradePriceMin, false); Put(a, "priceMax", c.TradePriceMax, false);
-            if (c.TradeCurrency != "") a["currency"] = c.TradeCurrency;
-            Put(a, "levelMax", levelMax, true); Put(a, "ilvlMin", ilvlMin, true); Put(a, "sockets", sockets, true);
-            if (corrupted != "any") a["corrupted"] = corrupted == "yes";
-            if (mirrored == "no") a["mirrored"] = false;
-            choices.Apply(a);
+            var a = new Dictionary<string, object> { ["slot"] = slot, ["status"] = price ? c.TradeStatus : "securable" };
+            if (price)
+            {
+                Put(a, "priceMin", c.TradePriceMin, false); Put(a, "priceMax", c.TradePriceMax, false);
+                if (c.TradeCurrency != "") a["currency"] = c.TradeCurrency;
+            }
+            if (gear)
+            {
+                Put(a, "levelMax", levelMax, true); Put(a, "ilvlMin", ilvlMin, true); Put(a, "sockets", sockets, true);
+                if (corrupted != "any") a["corrupted"] = corrupted == "yes";
+                if (mirrored == "no") a["mirrored"] = false;
+            }
+            choices.Apply(a, type, required, blocked);
             string cmd;
             if (mode == "upgrades")
             {
                 cmd = "tradeUpgrades";
-                a["weights"] = Weights().Where(x => x.Value > 0).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
-                if (runes && runeSlots.Contains(slot)) a["runes"] = true;
-                if (requireGuide)
+                if (!ranking) a["unweighted"] = true;
+                else a["weights"] = Weights().Where(x => x.Value > 0).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
+                if (ranking && runes && runeSlots.Contains(slot)) a["runes"] = true;
+                if (ranking && requireGuide)
                     a["requiredMods"] = GuideRequired().Select(m =>
                     {
                         var d = new Dictionary<string, object> { ["ids"] = m["ids"].Select(x => (object)x.Text).ToList() };
@@ -816,8 +815,8 @@ namespace PobOverlay
                 a["base"] = false; // la base y el nombre exactos se eligen en "Item específico"
                 if (choices.Chosen?.Unique != true) a["name"] = false;
                 a["rarity"] = rarity;
-                Put(a, "qualityMin", quality, true);
-                var chosen = mods.Where(m => m.On).ToList();
+                if (gear) Put(a, "qualityMin", quality, true);
+                var chosen = mods.Where(m => ranking && m.On).ToList();
                 if (anyOf && chosen.Count > 0) a["count"] = Math.Min(atLeast, chosen.Count);
                 a["mods"] = chosen.Select(m =>
                 {
@@ -825,7 +824,7 @@ namespace PobOverlay
                     Put(d, "min", m.Min, false); Put(d, "max", m.Max, false);
                     return d;
                 }).ToList();
-                a["defences"] = defs.Where(m => m.On).Select(m =>
+                a["defences"] = defs.Where(m => ranking && m.On).Select(m =>
                 {
                     var d = new Dictionary<string, object> { ["id"] = m.N["id"].Text };
                     Put(d, "min", m.Min, false); Put(d, "max", m.Max, false);
@@ -833,7 +832,7 @@ namespace PobOverlay
                 }).ToList();
             }
             // Lo que pide la guía y las bases elegidas salen ordenados por la suma, como las mejoras.
-            if (cmd == "tradeSearch" && choices.Chosen?.Unique != true && (guide != null || mode == "specific"))
+            if (ranking && cmd == "tradeSearch" && choices.Chosen?.Unique != true && (guide != null || mode == "specific"))
             {
                 var weights = WeightArgs();
                 a["sum"] = true;
@@ -841,7 +840,7 @@ namespace PobOverlay
             }
             searching = true;
             redraw();
-            try { await app.RunTrade(cmd, a, league.Trim(), MarketName(), target, saved); }
+            try { await app.RunTrade(cmd, a, price ? league.Trim() : "", MarketName(), target, saved); }
             finally { searching = false; redraw(); }
         }
     }

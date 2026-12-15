@@ -65,10 +65,10 @@ namespace PobOverlay
         }
 
         /// <summary>Suma lo elegido a los argumentos de una búsqueda.</summary>
-        public void Apply(Dictionary<string, object> a)
+        public void Apply(Dictionary<string, object> a, bool type = true, bool includeRequired = true, bool includeBlocked = true)
         {
-            if (Chosen != null && Chosen.Unique) a["name"] = Chosen.Name;
-            if (Chosen != null && ModsType != "") a["type"] = ModsType;
+            if (type && Chosen != null && Chosen.Unique) a["name"] = Chosen.Name;
+            if (type && Chosen != null && ModsType != "") a["type"] = ModsType;
             object Entry(Prop p)
             {
                 var d = new Dictionary<string, object> { ["id"] = p.Id };
@@ -78,8 +78,8 @@ namespace PobOverlay
                 if (max != null) d["max"] = max.Value;
                 return d;
             }
-            if (Of(required).Count > 0) a["required"] = Of(required).Select(Entry).ToList();
-            if (Of(blocked).Count > 0) a["blocked"] = Of(blocked).Select(Entry).ToList();
+            if (includeRequired && Of(required).Count > 0) a["required"] = Of(required).Select(Entry).ToList();
+            if (includeBlocked && Of(blocked).Count > 0) a["blocked"] = Of(blocked).Select(Entry).ToList();
         }
 
         /// <summary>Solo para las capturas de desarrollo: elige un item, agrega propiedades y deja abierto un buscador ("item" o "must").</summary>
@@ -124,7 +124,7 @@ namespace PobOverlay
             {
                 var x = Ui.Button("×", () => { Chosen = null; redraw(); }, true);
                 x.Padding = new Thickness(7, 2, 7, 3);
-                x.ToolTip = "Quitar";
+                x.ToolTip = Lang.T("Quitar");
                 buttons.Children.Add(x);
             }
             var row = Ui.Row(left, buttons);
@@ -225,7 +225,7 @@ namespace PobOverlay
             filter = "";
         }
 
-        public bool InvalidRange() => Of(required).Concat(Of(blocked)).Any(p =>
+        public bool InvalidRange(bool includeRequired = true, bool includeBlocked = true) => Of(required).Where(x => includeRequired).Concat(Of(blocked).Where(x => includeBlocked)).Any(p =>
         {
             var min = TradeView.Num(p.Min);
             var max = TradeView.Num(p.Max);
@@ -243,10 +243,7 @@ namespace PobOverlay
             var add = Ui.Button(open ? "Cerrar" : "+   Añadir modificador", () => { adding = open ? null : key; choosingItem = false; filter = ""; redraw(); });
             add.Padding = new Thickness(8, 2, 8, 3);
             add.IsEnabled = list.Count < MaxProps || open;
-            var heading = Ui.Title(title, "Text");
-            heading.Padding = new Thickness(8, 7, 8, 7);
-            heading.Res(TextBlock.BackgroundProperty, "Band");
-            p.Children.Add(heading);
+
             foreach (var prop in list) p.Children.Add(PropRow(prop, list));
             add.FontFamily = Ui.Heading;
             add.MinHeight = 28;
@@ -272,7 +269,7 @@ namespace PobOverlay
             var min = Ui.Box(prop.Min, 52, 12.5);
             min.Padding = new Thickness(5, 1, 5, 2);
             min.Margin = new Thickness(8, 0, 0, 0);
-            min.ToolTip = "Mínimo";
+            min.ToolTip = Lang.T("Mínimo");
             min.TextChanged += (s, e) => prop.Min = min.Text;
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var lower = Ui.Limit(min, "Mín.");
@@ -280,7 +277,7 @@ namespace PobOverlay
             g.Children.Add(lower);
             var max = Ui.Box(prop.Max, 52, 12.5);
             max.Margin = new Thickness(3,0,0,0);
-            max.ToolTip = "Máximo";
+            max.ToolTip = Lang.T("Máximo");
             max.TextChanged += (s,e) => prop.Max = max.Text;
             var upper = Ui.Limit(max, "Máx.");
             Grid.SetColumn(upper, 3);
@@ -288,7 +285,7 @@ namespace PobOverlay
             g.Res(Grid.BackgroundProperty, "Filter");
             var x = Ui.Button("×", () => { list.Remove(prop); redraw(); }, true);
             x.Padding = new Thickness(7, 1, 7, 2);
-            x.ToolTip = "Quitar";
+            x.ToolTip = Lang.T("Quitar");
             Grid.SetColumn(x, 1);
             g.Children.Add(x);
             return g;

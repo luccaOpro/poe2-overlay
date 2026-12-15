@@ -1,8 +1,8 @@
 # PoB Overlay
 
-**[Descargar 0.12.2 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.12.2/PobOverlay-0.12.2.zip)** · Versión de prueba. Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.12.3 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.12.3/PobOverlay-0.12.3.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
-El retrato abre Personaje. Tienda está en la fila de pestañas. Elegí la pieza a la izquierda y la vista de Tienda en el selector derecho. Guardar favorito agrega la búsqueda al Market del juego. El disquete guarda en la Biblioteca local y la flecha abre la ventana de comercio. Arrastrá la barra o usá la rueda para recorrer las pestañas. Con Mayús + arrastrar cambiás el orden. La escoba restablece los filtros de equipo y el globo abre la web. Las búsquedas guardadas, los favoritos y los recientes están en Biblioteca. La cruz oculta el panel y podés cerrar la aplicación desde Ajustes.
+El retrato abre Personaje. Arrastrá las solapas o usá la rueda para recorrerlas. Mayús + arrastrar cambia el orden. En Ajustes se elige Español o English. En Tienda activá cada grupo para incluir sus filtros. Buscar abre la web, el disquete guarda en Biblioteca, la estrella agrega un favorito del juego y la escoba borra TODOS los favoritos del juego con confirmación y respaldo. La flecha circular envía /exit y puede enviar Enter después de cuatro segundos. Desactivá esa opción en Ajustes si preferís elegir el personaje a mano.
 
 Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al instante cuánto cambia tu personaje.
 
@@ -29,9 +29,9 @@ Los cálculos los hace el motor de [Path of Building Community](https://github.c
 
 ## Market · vista previa 0.8.0-2
 
-El **globo** abre la búsqueda en el navegador y la guarda en Recientes durante la sesión del overlay. No crea favoritos en tu cuenta web.
+**Buscar** abre la búsqueda en el navegador y la guarda en Recientes durante la sesión del overlay. No crea favoritos en tu cuenta web.
 
-**Guardar en favorito** escribe en LocalSave. Guardá todas las búsquedas antes de abrir el market. Si ya lo abriste, usá **Exit** y volvé a entrar al personaje.
+**La estrella** escribe en LocalSave. Guardá todas las búsquedas antes de abrir el market. Si ya lo abriste, usá Recargar Market y comprobá la selección de personaje.
 
 En una prueba local del 14/12/2026 el primer panel mostró el favorito A. Tras agregar B, reabrir el panel y cambiar de zona no mostraron B. Reemplazar el contenido de A conservando el nombre tampoco cambió lo que cargaba al seleccionarlo. No se confirmó un mecanismo nativo de recarga en caliente ni se midió un intervalo de actualización.
 
@@ -53,7 +53,7 @@ Windows puede avisar que no conoce el programa, porque no está firmado. El jueg
 
 ## Qué hace y qué no con el juego
 
-Lee el portapapeles al pulsar Ctrl+C con el juego activo. **Exit** envía /exit una vez por clic. No lee la memoria del juego. Puede crear el filtro PoB Overlay.filter y favoritos en LocalSave. Al guardar protege los favoritos manuales. La papelera permite borrar todos con confirmación, incluidos los manuales. Antes guarda una copia en %USERPROFILE%\.pob-overlay\market-backups. Para restaurarla, con el juego cerrado, copiá el contenido del respaldo elegido a LocalSave, incluida la carpeta .pob-overlay. Respaldá los archivos actuales antes de reemplazarlos.
+Lee el portapapeles al pulsar Ctrl+C con el juego activo. **Recargar Market** envía /exit una vez por clic. Tras cuatro segundos sin intervención y con el juego en primer plano intenta confirmar con Enter si está activado en Ajustes. No detecta la pantalla de selección. No lee la memoria del juego. Puede crear el filtro PoB Overlay.filter y favoritos en LocalSave. Al guardar protege los favoritos manuales. La papelera permite borrar todos con confirmación, incluidos los manuales. Antes guarda una copia en %USERPROFILE%\.pob-overlay\market-backups. Para restaurarla, con el juego cerrado, copiá el contenido del respaldo elegido a LocalSave, incluida la carpeta .pob-overlay. Respaldá los archivos actuales antes de reemplazarlos.
 
 A la red sale para buscar versiones nuevas en GitHub, bajar los iconos y consultar precios en poe.ninja. No manda datos tuyos. Las búsquedas van al market del juego o, si preferís, se abren en el navegador.
 
