@@ -1,8 +1,10 @@
 # PoB Overlay
 
-**[Descargar 0.13.2 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.13.2/PobOverlay-0.13.2.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.13.3 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.13.3/PobOverlay-0.13.3.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
-## Guía rápida de la 0.13.2
+## Guía rápida de la 0.13.3
+
+Actualizar consulta el personaje sin escribir favoritos. Para guardar mejoras usá la estrella de Guía. Si falla la sesión, iniciá sesión en PoB e importá desde Import/Export.
 
 - **Ctrl+C** en el juego con los textos de objetos en inglés. El overlay puede mostrarse en español o inglés. La ficha compara con tu personaje y muestra las ofertas cuando hay datos. Los raros y mágicos usan afijos reconocidos y rangos aproximados. «Mín. 3/4» indica el requisito de la consulta. La comparación puede ser parcial.
 - **Precio** basado en hasta diez ofertas económicas de compra inmediata. Se toma el mínimo de cada vendedor y se estima la mediana si hay tres vendedores o más. Se muestran las monedas por separado cuando no se conoce su equivalencia. Son precios pedidos y pueden variar. El mínimo sirve de referencia para una venta rápida. En mágicos y raros se contrasta el identificador y, cuando es inequívoco, el valor de cada afijo explícito con los anuncios. La ficha distingue los anuncios que cumplen el mínimo de los que verifican todo el grupo. Un valor ambiguo queda sin verificar. Para armas y armaduras también se filtra por DPS o por la defensa principal. Comparados conserva la consulta por liga, separada del precio ingresado a mano. Los resultados se reutilizan cinco minutos y se respetan las pausas del mercado. Ajustes permite desactivar los precios.

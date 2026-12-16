@@ -82,17 +82,6 @@ namespace PobOverlay
             return list.Where(x => x.From == first).GroupBy(x => x.Name).Select(g => g.First()).Take(3).ToList();
         }
 
-        /// <summary>Con el personaje nuevo, vuelve a pasar las piezas al market. Solo si el jugador ya las había pasado.</summary>
-        public async Task<bool> RefreshMarket(Action<int, int> step)
-        {
-            if (app.Settings.GuideFile == "" || !MarketSaves.HasGuide(MarketSaves.Folder)) return false;
-            if (stale && !loading) await Fetch();
-            while (loading) await Task.Delay(100);
-            var slots = result?["slots"].ToList();
-            if (slots == null || slots.Count == 0 || marketBusy) return false;
-            return await SaveMarket(slots, step);
-        }
-
         public IEnumerable<string> Priorities()
         {
             if (stale || loading || result == null) yield break;
@@ -376,7 +365,7 @@ namespace PobOverlay
             var row = new WrapPanel();
             var go = Ui.Icon("\uE734", "Guardar en favoritos", () => { var _ = SaveMarket(slots); });
             go.ToolTip = Lang.T("Guarda estas piezas como favoritos del market del juego");
-            go.IsEnabled = !marketBusy;
+            go.IsEnabled = !marketBusy && !app.Importing && !stale;
             go.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(go);
             row.Children.Add(TradeView.Reload(app));
@@ -390,9 +379,9 @@ namespace PobOverlay
             return p;
         }
 
-        async Task<bool> SaveMarket(List<Node> slots, Action<int, int> step = null)
+        async Task SaveMarket(List<Node> slots)
         {
-            bool saved = false;
+            if(marketBusy || app.Importing || stale) return;
             marketBusy = true;
             redraw();
             try
@@ -400,17 +389,17 @@ namespace PobOverlay
                 if (!Directory.Exists(LootView.GameFolder)) throw new IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
                 int version = app.StateVersion;
                 var links = new List<(string Name, string Query)>();
-                var list = await MarketSearches(app, slots, app.Weights(), (i, n) => { marketNote = "Armando " + i + " de " + n + "…"; if (step != null) step(i, n); else redraw(); }, links);
+                var list = await MarketSearches(app, slots, app.Weights(), (i, n) => { marketNote = "Armando " + i + " de " + n + "…"; redraw(); }, links);
                 if (version != app.StateVersion) throw new IOException("Cambió tu personaje. Volvé a pasar la guía.");
                 int n = MarketSaves.Write(MarketSaves.Folder, list);
                 foreach (var link in links.Take(n).Reverse()) app.RememberTrade(link.Name, link.Query, app.League);
                 marketNote = (n < list.Count ? "Entraron " + n + " de " + list.Count + ": no quedan lugares." : n + " piezas listas.") + " Usá Exit si ya abriste el market.";
-                saved = n > 0;
+
             }
             catch (Exception e) { marketNote = e.Message; Log.Write("market: " + e.Message); }
             marketBusy = false;
             redraw();
-            return saved;
+
         }
 
         internal static async Task<List<string>> MarketSearches(App app, List<Node> slots, List<object> weights, Action<int, int> progress = null, List<(string Name, string Query)> links = null)

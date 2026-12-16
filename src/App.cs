@@ -456,7 +456,7 @@ namespace PobOverlay
             StateChanged();
         }
 
-        public enum NextStep { None, Login, Connect, ReloadMarket }
+        public enum NextStep { None, Login, Connect }
         public bool Importing { get; private set; }
         /// <summary>Cómo va la importación, para mostrarlo junto al botón.</summary>
         public string ImportNote { get; private set; } = "";
@@ -501,6 +501,16 @@ namespace PobOverlay
         /// <summary>Trae el personaje de ahora con Path of Building y pone al día lo que depende de él. Si hace falta conectarlo, también lo hace.</summary>
         public void Import() => StartImport(false);
 
+        static string EquipmentKey(string json)
+        {
+            if(string.IsNullOrWhiteSpace(json) || !json.TrimStart().StartsWith("{")) return "";
+            return Json.Write(Json.Read(json)["character"]["equipment"].OrderBy(i=>i["inventoryId"].Text).Select(i=>new {
+                slot=i["inventoryId"].Text,id=i["id"].Text,name=i["name"].Text,baseType=i["baseType"].Text,
+                lines=new[]{"implicitMods","explicitMods","runeMods","enchantMods","craftedMods","fracturedMods"}.Select(k=>i[k].Select(m=>m.Text).ToArray()).ToArray(),
+                properties=i["properties"].Select(p=>p["values"].SelectMany(v=>v.Select(x=>x.Text)).ToArray()).ToArray()
+            }).ToArray());
+        }
+
         async void StartImport(bool automatic)
         {
             if (Importing) return;
@@ -530,27 +540,33 @@ namespace PobOverlay
                 if (automatic && (Settings.Source != "" || name != owner || Settings.SyncMinutes == 0))
                     throw new OperationCanceledException();
                 Settings.CacheCharacter(fresh, when);
-                if (automatic && fresh == loaded && State != null && Engine.Running)
+                if (fresh == loaded && name == owner && Settings.Source == "" && State != null && Engine.Running && Problem == null)
                 {
                     Session.Record(name,Json.Read(fresh)["character"]["experience"].Number,when.ToUniversalTime());
                     SourceNote = $"{name}, verificado el {when:d/M} a las {when:HH:mm}";
-                    Note("Sin cambios · " + when.ToString("HH:mm"), false, 1);
+                    UpdateSession();
+                    Note((Lang.English ? "PoB returned the same equipment · " : "PoB devolvió el mismo equipo · ") + when.ToString("HH:mm:ss"), false, 1);
                     return;
                 }
+                bool sameEquipment = State != null && name == owner && Settings.Source == "" && loaded != null
+                    && EquipmentKey(loaded)==EquipmentKey(fresh);
                 Note("Calculando…", true, 0.75);
                 reloadSoon.Stop();
                 await LoadFreshBuild(fresh, when);
                 StateChanged();
-                var at = "Actualizado a las " + DateTime.Now.ToString("HH:mm") + ".";
-                bool market = !automatic && await panel.RefreshMarket((i, n) => Note("Personaje listo. Pasando la guía al market, " + i + " de " + n + "…", true, 0.8 + 0.2 * i / n));
-                Note(at + (market ? " Falta recargar el market." : ""), false, 1, market ? NextStep.ReloadMarket : NextStep.None);
+                Note((sameEquipment
+                    ? (Lang.English ? "PoB returned the same equipment · " : "PoB devolvió el mismo equipo · ")
+                    : (Lang.English ? "Character updated · " : "Personaje actualizado · ")) + when.ToString("HH:mm:ss"), false, 1);
             }
             catch (OperationCanceledException) { Note("Cancelado.", false); }
             catch (Exception e)
             {
                 Log.Write("importar: " + e.Message);
                 var why = (e as PobLink.Failed)?.Why ?? PobLink.Why.Other;
-                Note(e.Message, false, 0, why == PobLink.Why.Login ? NextStep.Login : why == PobLink.Why.NotListening ? NextStep.Connect : NextStep.None, true);
+                string reason=why==PobLink.Why.Login && State!=null
+                    ? (Lang.English ? "Old gear shown · sign in to PoB and import in Import/Export." : "Equipo anterior · iniciá sesión en PoB e importá desde Import/Export.")
+                    : e.Message;
+                Note(reason, false, 0, why == PobLink.Why.Login ? NextStep.Login : why == PobLink.Why.NotListening ? NextStep.Connect : NextStep.None, true);
             }
             finally
             {
@@ -732,7 +748,7 @@ namespace PobOverlay
             {
                 var game = gameWindow;
                 await GameChat.Exit(game);
-                if (ImportNext == NextStep.ReloadMarket) Note("", false);
+
                 panel.Status("Entrá de nuevo con tu personaje.");
                 if (Settings.Reenter && await GameChat.ConfirmSelection(game))
                     panel.Status("Enter enviado al juego.");

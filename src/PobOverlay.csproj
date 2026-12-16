@@ -10,7 +10,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>PobOverlay</AssemblyName>
     <RootNamespace>PobOverlay</RootNamespace>
-    <Version>0.13.2</Version>
+    <Version>0.13.3</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

@@ -313,7 +313,6 @@ namespace PobOverlay
         public event Action GuideChanged;
         public void Changed() { damage = null; picked = null; guide.Stale(); if (IsVisible) Draw(); guide.Warm(); }
         public List<(string Name, bool Support, int From)> GuideNext() => guide.Next();
-        public Task<bool> RefreshMarket(Action<int, int> step) => guide.RefreshMarket(step);
         /// <summary>Mueve solo la barra, sin volver a dibujar el panel.</summary>
         public void ImportPart() => importBar.Width = Math.Max(0, Math.Min(1, app.ImportDone)) * BarWidth;
         const double BarWidth = 380;
@@ -325,8 +324,11 @@ namespace PobOverlay
             string note = app.SourceNote ?? "";
             string prefix = identityTitle.Text + ", ";
             if (note.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) note = note.Substring(prefix.Length);
+            if(app.Settings.Source=="" && !app.Importing && app.ImportFailed)
+                note=app.ImportNext==App.NextStep.Login ? (Lang.English?"Old gear · sign in to PoB":"Equipo anterior · iniciá sesión en PoB") : (Lang.English?"Refresh failed · previous gear":"Falló la actualización · equipo anterior");
+            else if(app.Settings.Source=="" && !app.Importing && (app.ImportNote.StartsWith("PoB devolvió") || app.ImportNote.StartsWith("PoB returned"))) note=app.ImportNote;
             source.Text = Lang.T(note);
-            source.ToolTip = app.SourceNote;
+            source.ToolTip = app.ImportFailed ? app.ImportNote : app.SourceNote;
         }
 
         public void Status(string s)
@@ -577,7 +579,6 @@ namespace PobOverlay
             {
                 if (app.ImportNext == App.NextStep.Login) Add(Ui.Button("Abrir Path of Building", app.OpenPob));
                 else if (app.ImportNext == App.NextStep.Connect && !apart) Add(Ui.Button("Volver a conectar", app.Reconnect));
-                else if (app.ImportNext == App.NextStep.ReloadMarket) Add(TradeView.Reload(app));
 
             }
             if (row.Children.Count > 0) p.Children.Add(row);
@@ -609,7 +610,7 @@ namespace PobOverlay
             var kind = DpsKind(sum);
             var main = s["skills"].FirstOrDefault(k => k["index"].Int == s["mainSkill"].Int);
 
-            if (app.Settings.Source == "" && (app.Importing || app.ImportNote != "" || app.ImportNext == App.NextStep.Login || app.ImportNext == App.NextStep.Connect || app.ImportNext == App.NextStep.ReloadMarket)) title.Children.Add(ImportRow());
+            if (app.Settings.Source == "" && (app.Importing || app.ImportNote != "" || app.ImportNext == App.NextStep.Login || app.ImportNext == App.NextStep.Connect)) title.Children.Add(ImportRow());
             if (title.Children.Count > 0) { title.Margin = new Thickness(4,0,4,8); body.Children.Add(title); }
             foreach (var w in s["warnings"]) { var t = Ui.Text(w.Text, "Bad", 12); t.Margin = new Thickness(0, 4, 0, 0); body.Children.Add(t); }
 
