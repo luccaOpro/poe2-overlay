@@ -255,6 +255,72 @@ namespace PobOverlay
         }
 
         /// <summary>Una consulta de la tienda web con la forma del market: cada filtro lleva su interruptor. Con pesos, ordena por la suma.</summary>
+        // Relative priorities for helmbreaker's Early Mapping export. Points per unit,
+        // not PoB damage multipliers. Only include stats present in the guide.
+        public static bool EarlyMapping(string json)
+        {
+            var doc=Json.Read(json);
+            return doc["author"].Text=="helmbreaker" && doc["link"].Text=="https://maxroll.gg/poe2/planner/cm547b06"
+                && doc["name"].Text.EndsWith(" - Early Mapping",StringComparison.Ordinal)
+                && doc["inventory_slots"].Any(x=>x["inventory_id"].Text=="Weapon1" && x["unique_name"].Text=="Tyranny's Grip"
+                    && x["additional_text"].Text.Contains("Runemastered Ironhead Spear"));
+        }
+
+        public static string MappingQuery(string json,string slot)
+        {
+            var q=Json.Read<Dictionary<string,object>>(json);
+            var groups=Json.Read(json)["stats"];
+            var original=groups.FirstOrDefault(g=>g["type"].Text=="and");
+            if(original==null) return json;
+            var points=new Dictionary<string,double>{
+                ["2162097452"]=150,["1798257884"]=2,["1998951374"]=5,["1574590649"]=2,
+                ["3057012405"]=0.65,["1416406066"]=1.3,["2854751904"]=1,["849987426"]=1,
+                ["2347036682"]=1,["1250712710"]=0.4,["4015621042"]=0.8,["4052037485"]=1,
+                ["1999113824"]=1,["53045048"]=0.25,["2704225257"]=2,["2482852589"]=2,
+                ["983749596"]=2,["3299347043"]=0.6,["328541901"]=0.6,["3917489142"]=0.6,
+                ["4080418644"]=1,["809229260"]=0.15,["2250533757"]=4,["1873752457"]=100,
+                ["173226756"]=1,["700317374"]=1,["1940865751"]=1,["210067635"]=2,
+                ["pseudo.pseudo_total_resistance"]=1,["pseudo.pseudo_total_attributes"]=0.8,
+                ["pseudo.pseudo_increased_energy_shield"]=0.6
+            };
+            var weighted=new List<object>();
+            var required=new List<object>();
+            var seen=new HashSet<string>();
+            void Add(string id,double weight)
+            {
+                if(seen.Add(id)) weighted.Add(new {id,value=new {weight}});
+            }
+            if(slot=="Weapon 1" && Json.Read(json)["name"].Text=="Tyranny's Grip")
+            {
+                q["type"]="Runemastered Ironhead Spear";
+                // Approximate local pDPS. A smaller attack speed penalty ranks higher.
+                Add("explicit.stat_1509134228",1);
+                Add("explicit.stat_210067635",3.1);
+            }
+            else
+            {
+                foreach(var f in original["filters"])
+                {
+                    string id=f["id"].Text;
+                    if(slot=="Boots" && id=="pseudo.pseudo_increased_energy_shield") id="explicit.stat_4015621042";
+                    string key=id.StartsWith("explicit.stat_")?id.Substring("explicit.stat_".Length):id;
+                    if(points.TryGetValue(key,out double w)) Add(id,w);
+                    if(!f["disabled"].True || key=="3249412463")
+                        {
+                            var row=new Dictionary<string,object>{{"id",id},{"disabled",f["disabled"].True}};
+                            if(f["value"]["min"].Number is double min) row["value"]=new {min};
+                            required.Add(row);
+                        }
+                }
+            }
+            if(weighted.Count==0) return json;
+            var stats=new List<object>();
+            if(required.Count>0) stats.Add(new {type="and",filters=required});
+            stats.Add(new {type="weight",filters=weighted,value=new {min=0}});
+            q["stats"]=stats;
+            return Json.Write(q);
+        }
+
         public static string FromQuery(string query, string name)
         {
             var q = Json.Read<Dictionary<string, object>>(query);

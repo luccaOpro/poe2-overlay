@@ -50,7 +50,7 @@ namespace PobOverlay
         static Node Request(string path,string payload=null)
         {
             var r=(HttpWebRequest)WebRequest.Create(Host+path);
-            r.UserAgent="PobOverlay/0.13.3 (contact: github.com/luccaOpro/poe2-overlay)";
+            r.UserAgent="PobOverlay/0.14.0 (contact: github.com/luccaOpro/poe2-overlay)";
             r.Accept="application/json"; r.AllowAutoRedirect=false;
             r.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
             r.Timeout=r.ReadWriteTimeout=6000;
@@ -93,6 +93,8 @@ namespace PobOverlay
             var filters = new Dictionary<string,object> {
                 ["type_filters"]=new { filters=new {rarity=new {option=rarity.ToLowerInvariant()}} }
             };
+            if(rarity=="Normal" && details!=null && details["craftLevel"].Int>0)
+                filters["misc_filters"]=new {filters=new {ilvl=new {min=details["craftLevel"].Int},corrupted=new {option="false"}}};
             if (rarity != "Normal")
             {
                 if (details == null) return null;
@@ -115,6 +117,7 @@ namespace PobOverlay
                         double scale=Math.Pow(10,digits);
                         values["min"]=Math.Ceiling((v-delta)*scale-1e-8)/scale;
                         values["max"]=Math.Floor((v+delta)*scale+1e-8)/scale;
+                        if(mod["craftMinimum"].True){values["min"]=v;values.Remove("max");}
                     }
                     var target=kind=="explicit" ? explicitMods : implicitMods;
                     if (target.ContainsKey(id)) partial=true;
@@ -128,12 +131,14 @@ namespace PobOverlay
                     if(min>0) filters["equipment_filters"]=new {filters=new Dictionary<string,object>{{primary["id"].Text,new {min}}}};
                 }
                 int count=explicitMods.Count;
+                if (partial && details["craftTarget"].True) return null;
                 if (count==0 || (rarity=="Rare" && count<2)) return null;
-                int required=broad && rarity=="Rare" && count>=4 ? count-1 : count;
+                int required=broad && !details["craftTarget"].True && rarity=="Rare" && count>=4 ? count-1 : count;
                 if (required==count) groups.Add(new {type="and",filters=explicitMods.Values.ToArray()});
                 else groups.Add(new {type="count",value=new {min=required},filters=explicitMods.Values.ToArray()});
                 if (implicitMods.Count>0) groups.Add(new {type="and",filters=implicitMods.Values.ToArray()});
-                filters["misc_filters"]=new {filters=new {corrupted=new {option=details["item"]["corrupted"].True ? "true" : "false"}}};
+                if(details["craftLevel"].Int>0) filters["misc_filters"]=new {filters=new {ilvl=new {min=details["craftLevel"].Int},corrupted=new {option="false"}}};
+                else filters["misc_filters"]=new {filters=new {corrupted=new {option=details["item"]["corrupted"].True ? "true" : "false"}}};
                 label=(required<count ? L("Mín.","Min.") : broad ? L("Aprox.","Similar") : L("Afijos","Mods"))+" "+required+"/"+count+(partial ? L(" parcial"," partial") : "");
                 if(primary!=null) label+=" · "+primary["id"].Text.ToUpperInvariant()+" ≥ "+Math.Floor(primary["value"].Number.Value*(broad?.75:.85));
             }
@@ -177,7 +182,7 @@ namespace PobOverlay
             return "\n"+L("Anuncios verificados · ","Verified listings · ")+(needed<requested ? L("Mínimo ","Minimum ")+minimum+"/"+total+" · " : "")+complete;
         }
 
-        internal static string Sample(Node result,string basis,string rarity,string label,Func<string,double?> rate=null,string body=null)
+        internal static string Sample(Node result,string basis,string rarity,string label,Func<string,double?> rate=null,string body=null,Action<double> observed=null)
         {
             if (result == null) return L("Sin ofertas de compra inmediata","No instant buyout listings");
             var offers=result["result"].Where(x=>x["item"]["baseType"].Text==basis && x["item"]["rarity"].Text==rarity)
@@ -203,12 +208,17 @@ namespace PobOverlay
                 string amount=n>=3 ? "≈ "+F(median)+" "+unit+"  ·  "+L("Desde ","From ")+F(sorted[0])+" "+unit :
                     F(sorted[0])+(sorted.Last()>sorted[0]?"–"+F(sorted.Last()):"")+" "+unit;
                 bool weak=label.Contains("partial") || label.Contains("parcial") || label.StartsWith("Min.") || label.StartsWith("Mín.") || n<4 || sorted.Last()>sorted.First()*3 || group.Any(x=>x.seller=="");
+                if(!weak && observed!=null && values.All(v=>v.currency==group.Key))
+                {
+                    var factor=group.Key=="exalted"?1.0:rate?.Invoke(group.Key);
+                    if(factor>0) observed(median*factor.Value);
+                }
                 return amount+"  ·  "+n+L(n==1?" vendedor":" vendedores",n==1?" seller":" sellers")+(weak?L(" · baja confianza"," · low confidence"):L(" · confianza media"," · medium confidence"));
             }
             return label+"  ·  "+string.Join("\n",values.GroupBy(x=>x.currency).Select(Format))+Coverage(result,body,basis,rarity);
         }
 
-        public static async Task<string> Check(string league,string basis,string rarity,Func<bool> valid,Node details=null,Func<string,double?> rate=null)
+        public static async Task<string> Check(string league,string basis,string rarity,Func<bool> valid,Node details=null,Func<string,double?> rate=null,Action<double> observed=null)
         {
             var body=Query(basis,rarity,details,false,out var label);
             if (body==null) return L("Sin afijos suficientes para comparar","Insufficient comparable modifiers");
@@ -220,7 +230,7 @@ namespace PobOverlay
                 if(Cache.TryGetValue(key,out var hit) && hit.until>DateTime.UtcNow)
                 {
                     if(hit.broad) body=Query(basis,rarity,details,true,out label);
-                    return Sample(hit.rows,basis,rarity,label,rate,body);
+                    return Sample(hit.rows,basis,rarity,label,rate,body,observed);
                 }
                 if(pause>DateTime.UtcNow) return L("Mercado en pausa","Market cooldown")+" · "+Math.Ceiling((pause-DateTime.UtcNow).TotalSeconds)+" s";
                 bool expanded=false;
@@ -258,7 +268,7 @@ namespace PobOverlay
                 }
                 foreach(var old in Cache.Where(x=>x.Value.until<DateTime.UtcNow).Select(x=>x.Key).ToArray()) Cache.Remove(old);
                 Cache[key]=(DateTime.UtcNow.AddMinutes(5),rows,expanded);
-                return Sample(rows,basis,rarity,label,rate,body);
+                return Sample(rows,basis,rarity,label,rate,body,observed);
             }
             catch(Exception e)
             {

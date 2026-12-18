@@ -27,7 +27,7 @@ namespace PobOverlay
 
     partial class PanelWindow : Window
     {
-        static readonly string[] allTabs = { "Personaje", "Items", "Habilidades", "Tienda", "Guía", "Precios", "Comparados", "Ajustes" };
+        static readonly string[] allTabs = { "Personaje", "Items", "Habilidades", "Tienda", "Guía", "Crafting", "Precios", "Comparados", "Ajustes" };
         readonly TextBlock identityTitle = Ui.Text("Personaje", "Text", 14, true);
         readonly Button portrait;
         readonly Border face = new Border { Width = 33, Height = 33 };
@@ -529,6 +529,7 @@ namespace PobOverlay
             if (news) { News.Draw(body, () => { NewsRead(); tab = "Personaje"; scroll.ScrollToTop(); Draw(); }); return; }
             if (tab != "Ajustes" || !app.ManualUpdate) DrawUpdate();
             if (tab != "Precios") prices.Leave();
+            if (tab == "Crafting") { DrawCraft(); return; }
             if (tab == "Precios") { prices.Draw(body); return; }
             if (tab == "Ajustes") { DrawSettings(); return; }
             if (tab == "Comparados") { DrawHistory(); return; }

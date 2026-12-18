@@ -126,6 +126,55 @@ namespace PobOverlay
                 var body=Json.Write(new {query=new {stats=new[]{new {filters=new[]{new {id="explicit.stat_1",value=new {min=10,max=15}}}}}}});
                 Ok(MarketQuote.Coverage(rows,body,"Ring","Magic").EndsWith("1/2"),"verifica valores");
             }
+            {
+                var spear=Json.Write(new {name="Tyranny's Grip",type="Ironhead Spear",stats=new[]{new {type="and",filters=new object[0]}}});
+                var q=MarketSaves.MappingQuery(spear,"Weapon 1");
+                var savedSpear=Json.Read(MarketSaves.FromQuery(q,"PoB Arma"));
+                Ok(savedSpear["query"]["type"].Text=="Runemastered Ironhead Spear" && savedSpear["query"]["stats"].First()["filters"].Count==2 && savedSpear["sort"]["statgroup.0"].Text=="desc","lanza de mapas con pesos y base correcta");
+                Ok(!MarketSaves.EarlyMapping(Json.Write(new {name="Campaign"})),"no aplicar pesos de mapas en campaña");
+            }
+            {
+                var bounds=CraftDeal.Interval(5,10);
+                Ok(Math.Abs(bounds.low-23.6593)<.001 && Math.Abs(bounds.high-76.3407)<.001,"Wilson 5/10");
+                Ok(CraftDeal.Interval(0,10).low==0 && CraftDeal.Interval(0,10).high>27 && CraftDeal.Interval(10,10).high==100,"incertidumbre incluso sin fallos o aciertos");
+                Ok(CraftDeal.AtLeastOne(50,3)==87.5 && CraftDeal.AtLeastOne(0,500)==0,"intentos independientes");
+                Ok(CraftDeal.Risk(10,4,30,8)==70 && CraftDeal.Risk(10,4,30,11)==100 && CraftDeal.Risk(10,4,30,4)==0,"riesgo según costo de oportunidad");
+                Ok(CraftDeal.Profit(20,2,50,8)==3 && CraftDeal.Profit(20,2,0,8)==-6,"margen frente a vender ahora");
+                var query=MarketQuote.Query("Gold Ring","Normal",Json.Read("{\"craftLevel\":80}"),false,out _);
+                Ok(Json.Read(query)["query"]["filters"]["misc_filters"]["filters"]["ilvl"]["min"].Int==80,"bases de nivel 80");
+                var pob=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Path of Building Community (PoE2)");
+                if(File.Exists(Path.Combine(pob,"Data","ModItem.lua")))
+                {
+                    var data=new CraftData(pob);
+                    string normal="Item Level: 80";
+                    string magic=normal+"\n{ Prefix Modifier \"Virile\" (Tier: 1) }\n+134(120-139) to maximum Life";
+                    var first=data.Inspect(normal,"Gold Ring","Normal");
+                    var second=data.Inspect(magic,"Gold Ring","Magic");
+                    var added=first.Addition(second,first.Next);
+                    Ok(added!=null && first.Meets(added,added) && second.Addition(second,second.Next)==null,"detección de intento y duplicado");
+                    Ok(first.Addition(data.Inspect(magic.Replace("80","81"),"Gold Ring","Magic"),first.Next)==null,"no mezclar niveles");
+                    Ok(second.Legal(second.Next).All(m=>m.Side=="Suffix") && second.Legal("Regal Orb").Any(m=>m.Side=="Prefix"),"huecos por tipo de orbe");
+                    Ok(added.Hash!="" && first.Recipe(first.Next,added)!=second.Recipe(second.Next,added),"receta aislada y hash de vida");
+                    Ok(first.Next=="Orb of Transmutation" && first.Pool.Count>20,"normal de nivel 80");
+                    Ok(second.Next=="Orb of Augmentation" && second.Prefix==1 && second.Rolls.First().mod.Tier==1,"prefijo T1 y siguiente orbe");
+                    Ok(!second.Available.Any(x=>x.Group=="IncreasedLife") && second.Options.All(x=>x.mod.Group!="IncreasedLife"),"bloqueo por grupo de vida");
+                    data.Inspect(normal,"Sleek Jacket","Normal");
+                    Ok(second.Rolls.First().mod.Tier==1 && second.Rolls.First().mod.TargetMin==120,"tiers independientes entre bases");
+                    var target=Json.Read(Json.Write(new {craftLevel=80,craftTarget=true,mods=new[]{new {kind="explicit",ids=new[]{"explicit.stat_3299347043"},value=120,craftMinimum=true}}}));
+                    var request=Json.Read(MarketQuote.Query("Gold Ring","Magic",target,true,out _))["query"];
+                    var span=request["stats"].First()["filters"].First()["value"];
+                    Ok(span["min"].Int==120 && !span["max"].Exists && request["filters"]["misc_filters"]["filters"]["ilvl"]["min"].Int==80,"conserva el mínimo objetivo y el nivel");
+                    Ok(second.Options.Count>0,"esencias compatibles");
+                    Ok(!data.Inspect(magic+"\nCorrupted","Gold Ring","Magic").CanPlan,"corrupto");
+                    Ok(!data.Inspect(normal,"Gold Ring","Rare").CanPlan,"raro sin detalle");
+                    Ok(!data.Inspect(normal,"Gold Ring","Unique").CanPlan,"único");
+                    Ok(!data.Inspect(magic.Replace("80","20"),"Gold Ring","Magic").CanPlan,"ilvl insuficiente");
+                    Ok(data.Inspect(normal,"Rattling Sceptre","Normal").CanPlan,"cetro para esbirros");
+                    var full=data.Inspect(magic+"\n{ Suffix Modifier \"of the Seal\" }\n+8% to Cold Resistance","Gold Ring","Magic");
+                    Ok(full.Next=="Regal Orb","mágico con los dos afijos");
+                    Ok(!data.Inspect(magic.Replace("Virile","Unknown"),"Gold Ring","Magic").CanPlan,"afijo no verificado");
+                }
+            }
             var dir = Path.Combine(Path.GetTempPath(), "pob-market-" + Guid.NewGuid().ToString("N"));
             var backups = dir + "-backups";
             string At(int i) => Path.Combine(dir, "TradeMarketSearch" + i + ".data");

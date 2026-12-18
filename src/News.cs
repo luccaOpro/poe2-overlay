@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.13.3";
+        public const string Version = "0.14.0";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -18,16 +18,14 @@ namespace PobOverlay
 
             var how = new StackPanel();
             bool en=Lang.English;
-            how.Children.Add(Ui.Title(en?"Character refresh":"Actualizar personaje", "Gold"));
-            how.Children.Add(Line("\uE721",en?"Ctrl+C compares equipment and checks asking prices. Similar matches may use wider ranges.":"Ctrl+C compara equipo y consulta ofertas. Las coincidencias aproximadas pueden tener rangos más amplios."));
-            how.Children.Add(Line("\uE734",en?"Refresh only syncs your character. Use the star in Guide to save market searches.":"Actualizar solo sincroniza el personaje. Usá la estrella de Guía para guardar búsquedas en el mercado."));
-            how.Children.Add(Line("\uE8EC",en?"One price per seller. The sample is drawn from the cheapest listings, not completed sales.":"Un precio por vendedor. La muestra usa las ofertas más económicas. No registra ventas cerradas."));
-            how.Children.Add(Line("\uE707",en?"In Profile, check projected resistances and find gear for each gap.":"En Perfil, revisá resistencias proyectadas y buscá equipo para cubrir lo que falta."));
-            how.Children.Add(Line("\uE707",en?"Copy a waystone to check marked modifiers. Edit your build rules in Settings.":"Copiá una piedra de mapa para ver alertas. Editá las reglas de tu build en Ajustes."));
-            how.Children.Add(Line("\uE916",en?"Expand Session in Profile for map times and XP. Optional live XP is in Settings.":"Desplegá Sesión en Perfil para ver tiempos de mapas y XP. Activá la lectura en vivo en Ajustes."));
+            how.Children.Add(Ui.Title("Crafting", "Gold"));
+            how.Children.Add(Line("\uE721",en?"Use Ctrl+Alt+C in the English client to inspect gear. Choose an orb and target tier.":"Usá Ctrl+Alt+C con el juego en inglés. Elegí orbe y tier objetivo."));
+            how.Children.Add(Line("\uE734",en?"Copy again to confirm a hit or miss. Include every attempt for useful estimates.":"Volvé a copiar para confirmar acierto o fallo. Registrá todos los intentos."));
+            how.Children.Add(Line("\uE8EC",en?"Simulate risk and margin vs selling now. Asking prices may differ from actual sales.":"Simulá riesgo y margen frente a vender hoy. Los anuncios pueden diferir de las ventas."));
+            how.Children.Add(Line("\uE707",en?"Track costs and sales by league. Compare level 80 bases in Opportunities.":"Anotá costos y ventas por liga. Compará bases de nivel 80 en Oportunidades."));
             body.Children.Add(Ui.Card(how));
 
-            var ok = Ui.Primary("Entendido", done);
+            var ok = Ui.Primary(en?"Got it":"Entendido", done);
             ok.HorizontalAlignment = HorizontalAlignment.Left;
             body.Children.Add(ok);
         }

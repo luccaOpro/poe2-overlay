@@ -363,6 +363,7 @@ namespace PobOverlay
                 return;
             }
             string price = Lang.English ? "Checking price…" : "Consultando precio…";
+            panel.CraftCopy(text,item,price);
             compare.Copied(at,text,price);
             string completedQuote=null;
             async Task Check()
@@ -370,7 +371,7 @@ namespace PobOverlay
                 string lg = League;
                 try
                 {
-                    string quote = await Prices.Lookup(text,()=>id==compareId && compare.IsVisible,History);
+                    string quote = await Prices.Lookup(text,()=>id==compareId && compare.IsVisible,History,value=>{if(id==compareId && lg==League) panel.CraftValue(text,value);});
                     if (id != compareId || lg != League) return;
                     if (quote != null) price = quote;
                 }
@@ -381,6 +382,7 @@ namespace PobOverlay
                 }
                 if (id == compareId && lg==League)
                 {
+                    panel.CraftQuote(text,price);
                     completedQuote=price;
                     compare.SetPrice(price);
                     var entry=History.LastOrDefault(x=>x.Text==text && x.League==lg);

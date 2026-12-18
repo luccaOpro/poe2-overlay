@@ -685,6 +685,9 @@ function M.marketSave(build, g, revision)
 			filters[#filters + 1] = { id = id, value = value, disabled = unique or not m.required }
 		end
 	end
+	if g.mapping and g.slot=="Charm 1" and (g.base=="Thawing Charm" or g.base=="Staunching Charm" or g.base=="Stone Charm") then
+		return { status={option="securable"}, type=g.base, stats=arr { {type="and",filters=arr {}} } }
+	end
 	if not unique and #filters == 0 and not anyBase[g.slot] and not g.slot:find("^Weapon") then return nil end
 	local query = { status = { option = "securable" }, stats = arr { { type = "and", filters = filters } } }
 	if unique then
@@ -695,7 +698,7 @@ function M.marketSave(build, g, revision)
 	group(query, "type_filters").rarity = { option = "nonunique" }
 	if not anyBase[g.slot] then query.type = f.item.base end
 	group(query, "req_filters").lvl = { max = build.characterLevel }
-	M.addSum(build, query, M.guideSlot(g), { type = query.type, weights = g.weights }, revision)
+	if not g.mapping then M.addSum(build, query, M.guideSlot(g), { type = query.type, weights = g.weights }, revision) end
 	return query
 end
 

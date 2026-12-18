@@ -195,7 +195,7 @@ namespace PobOverlay
             return Array.Empty<string>();
         }
 
-        internal async Task<string> Lookup(string text, Func<bool> valid, IEnumerable<Compared> history)
+        internal async Task<string> Lookup(string text, Func<bool> valid, IEnumerable<Compared> history, Action<double> observed=null)
         {
             string T(string es,string en) => Lang.English ? en : es;
             if (!Enabled) return T("Precios desactivados","Prices disabled");
@@ -210,6 +210,8 @@ namespace PobOverlay
                 if (item.Rarity=="Normal" || item.Rarity=="Magic" || item.Rarity=="Rare")
                 {
                     Node details = null;
+                    if(item.Rarity=="Normal" && int.TryParse(System.Text.RegularExpressions.Regex.Match(text,@"(?m)^Item Level: *(\d+)").Groups[1].Value,out int ilvl) && ilvl>0)
+                        details=Json.Read(Json.Write(new {craftLevel=ilvl}));
                     var basis=Icons.TradeBase(text,item.Rarity);
                     if (item.Rarity != "Normal")
                     {
@@ -231,7 +233,7 @@ namespace PobOverlay
                             var name=coin switch { "divine"=>"Divine Orb","chaos"=>"Chaos Orb","vaal"=>"Vaal Orb","regal"=>"Regal Orb","alch"=>"Orb of Alchemy","annul"=>"Orb of Annulment","mirror"=>"Mirror of Kalandra",_=>"" };
                             return Peek(name,currencyTypes)?.Ex;
                         }
-                        var sample = await MarketQuote.Check(selectedLeague,basis,item.Rarity,()=>valid() && league()==selectedLeague,details,Rate);
+                        var sample = await MarketQuote.Check(selectedLeague,basis,item.Rarity,()=>valid() && league()==selectedLeague,details,Rate,observed);
                         if (sample == null) return null;
                         var extra = listing.Success ? T("Precio publicado","Asking price")+"  ·  "+listing.Groups[1].Value+" "+listing.Groups[2].Value : ItemCard.Reference(text,history,selectedLeague);
                         return extra == null ? sample : sample+"\n"+extra;

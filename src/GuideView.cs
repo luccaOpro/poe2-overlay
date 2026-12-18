@@ -405,17 +405,21 @@ namespace PobOverlay
         internal static async Task<List<string>> MarketSearches(App app, List<Node> slots, List<object> weights, Action<int, int> progress = null, List<(string Name, string Query)> links = null)
         {
             var list = new List<string>();
+            var file=app.Settings.GuideFile;
+            bool mapping=File.Exists(file) && MarketSaves.EarlyMapping(File.ReadAllText(file));
             for (int i = 0; i < slots.Count; i++)
             {
                 var s = slots[i];
                 progress?.Invoke(i + 1, slots.Count);
                 var a = Args(s);
+                if(mapping) a["mapping"]=true;
                 if (weights.Count > 0) a["weights"] = weights;
                 var query = (await app.Engine.Call("marketSave", a))["query"].Text;
                 if (query == "") continue; // frascos y charms sin nada que filtrar no gastan uno de los 20 lugares
+                if(mapping) query=MarketSaves.MappingQuery(query,s["slot"].Text);
                 // La base solo va en el nombre si se busca esa base.
                 var what = s["unique"].Text != "" ? s["unique"].Text : Json.Read(query)["type"].Text;
-                var name = MarketSaves.NameFor(Names.Slot(s["slot"].Text), what);
+                var name = MarketSaves.NameFor(Names.Slot(mapping && what=="Ultimate Mana Flask" ? "Flask 2" : s["slot"].Text), what);
                 list.Add(MarketSaves.FromQuery(query, name));
                 links?.Add((name, query));
             }

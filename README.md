@@ -1,8 +1,19 @@
 # PoB Overlay
 
-**[Descargar 0.13.3 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.13.3/PobOverlay-0.13.3.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.14.0 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.14.0/PobOverlay-0.14.0.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
-## Guía rápida de la 0.13.3
+## Guía rápida de la 0.14.0
+
+### Crafting
+
+Con el cliente en inglés copiá el equipo con **Ctrl+Alt+C**. En Objeto elegí el orbe y el afijo. Después del paso, volvé a copiar y confirmá si es la misma pieza. Se reconoce un afijo nuevo si se conservan los anteriores. Ante cambios ambiguos, actualizá los totales manualmente en Simular.
+
+- Se cubren transmutación, aumento, regal, exaltado y esencias compatibles de mágico a raro. Los tiers dependen de los datos locales de PoB. Los perfiles de prioridad son orientativos.
+- La muestra acumulada por liga, base, nivel, huecos, orbe, candidatos y objetivo reemplaza la hipótesis manual. Incluí los fallos. El intervalo de Wilson al 95% mide incertidumbre de la frecuencia para intentos independientes en condiciones equivalentes. No cubre sesgos, cambios de parche ni incertidumbre de los precios. Reiniciá con 0 y 0 si cambian las reglas.
+- El margen esperado pondera las dos reventas tras la rebaja y resta el valor actual y el costo del paso. Cada pieza del lote se procesa una vez. Los anuncios son referencias. En Registro cargá costos y ventas efectivas para medir el ROI realizado.
+- Oportunidades compara bases de nivel 80 y estima el mínimo de aciertos necesario si el fallo no se revende. El orden de escenarios usa el margen inferior cuando hay muestra y el valor supuesto en los demás.
+
+
 
 Actualizar consulta el personaje sin escribir favoritos. Para guardar mejoras usá la estrella de Guía. Si falla la sesión, iniciá sesión en PoB e importá desde Import/Export.
 
