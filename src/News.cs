@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.14.1";
+        public const string Version = "0.14.2";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -18,11 +18,11 @@ namespace PobOverlay
 
             var how = new StackPanel();
             bool en=Lang.English;
-            how.Children.Add(Ui.Title("Crafting", "Gold"));
-            how.Children.Add(Line("\uE721",en?"Open Crafting and press Ctrl+C in the English client. Use Ctrl+Alt+C for ambiguous affixes.":"Abrí Crafting y usá Ctrl+C con el juego en inglés. Si hay dudas, usá Ctrl+Alt+C."));
-            how.Children.Add(Line("\uE734",en?"Compare orbs with selling now using Craft of Exile weights and grouped asking prices.":"Compará orbes y venta con pesos de Craft of Exile y precios agrupados del mercado."));
-            how.Children.Add(Line("\uE8EC",en?"Simulate risk and margin vs selling now. Asking prices may differ from actual sales.":"Simulá riesgo y margen frente a vender hoy. Los anuncios pueden diferir de las ventas."));
-            how.Children.Add(Line("\uE707",en?"Track costs and sales by league. Compare level 80 bases in Opportunities.":"Anotá costos y ventas por liga. Compará bases de nivel 80 en Oportunidades."));
+            how.Children.Add(Ui.Title("Ctrl+C", "Gold"));
+            how.Children.Add(Line("\uE721",en?"Compare gear, prices and crafting advice beside the cursor, even with Crafting closed.":"Compará el equipo, el precio y la recomendación junto al cursor, incluso con Crafting cerrado."));
+            how.Children.Add(Line("\uE734",en?"When an orb looks worthwhile, its icon and estimated margin appear in the tooltip.":"Si conviene usar un orbe, la ficha muestra su ícono y el margen estimado."));
+            how.Children.Add(Line("\uE8EC",en?"Price spread and listing age flag uncertain sales. Offers are not completed sales.":"La dispersión y antigüedad de las ofertas señalan ventas inciertas. Los anuncios no confirman ventas."));
+            how.Children.Add(Line("\uE707",en?"Fewer automatic lookups. Market cooldowns survive restarts.":"Menos consultas automáticas. Las pausas del mercado se respetan al reiniciar."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary(en?"Got it":"Entendido", done);

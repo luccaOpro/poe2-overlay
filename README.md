@@ -1,12 +1,12 @@
 # PoB Overlay
 
-**[Descargar 0.14.1 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.14.1/PobOverlay-0.14.1.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.14.2 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.14.2/PobOverlay-0.14.2.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
-## Guía rápida de la 0.14.1
+## Guía rápida de la 0.14.2
 
 ### Crafting
 
-Abrí Crafting y copiá el equipo con **Ctrl+C** en el cliente en inglés. Si hay afijos ambiguos o combinados, usá **Ctrl+Alt+C**. Después del paso volvé a copiar para confirmar el resultado.
+Copiá el equipo con **Ctrl+C** en el cliente en inglés. La ficha junto al cursor conserva la comparación de PoB y el precio. Con precios activos puede sugerir guardar, probar una venta o aplicar un orbe sin abrir Crafting. Los avisos de competencia se basan en ofertas, no en ventas confirmadas. Las consultas adicionales son limitadas y el tiempo de espera del mercado se conserva al reiniciar. Si hay afijos ambiguos o combinados, usá **Ctrl+Alt+C**. Después del paso volvé a copiar para confirmar el resultado.
 
 La vista rápida compara la venta con un paso por orbe. Pondera tiers disjuntos de Craft of Exile. Los grupos usan la mediana de anuncios económicos de vendedores distintos. El porcentaje tasado mide la probabilidad cubierta por esos grupos. El resto usa la referencia de la rareza resultante con los afijos conservados o cero si falta. Una recomendación positiva exige cubrir el costo incluso tomando cero para el resto. Las ofertas pueden incluir afijos adicionales y no garantizan ventas. Las consultas se hacen por tandas para respetar los límites del mercado. Usá **Ampliar cobertura** para continuar.
 

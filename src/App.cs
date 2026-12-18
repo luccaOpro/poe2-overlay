@@ -104,6 +104,7 @@ namespace PobOverlay
             Lang.English = Settings.Language == "en";
             Ui.Apply(Settings.Theme, Settings.Opacity);
             Icons.On = Settings.Icons;
+            MarketQuote.RestorePause(System.IO.Path.Combine(PobOverlay.Settings.Folder,"trade-wait.txt"));
             compare = new CompareWindow();
             compare.Dismissed += () => ++compareId;
             panel = new PanelWindow(this);
@@ -369,9 +370,12 @@ namespace PobOverlay
             async Task Check()
             {
                 string lg = League;
+                SaleSignal signal=null;double? current=null;
                 try
                 {
-                    string quote = await Prices.Lookup(text,()=>id==compareId && compare.IsVisible,History,value=>{if(id==compareId && lg==League) panel.CraftValue(text,value);});
+                    await Task.Delay(180);
+                    if(id!=compareId || !compare.IsVisible || lg!=League)return;
+                    string quote = await Prices.Lookup(text,()=>id==compareId && compare.IsVisible,History,value=>{if(id==compareId && lg==League) {current=value;panel.CraftValue(text,value);}},read=>signal=read);
                     if (id != compareId || lg != League) return;
                     if (quote != null) price = quote;
                 }
@@ -385,6 +389,8 @@ namespace PobOverlay
                     panel.CraftQuote(text,price);
                     completedQuote=price;
                     compare.SetPrice(price);
+                    if(item.Rarity=="Normal" || item.Rarity=="Magic" || item.Rarity=="Rare")
+                        _=panel.AdviseDrop(text,signal,current,()=>id==compareId && lg==League && compare.IsVisible,compare);
                     var entry=History.LastOrDefault(x=>x.Text==text && x.League==lg);
                     if(entry!=null){entry.Quote=price;StateChanged();}
                 }

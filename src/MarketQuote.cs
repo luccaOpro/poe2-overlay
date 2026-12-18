@@ -12,25 +12,91 @@ using System.Threading.Tasks;
 namespace PobOverlay
 {
     // User-triggered, anonymous listing samples. Never send clipboard text or account information.
+    sealed class SaleSignal
+    {
+        public int Sellers,Near,Old,Timed;
+        public double Floor,High,Typical;
+        public bool Partial;
+        public bool Spread=>High>Floor*3;
+        public bool Stale=>Old>=3 && Old*2>=Near;
+        public bool Reliable=>Sellers>=4 && !Partial && !Spread && !Stale;
+        public bool Crowded=>Near>=5 && Floor<=1 && Typical<=1.25 && !Partial && !Spread;
+        public bool TryList=>Reliable && !Crowded && Typical>1 && Timed>=3 && Old==0;
+        public static SaleSignal Read(IEnumerable<(string seller,double price,string indexed)> rows,bool partial,DateTimeOffset now)
+        {
+            var sorted=rows.Where(x=>x.seller!="" && x.price>0).GroupBy(x=>x.seller,StringComparer.OrdinalIgnoreCase)
+                .Select(g=>g.OrderBy(x=>x.price).First()).OrderBy(x=>x.price).ToList();
+            if(sorted.Count==0)return null;
+            var signal=new SaleSignal{Sellers=sorted.Count,Floor=sorted[0].price,High=sorted.Last().price,
+                Typical=sorted[(sorted.Count-1)/4].price,Partial=partial};
+            foreach(var row in sorted.Where(x=>x.price<=signal.Typical*1.25))
+            {
+                signal.Near++;
+                if(!DateTimeOffset.TryParse(row.indexed,CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out var time) || time>now)continue;
+                signal.Timed++;
+                if(now-time>=TimeSpan.FromHours(48))signal.Old++;
+            }
+            return signal;
+        }
+    }
     static class MarketQuote
     {
         const string Host = "https://www.pathofexile.com/api/trade2/";
         static readonly SemaphoreSlim Gate = new SemaphoreSlim(1);
         static readonly Dictionary<string,(DateTime until,Node rows,bool broad)> Cache = new Dictionary<string,(DateTime,Node,bool)>();
-        static DateTime pause;
+        static DateTime pause,reserve,prevent,nextSearch,nextFetch,nextExtra;
+        static string pauseFile;
+        internal static void RestorePause(string file)
+        {
+            pauseFile=file;
+            try
+            {
+                if(!File.Exists(file))return;
+                var times=File.ReadAllLines(file);
+                if(times.Length!=2)return;
+                if(long.TryParse(times[0],out var server) && server>pause.Ticks && server<=DateTime.MaxValue.Ticks)pause=new DateTime(server,DateTimeKind.Utc);
+                if(long.TryParse(times[1],out var local) && local>prevent.Ticks && local<=DateTime.MaxValue.Ticks)prevent=new DateTime(local,DateTimeKind.Utc);
+            }
+            catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+        static void StorePause()
+        {
+            if(pauseFile==null)return;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(pauseFile));
+                File.WriteAllLines(pauseFile,new[]{pause.Ticks.ToString(),prevent.Ticks.ToString()});
+            }
+            catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+        internal static string WaitReason(DateTime now)
+        {
+            if(pause>now)return L("Límite del servidor","Server rate limit")+" · "+Math.Ceiling((pause-now).TotalSeconds)+" s";
+            if(prevent>now)return L("Pausa preventiva local","Local safety pause")+" · "+Math.Ceiling((prevent-now).TotalSeconds)+" s";
+            return null;
+        }
+        static async Task<bool> Ready(bool search,Func<bool> valid)
+        {
+            if(Cooling || !valid())return false;
+            var wait=(search?nextSearch:nextFetch)-DateTime.UtcNow;
+            if(wait>TimeSpan.Zero)await Task.Delay(wait);
+            if(Cooling || !valid())return false;
+            if(search)nextSearch=DateTime.UtcNow.AddSeconds(2);
+            else nextFetch=DateTime.UtcNow.AddSeconds(1);
+            return true;
+        }
         static string L(string es,string en) => Lang.English ? en : es;
 
-        static void Limits(HttpWebResponse response)
+        internal static void Limits(WebHeaderCollection headers,int status,DateTime now)
         {
-            var now = DateTime.UtcNow;
+            var previous=pause;var previousLocal=prevent;
             void Wait(int seconds)
             {
                 var until = now.AddSeconds(Math.Max(1,Math.Min(86400,seconds))+1);
                 if (until>pause) pause=until;
             }
-            var headers=response.Headers;
             if (int.TryParse(headers["Retry-After"],out int retry)) Wait(retry);
-            else if ((int)response.StatusCode==429) Wait(300);
+            else if(DateTimeOffset.TryParse(headers["Retry-After"],CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out var retryAt) && retryAt.UtcDateTime>now)Wait((int)Math.Ceiling((retryAt.UtcDateTime-now).TotalSeconds));
             foreach (var rule in (headers["X-Rate-Limit-Rules"] ?? "ip").Split(','))
             {
                 var key="X-Rate-Limit-"+rule.Trim();
@@ -42,15 +108,30 @@ namespace PobOverlay
                     if (w.Length!=3 || s.Length!=3) continue;
                     if (int.TryParse(s[2],out int blocked) && blocked>0) Wait(blocked);
                     if (int.TryParse(w[0],out int max) && int.TryParse(s[0],out int used)
-                        && int.TryParse(w[1],out int duration) && used>=max-1) Wait(duration);
+                        && int.TryParse(w[1],out int duration))
+                    {
+                        if(max<=0 || duration<=0 || used<0)continue;
+                        if(blocked<=0 && status!=429 && used>=Math.Max(1,max-1))
+                        {
+                            var safe=now.AddSeconds(Math.Min(86400,duration)+1);
+                            if(safe>prevent)prevent=safe;
+                        }
+                        if(used>=Math.Max(1,max-3))
+                        {
+                            var until=now.AddSeconds(Math.Max(1,Math.Min(86400,duration)));
+                            if(until>reserve)reserve=until;
+                        }
+                    }
                 }
             }
+            if(status==429 && pause<=now)Wait(600);
+            if(previous!=pause || previousLocal!=prevent)StorePause();
         }
 
         static Node Request(string path,string payload=null)
         {
             var r=(HttpWebRequest)WebRequest.Create(Host+path);
-            r.UserAgent="PobOverlay/0.14.1 (contact: github.com/luccaOpro/poe2-overlay)";
+            r.UserAgent="PobOverlay/0.14.2 (contact: github.com/luccaOpro/poe2-overlay)";
             r.Accept="application/json"; r.AllowAutoRedirect=false;
             r.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
             r.Timeout=r.ReadWriteTimeout=6000;
@@ -64,7 +145,7 @@ namespace PobOverlay
             {
                 using(var response=(HttpWebResponse)r.GetResponse())
                 {
-                    Limits(response);
+                    Limits(response.Headers,(int)response.StatusCode,DateTime.UtcNow);
                     if (response.StatusCode!=HttpStatusCode.OK || !response.ContentType.Contains("json")) throw new InvalidDataException();
                     using(var stream=response.GetResponseStream())
                     using(var buffer=new MemoryStream())
@@ -81,7 +162,7 @@ namespace PobOverlay
             }
             catch(WebException err) when(err.Response is HttpWebResponse)
             {
-                using(var response=(HttpWebResponse)err.Response) Limits(response);
+                using(var response=(HttpWebResponse)err.Response) Limits(response.Headers,(int)response.StatusCode,DateTime.UtcNow);
                 throw;
             }
         }
@@ -196,24 +277,24 @@ namespace PobOverlay
             return "\n"+L("Anuncios verificados · ","Verified listings · ")+(needed<requested ? L("Mínimo ","Minimum ")+minimum+"/"+total+" · " : "")+complete;
         }
 
-        internal static string Sample(Node result,string basis,string rarity,string label,Func<string,double?> rate=null,string body=null,Action<double> observed=null,Action<double> indicative=null)
+        internal static string Sample(Node result,string basis,string rarity,string label,Func<string,double?> rate=null,string body=null,Action<double> observed=null,Action<double> indicative=null,Action<SaleSignal> signal=null)
         {
             if (result == null) return L("Sin ofertas de compra inmediata","No instant buyout listings");
             var offers=result["result"].Where(x=>x["item"]["baseType"].Text==basis && x["item"]["rarity"].Text==rarity)
                 .Select(x=>x["listing"]).Where(p=>p["price"]["amount"].Number>0 && Regex.IsMatch(p["price"]["currency"].Text,@"^[a-z0-9_-]+$")).ToList();
             if(offers.Count==0) return L("Sin precios comparables","No comparable prices");
             bool mixed=offers.Select(p=>p["price"]["currency"].Text).Distinct().Count()>1;
-            var values=new List<(string seller,double price,string currency)>();
+            var values=new List<(string seller,double price,string currency,string indexed)>();
             foreach(var offer in offers)
             {
                 var coin=offer["price"]["currency"].Text;
                 double price=offer["price"]["amount"].Number.Value;
                 var factor=coin=="exalted" ? 1.0 : rate?.Invoke(coin);
                 if(mixed && factor>0) {price*=factor.Value;coin="exalted";}
-                values.Add((offer["account"]["name"].Text,price,coin));
+                values.Add((offer["account"]["name"].Text,price,coin,offer["indexed"].Text));
             }
             string F(double v)=>v.ToString(v>=10?"0.#":v>=0.01?"0.##":"0.####",CultureInfo.InvariantCulture);
-            string Format(IGrouping<string,(string seller,double price,string currency)> group)
+            string Format(IGrouping<string,(string seller,double price,string currency,string indexed)> group)
             {
                 var sorted=group.GroupBy(x=>x.seller,StringComparer.OrdinalIgnoreCase).Select(g=>g.Min(v=>v.price)).OrderBy(x=>x).ToArray();
                 int n=sorted.Length;
@@ -222,6 +303,22 @@ namespace PobOverlay
                 string amount=n>=3 ? "≈ "+F(median)+" "+unit+"  ·  "+L("Desde ","From ")+F(sorted[0])+" "+unit :
                     F(sorted[0])+(sorted.Last()>sorted[0]?"–"+F(sorted.Last()):"")+" "+unit;
                 bool weak=label.Contains("partial") || label.Contains("parcial") || label.StartsWith("Min.") || label.StartsWith("Mín.") || n<4 || sorted.Last()>sorted.First()*3 || group.Any(x=>x.seller=="");
+                if(values.All(v=>v.currency==group.Key))
+                {
+                    var ex=group.Key=="exalted"?1.0:rate?.Invoke(group.Key);
+                    if(ex>0)
+                    {
+                        var read=SaleSignal.Read(group.Select(x=>(x.seller,x.price*ex.Value,x.indexed)),
+                            label.Contains("partial") || label.Contains("parcial") || label.StartsWith("Min.") || label.StartsWith("Mín.") ||
+                            label.StartsWith("Similar") || label.StartsWith("Aprox.") || group.Any(x=>x.seller==""),DateTimeOffset.UtcNow);
+                        if(read!=null)
+                        {
+                            weak|=!read.Reliable;
+                            signal?.Invoke(read);
+                            if(read.Spread && n>=4)amount=L("Anuncios ","Listings ")+F(sorted[0])+"–"+F(sorted.Last())+" "+unit;
+                        }
+                    }
+                }
                 if((observed!=null || indicative!=null) && values.All(v=>v.currency==group.Key))
                 {
                     var factor=group.Key=="exalted"?1.0:rate?.Invoke(group.Key);
@@ -236,8 +333,8 @@ namespace PobOverlay
             return label+"  ·  "+string.Join("\n",values.GroupBy(x=>x.currency).Select(Format))+Coverage(result,body,basis,rarity);
         }
 
-        internal static bool Cooling=>DateTime.UtcNow<pause;
-        public static async Task<string> Check(string league,string basis,string rarity,Func<bool> valid,Node details=null,Func<string,double?> rate=null,Action<double> observed=null,Action<double> indicative=null)
+        internal static bool Cooling=>DateTime.UtcNow<pause || DateTime.UtcNow<prevent;
+        public static async Task<string> Check(string league,string basis,string rarity,Func<bool> valid,Node details=null,Func<string,double?> rate=null,Action<double> observed=null,Action<double> indicative=null,Action<SaleSignal> signal=null)
         {
             var body=Query(basis,rarity,details,false,out var label);
             if (body==null) return L("Sin afijos suficientes para comparar","Insufficient comparable modifiers");
@@ -249,18 +346,23 @@ namespace PobOverlay
                 if(Cache.TryGetValue(key,out var hit) && hit.until>DateTime.UtcNow)
                 {
                     if(hit.broad) body=Query(basis,rarity,details,true,out label);
-                    return Sample(hit.rows,basis,rarity,label,rate,body,observed,indicative);
+                    return Sample(hit.rows,basis,rarity,label,rate,body,observed,indicative,signal);
                 }
-                if(pause>DateTime.UtcNow) return L("Mercado en pausa","Market cooldown")+" · "+Math.Ceiling((pause-DateTime.UtcNow).TotalSeconds)+" s";
+                bool background=details!=null && details["backgroundCraft"].True;
+                if(Cooling)return WaitReason(DateTime.UtcNow);
+                if(background && (reserve>DateTime.UtcNow || nextExtra>DateTime.UtcNow))return null;
+                if(!await Ready(true,valid))return WaitReason(DateTime.UtcNow);
+                if(background)nextExtra=DateTime.UtcNow.AddSeconds(30);
                 bool expanded=false;
                 string path="search/"+Uri.EscapeDataString(league);
                 var search=await Task.Run(()=>Request(path,body));
                 if(!valid()) return null;
-                if (rarity!="Normal" && !details["craftBatch"].True && search["result"].Count<3 && pause<=DateTime.UtcNow)
+                if (rarity!="Normal" && !details["craftBatch"].True && search["result"].Count<(signal==null?3:1) && !Cooling && reserve<=DateTime.UtcNow)
                 {
                     string relaxed=Query(basis,rarity,details,true,out var widerLabel);
                     if(relaxed!=body)
                     {
+                        if(!await Ready(true,valid))return WaitReason(DateTime.UtcNow);
                         var wider=await Task.Run(()=>Request(path,relaxed));
                         if(!valid()) return null;
                         if(wider["result"].Count>search["result"].Count) {body=relaxed;search=wider;label=widerLabel;expanded=true;}
@@ -269,6 +371,8 @@ namespace PobOverlay
                 Node rows=null;
                 if(search["total"].Number!=0)
                 {
+                    if(background && reserve>DateTime.UtcNow)return null;
+                    if(!await Ready(false,valid))return WaitReason(DateTime.UtcNow);
                     var ids=search["result"].Take(10).Select(n=>n.Text).ToArray();
                     if(ids.Length==0 || ids.Any(x=>!Regex.IsMatch(x,"^[a-zA-Z0-9_-]+$")) || search["id"].Text=="") throw new InvalidDataException();
                     var result=await Task.Run(()=>Request("fetch/"+string.Join(",",ids)+"?query="+Uri.EscapeDataString(search["id"].Text)));
@@ -281,17 +385,17 @@ namespace PobOverlay
                         var p=x["listing"]["price"];
                         return new {item=new {baseType=x["item"]["baseType"].Text,rarity=x["item"]["rarity"].Text,
                             explicitMods=x["item"]["explicitMods"].Select(m=>new {hash=m["hash"].Text,description=m["description"].Text}).ToArray()},
-                            listing=new {account=new {name=seller==""?"":idsBySeller[seller].ToString()},price=new {amount=p["amount"].Number,currency=p["currency"].Text}}};
+                            listing=new {indexed=x["listing"]["indexed"].Text,account=new {name=seller==""?"":idsBySeller[seller].ToString()},price=new {amount=p["amount"].Number,currency=p["currency"].Text}}};
                     }).ToArray()}));
 
                 }
                 foreach(var old in Cache.Where(x=>x.Value.until<DateTime.UtcNow).Select(x=>x.Key).ToArray()) Cache.Remove(old);
                 Cache[key]=(DateTime.UtcNow.AddMinutes(5),rows,expanded);
-                return Sample(rows,basis,rarity,label,rate,body,observed,indicative);
+                return Sample(rows,basis,rarity,label,rate,body,observed,indicative,signal);
             }
             catch(Exception e)
             {
-                if(pause>DateTime.UtcNow) return L("Límite del mercado","Market cooldown")+" · "+Math.Ceiling((pause-DateTime.UtcNow).TotalSeconds)+" s";
+                if(Cooling)return WaitReason(DateTime.UtcNow);
                 System.Diagnostics.Debug.WriteLine(e.Message);
                 return L("No se pudo consultar el mercado","Market lookup failed");
             }

@@ -57,7 +57,9 @@ namespace PobOverlay
         }
         internal void CraftValue(string text,double value){if(text==craftText && craftLeague==app.League && craftCurrent=="")craftCurrent=CF(value);}
         internal void CraftQuote(string text,string price){if(text==craftText && craftLeague==app.League){craftQuote=price;CraftDraw();}}
-        async void LoadCraft()
+        Task craftLoadTask;
+        void LoadCraft()=>craftLoadTask=ReadCraftData();
+        async Task ReadCraftData()
         {
             if(craftLoading) return;
             craftLoading=true;
@@ -149,13 +151,9 @@ namespace PobOverlay
                 else {CLine(Local("Leyendo afijos de PoB…","Reading PoB affixes…"));LoadCraft();}
                 return;
             }
-            if(craftItem==null)
-            {
-                if(craftRarity=="Magic" && !craftData.Bases.ContainsKey(craftBase))
-                    craftBase=craftData.Bases.Keys.Where(x=>(" "+craftName+" ").IndexOf(" "+x+" ",StringComparison.OrdinalIgnoreCase)>=0).OrderByDescending(x=>x.Length).FirstOrDefault()??craftBase;
-                craftItem=craftData.Inspect(craftText,craftBase,craftRarity);
-            }
+            EnsureInspected();
             var it=craftItem;
+            if(it==null)return;
             var name=Ui.Text(craftName,Ui.Rarity(craftRarity.ToUpperInvariant()),16);
             var title=Ui.Beside(Icons.Item(craftName,craftBase,craftRarity,36),name,8);
             body.Children.Add(Ui.Row(title,Ui.Icon("\uE72C",Local("Actualizar precios","Refresh prices"),RefreshCraft)));

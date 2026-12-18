@@ -195,7 +195,7 @@ namespace PobOverlay
             return Array.Empty<string>();
         }
 
-        internal async Task<string> Lookup(string text, Func<bool> valid, IEnumerable<Compared> history, Action<double> observed=null)
+        internal async Task<string> Lookup(string text, Func<bool> valid, IEnumerable<Compared> history, Action<double> observed=null, Action<SaleSignal> signal=null)
         {
             string T(string es,string en) => Lang.English ? en : es;
             if (!Enabled) return T("Precios desactivados","Prices disabled");
@@ -226,6 +226,7 @@ namespace PobOverlay
                         string selectedLeague=league();
                         var currencyTypes=new[]{"Currency"};
                         var refreshRates=Ensure("Currency");
+                        if(signal!=null && !refreshRates.IsCompleted)await Task.WhenAny(refreshRates,Task.Delay(250));
                         double? Rate(string coin)
                         {
                             var age=OldestAt(currencyTypes,out bool offline);
@@ -233,7 +234,7 @@ namespace PobOverlay
                             var name=coin switch { "divine"=>"Divine Orb","chaos"=>"Chaos Orb","vaal"=>"Vaal Orb","regal"=>"Regal Orb","alch"=>"Orb of Alchemy","annul"=>"Orb of Annulment","mirror"=>"Mirror of Kalandra",_=>"" };
                             return Peek(name,currencyTypes)?.Ex;
                         }
-                        var sample = await MarketQuote.Check(selectedLeague,basis,item.Rarity,()=>valid() && league()==selectedLeague,details,Rate,observed);
+                        var sample = await MarketQuote.Check(selectedLeague,basis,item.Rarity,()=>valid() && league()==selectedLeague,details,Rate,observed,null,signal);
                         if (sample == null) return null;
                         var extra = listing.Success ? T("Precio publicado","Asking price")+"  ·  "+listing.Groups[1].Value+" "+listing.Groups[2].Value : ItemCard.Reference(text,history,selectedLeague);
                         return extra == null ? sample : sample+"\n"+extra;

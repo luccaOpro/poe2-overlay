@@ -26,6 +26,61 @@ namespace PobOverlay
         List<Node> ranked = new List<Node>();
         bool columns, compact;
         string copied;
+        SaleSignal offers;
+        CraftRoute suggestion;
+        double? profit;
+        bool adviceReady,noSlots,checkingOrb;
+
+        public void SetAdvice(string text,SaleSignal market,CraftRoute orb,double? delta,bool full,bool checking)
+        {
+            if(copied!=text || !IsVisible || lines==null)return;
+            adviceReady=true;offers=market;suggestion=orb;profit=delta;noSlots=full;checkingOrb=checking;
+            Build();Place(origin);
+        }
+        void DropVerdict(Color tint)
+        {
+            if(!adviceReady || copied==null)return;
+            string L(string es,string en)=>Lang.English?en:es;
+            string Ex(double x)=>x.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+" ex";
+            var m=offers;
+            bool upgrade=scores.Any(x=>x.Value>0);
+            bool inferior=scores.Count!=0 && scores.All(x=>x.Value<0);
+            string action,detail="";
+            string color="^xD8C290";
+            FrameworkElement icon=null;
+            if(suggestion!=null && profit>0)
+            {
+                action=suggestion.Orb+"   ≈ +"+Ex(profit.Value);
+                detail=L("Por intento · ","Per attempt · ")+suggestion.Batches.Where(b=>b.Sale?.TryList==true && b.Price.HasValue).Sum(b=>b.Percent).ToString("0.#")+L("% tasado · anuncios","% priced · listings");
+                icon=Icons.Priced(new Price{Name=suggestion.Orb,Type=suggestion.Orb.Contains("Essence")?"Essences":"Currency"},32);
+                color="^x86DCA3";
+            }
+            else if(upgrade){action=L("Guardar · mejora tu equipo","Keep · gear upgrade");color="^x86DCA3";}
+            else if(m==null)action=L("Revisar · sin referencia fiable","Review · no reliable quote");
+            else if(m.Spread || m.Partial || m.Sellers<4)
+                action=m.Spread?L("No invertir · precios dispersos","Hold · wide price spread"):L("Revisar · pocos comparables","Review · weak matches");
+            else if(m.Crowded && inferior && noSlots)
+                action=L("Dejar o desarmar · sin huecos","Skip or salvage · no free slots");
+            else if(m.Crowded && inferior)action=L("Dejar · mucha oferta barata","Skip · crowded low end");
+            else if(m.Crowded || m.Stale)
+                action=L("No publicaría · mucha competencia","Skip listing · heavy competition");
+            else if(m.TryList)action=L("Probar venta · ","Try listing · ")+Ex(m.Typical);
+            else action=L("Esperar · venta incierta","Hold · uncertain sale");
+            if(m!=null && detail=="")
+            {
+                if(m.Spread)detail=L("Ofertas ","Asks ")+Ex(m.Floor)+" – "+Ex(m.High);
+                else if(m.Timed>0)detail=m.Old+"/"+m.Timed+L(" ofertas bajas con ≥48 h"," low asks indexed ≥48h ago");
+                else detail=m.Near+L(" ofertas bajas · sin antigüedad"," low asks · age unknown");
+                if(checkingOrb)detail+=L(" · Evaluando orbes…"," · Checking orbs…");
+                else if(m.Spread || m.Stale || m.Crowded)detail+=L(" · Sin ventas verificadas"," · Sales unverified");
+                else if(profit.HasValue && profit<=0)detail+=L(" · Sin margen confirmado"," · No confirmed margin");
+            }
+            var line=Ui.Beside(icon,Summary(color+action,16),3);
+            line.HorizontalAlignment=HorizontalAlignment.Center;
+            body.Children.Add(line);
+            if(detail!="")body.Children.Add(Summary("^xB8B3A9"+detail,12));
+            body.Children.Add(ItemCard.Rule(tint));
+        }
 
         public CompareWindow()
         {
@@ -66,9 +121,9 @@ namespace PobOverlay
         /// <summary>El cuadro de item de PoB tal cual. Si no entra en la pantalla, cada lugar va en su columna.</summary>
         public void Result(Native.POINT at, Node r, bool place = true, bool sideBySide = false, bool compact = false, string copiedText = null)
         {
+            if(copiedText==null || copiedText!=copied){price=null;adviceReady=false;}
             copied = copiedText;
             lines = r["tooltip"].Select(l => new Entry { Sep = l["sep"].True, Text = l["text"].Text, Size = l["size"].Number ?? 14, Block = l["block"].Int }).ToList();
-            price = null;
             // El puntaje de cada lugar, el mejor primero. Si ya lo tiene puesto no hay nada que puntuar.
             ranked = r["equippedIn"].Exists ? new List<Node>() : r["results"].Where(x => !x["equipped"].True && x["score"].Number != null)
                 .OrderByDescending(x => x["score"].Number.Value).ToList();
@@ -129,6 +184,7 @@ namespace PobOverlay
 
         public void Copied(Native.POINT at, string text, string quote)
         {
+            adviceReady=false; scores.Clear();ranked.Clear();note=null;
             copied = text; lines = new List<Entry>(); price = quote;
             Skin(); Build(); Place(at);
         }
@@ -138,10 +194,11 @@ namespace PobOverlay
             body.Children.Clear();
             priceLabel = null;
             Color? rarity = copied == null ? (Color?)null : ItemCard.Draw(body,copied);
+            DropVerdict(rarity??Colors.Gray);
             void Market()
             {
                 if (price == null) return;
-                if (body.Children.Count > 1) body.Children.Add(ItemCard.Rule(rarity ?? Colors.Gray));
+                if (body.Children.Count > 1 && !(adviceReady && lines.Count==0)) body.Children.Add(ItemCard.Rule(rarity ?? Colors.Gray));
                 var label = priceLabel = Summary("",14);
                 label.Foreground=PobText.Brush(Color.FromRgb(216,194,144));
                 label.Text=price;

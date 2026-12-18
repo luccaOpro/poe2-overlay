@@ -15,6 +15,7 @@ namespace PobOverlay
         public CraftBand[] Bands;
         public double? Price;
         public bool Checked;
+        public SaleSignal Sale;
         public double Percent=>Bands.Sum(x=>x.Percent);
     }
     sealed class CraftRoute
@@ -26,6 +27,12 @@ namespace PobOverlay
         public readonly List<CraftBatch> Batches=new List<CraftBatch>();
         public double Coverage=>Batches.Where(x=>x.Price.HasValue).Sum(x=>x.Percent);
         public double Revenue=>Batches.Where(x=>x.Price.HasValue).Sum(x=>x.Price.Value*x.Percent/100);
+        public double? LiquidMargin(double current)
+        {
+            var usable=Batches.Where(b=>b.Price.HasValue && b.Sale?.TryList==true).ToArray();
+            if(usable.Length==0 || !Cost.HasValue)return null;
+            return usable.Sum(b=>b.Sale.Typical*b.Percent/100)-Cost.Value-current;
+        }
         public double? Margin(double? current)=>Coverage>0?Revenue-current-Cost:null;
         public double ProfitChance(double current)=>Batches.Where(x=>x.Price>current+Cost).Sum(x=>x.Percent);
         public static CraftRoute Create(CraftItem item,string orb,Dictionary<string,double> exact,int focus)

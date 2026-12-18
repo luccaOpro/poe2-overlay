@@ -43,6 +43,23 @@ namespace PobOverlay
                 Ok(Price(mixed).Contains("div") && Price(mixed).Contains("ex"),"sin tasa separa las monedas");
                 Ok(Price(Rows(("one",7,"chaos"))).Contains("low confidence"),"una oferta no da confianza");
                 Ok(Price(Rows()).Contains("No comparable"),"sin precios");
+                var now=DateTimeOffset.UtcNow;
+                SaleSignal ReadAsks(int n,double amount,int hours)=>SaleSignal.Read(Enumerable.Range(0,n).Select(i=>(i.ToString(),amount,now.AddHours(-hours).ToString("O"))),false,now);
+                var cheap=ReadAsks(8,1,60);
+                Ok(cheap.Crowded && cheap.Stale && !cheap.TryList,"ofertas baratas estancadas");
+                Ok(!ReadAsks(3,10,1).TryList && ReadAsks(6,10,1).TryList,"precio orientativo con muestra suficiente");
+                SaleSignal wide=null;double? observed=null;
+                MarketQuote.Sample(Rows(("a",1,"exalted"),("b",1,"exalted"),("c",2,"exalted"),("d",100,"exalted")),"Gold Ring","Rare","Mods",observed:v=>observed=v,signal:s=>wide=s);
+                Ok(wide.Spread && !wide.TryList && !observed.HasValue,"1 a 100 ex no genera precio de venta");
+                var oldRows=Json.Read(Json.Write(new {result=Enumerable.Range(0,6).Select(i=>new {item=new {baseType="Gold Ring",rarity="Rare"},listing=new {indexed=now.AddDays(-4).ToString("O"),account=new {name=i.ToString()},price=new {amount=8,currency="exalted"}}}).ToArray()}));
+                MarketQuote.Sample(oldRows,"Gold Ring","Rare","Mods",observed:v=>observed=v);
+                Ok(!observed.HasValue,"no usar precios viejos como venta fiable");
+                var strategy=new CraftRoute{Cost=1};
+                var priced=new CraftBatch{Price=10,Sale=ReadAsks(6,10,1),Bands=new[]{new CraftBand{Percent=50}}};
+                strategy.Batches.Add(priced);
+                Ok(strategy.LiquidMargin(2)==2,"margen del orbe con resultados sin tasar a cero");
+                priced.Sale=ReadAsks(6,10,55);
+                Ok(strategy.LiquidMargin(2)==null,"un afijo caro estancado no justifica gastar");
                 var session=new PlaySession();
                 DateTime start=new DateTime(2026,1,1);
                 session.Record("A",100,start);session.Record("A",200,start.AddSeconds(30));
@@ -307,6 +324,34 @@ namespace PobOverlay
             {
                 if (Directory.Exists(dir)) Directory.Delete(dir, true);
                 if (Directory.Exists(backups)) Directory.Delete(backups, true);
+            }
+            {
+                Lang.English=true;
+                var instant=DateTime.UtcNow;
+                var limits=new System.Net.WebHeaderCollection();
+                limits["X-Rate-Limit-Rules"]="ip, account";
+                limits["X-Rate-Limit-ip"]="10:5:600,30:60:600";
+                limits["X-Rate-Limit-ip-State"]="1:5:0,12:60:0";
+                MarketQuote.Limits(limits,200,instant);
+                Ok(MarketQuote.WaitReason(instant)==null,"600 como penalidad potencial no inicia bloqueo");
+                limits["X-Rate-Limit-ip-State"]="9:5:0,12:60:0";
+                MarketQuote.Limits(limits,200,instant);
+                Ok(MarketQuote.WaitReason(instant).Contains("Local") && MarketQuote.WaitReason(instant.AddSeconds(7))==null,"espera preventiva distinta del servidor");
+                limits["Retry-After"]="497";
+                limits["X-Rate-Limit-ip-State"]="11:5:497,13:60:0";
+                MarketQuote.Limits(limits,429,instant);
+                Ok(MarketQuote.WaitReason(instant).Contains("498 s") && MarketQuote.WaitReason(instant.AddSeconds(498))==null,"respetar espera real más un segundo");
+                var temp=Path.GetTempFileName();
+                try
+                {
+                    File.WriteAllLines(temp,new[]{instant.AddSeconds(610).Ticks.ToString(),"0"});
+                    MarketQuote.RestorePause(temp);
+                    Ok(MarketQuote.WaitReason(instant.AddSeconds(600)).Contains("10 s"),"preserva pausa al reiniciar");
+                    limits["Retry-After"]="600";
+                    MarketQuote.Limits(limits,429,instant.AddSeconds(600));
+                    Ok(File.ReadAllLines(temp)[0]==instant.AddSeconds(1201).Ticks.ToString(),"persiste respuesta HTTP 429");
+                }
+                finally{File.Delete(temp);}
             }
             Console.WriteLine(failed == 0 ? "TODO OK (" + total + ")" : "FALLARON " + failed + " de " + total);
             return failed == 0 ? 0 : 1;
