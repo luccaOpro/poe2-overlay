@@ -11,6 +11,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Tests.cs" />
+    <Compile Include="../../src/CraftRoute.cs" Link="CraftRoute.cs" />
+    <Compile Include="../../src/CraftWeights.cs" Link="CraftWeights.cs" />
     <Compile Include="../../src/Crafting.cs" Link="Crafting.cs" />
     <Compile Include="../../src/LevelCurve.cs" Link="LevelCurve.cs" />
     <Compile Include="../../src/PlaySession.cs" Link="PlaySession.cs" />

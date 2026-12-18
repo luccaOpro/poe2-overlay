@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.14.0";
+        public const string Version = "0.14.1";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -19,8 +19,8 @@ namespace PobOverlay
             var how = new StackPanel();
             bool en=Lang.English;
             how.Children.Add(Ui.Title("Crafting", "Gold"));
-            how.Children.Add(Line("\uE721",en?"Use Ctrl+Alt+C in the English client to inspect gear. Choose an orb and target tier.":"Usá Ctrl+Alt+C con el juego en inglés. Elegí orbe y tier objetivo."));
-            how.Children.Add(Line("\uE734",en?"Copy again to confirm a hit or miss. Include every attempt for useful estimates.":"Volvé a copiar para confirmar acierto o fallo. Registrá todos los intentos."));
+            how.Children.Add(Line("\uE721",en?"Open Crafting and press Ctrl+C in the English client. Use Ctrl+Alt+C for ambiguous affixes.":"Abrí Crafting y usá Ctrl+C con el juego en inglés. Si hay dudas, usá Ctrl+Alt+C."));
+            how.Children.Add(Line("\uE734",en?"Compare orbs with selling now using Craft of Exile weights and grouped asking prices.":"Compará orbes y venta con pesos de Craft of Exile y precios agrupados del mercado."));
             how.Children.Add(Line("\uE8EC",en?"Simulate risk and margin vs selling now. Asking prices may differ from actual sales.":"Simulá riesgo y margen frente a vender hoy. Los anuncios pueden diferir de las ventas."));
             how.Children.Add(Line("\uE707",en?"Track costs and sales by league. Compare level 80 bases in Opportunities.":"Anotá costos y ventas por liga. Compará bases de nivel 80 en Oportunidades."));
             body.Children.Add(Ui.Card(how));

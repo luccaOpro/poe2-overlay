@@ -73,6 +73,19 @@ namespace PobOverlay
                 string result=minimum.HasValue?CraftUnit(normal.Value)+" + "+CraftUnit(cost.Value)+" → "+CraftUnit(magic.Value)+
                     (minimum>100?Local(" · no cubre el costo"," · below cost"):Local(" · equilibrio "," · break-even ")+CF(Math.Round(minimum.Value,2))+"%"):
                     first+"\n"+second+Local("\nSin datos fiables para calcular margen.","\nInsufficient reliable data for margin.");
+                try
+                {
+                    var table=await LoadCraftWeights();
+                    if(!Valid())return;
+                    var weights=table.Chances(it,it.Next);
+                    if(weights!=null && weights.TryGetValue(mod.Id,out double chance))
+                    {
+                        result+="\nCraft of Exile · "+CF(chance)+"%";
+                        if(minimum.HasValue)
+                            result+="   Δ "+CraftUnit(CraftDeal.Profit(magic.Value,0,chance,normal.Value+cost.Value));
+                    }
+                }
+                catch(Exception){result+=Local("\nSin pesos disponibles.","\nWeights unavailable.");}
                 if(minimum.HasValue)
                 {
                     var recipe=it.Recipe(it.Next,mod);

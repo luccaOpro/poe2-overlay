@@ -33,6 +33,14 @@ namespace PobOverlay
                 return double.TryParse(match.Groups[1].Value,NumberStyles.Float,CultureInfo.InvariantCulture,out double x)?x:(double?)null;
             }
         }
+        public double? MaxRoll
+        {
+            get
+            {
+                var range=Regex.Match(Line,@"^\+?\([\d.]+-([\d.]+)\)");
+                return range.Success && double.TryParse(range.Groups[1].Value,NumberStyles.Float,CultureInfo.InvariantCulture,out double max)?max:TargetMin;
+            }
+        }
         public string Label=>"T"+Tier+"  ·  "+Line;
     }
     sealed class CraftData
@@ -110,9 +118,11 @@ namespace PobOverlay
                 if(mod==null || !item.Used.Add(mod.Group)) item.Known=false;
                 item.Rolls.Add((pre,roll,mod));
             }
+            if(item.Prefix+item.Suffix==0 && (rarity=="Magic" || rarity=="Rare") && !text.Contains("{"))
+                InferSimple(item,lines);
             int count=item.Prefix+item.Suffix;
             if(item.Pool.Count==0 || (rarity=="Normal"?count!=0:count==0) || item.Prefix>item.Limit || item.Suffix>item.Limit ||
-                Regex.Matches(text,@"(?im)^\{\s*(?:Prefix|Suffix) Modifier").Count!=count) item.Known=false;
+                !item.Inferred && Regex.Matches(text,@"(?im)^\{\s*(?:Prefix|Suffix) Modifier").Count!=count) item.Known=false;
             if(item.CanPlan && rarity=="Magic")
                 foreach(var e in Essences.Where(x=>x.type==b.type))
                 {
@@ -121,14 +131,39 @@ namespace PobOverlay
                 }
             return item;
         }
-        static string Shape(string text)=>Regex.Replace(Regex.Replace(text,@"\([^)]*\)",""),@"[^a-zA-Z%]","").ToLowerInvariant();
+        // Ctrl+C omits affix headers. Only accept an unambiguous stat, range and side.
+        static void InferSimple(CraftItem item,string[] lines)
+        {
+            int start=Array.FindIndex(lines,x=>x.StartsWith("Item Level:"));
+            if(start<0)return;
+            var candidates=item.Pool.Where(m=>!string.IsNullOrEmpty(m.Hash)).ToLookup(m=>Shape(m.Line));
+            foreach(var raw in lines.Skip(start+1))
+            {
+                string line=raw.Trim();
+                if(line=="" || line.StartsWith("---") || Regex.IsMatch(line,@"\((implicit|rune|enchant|crafted by vendor)\)$",RegexOptions.IgnoreCase))continue;
+                var nums=Regex.Matches(line,@"\d+(?:\.\d+)?");
+                if(nums.Count!=1 || !double.TryParse(nums[0].Value,NumberStyles.Float,CultureInfo.InvariantCulture,out double value)){item.Known=false;return;}
+                var found=candidates[Shape(line)].Where(m=>m.TargetMin<=value && m.MaxRoll>=value && m.Line.StartsWith("+")==line.StartsWith("+")).ToList();
+                if(found.Count>1 && item.Rarity=="Magic")
+                {
+                    var named=found.Where(m=>lines.Length>2 && (" "+lines[2]+" ").Contains(" "+m.Name+" ")).ToList();
+                    if(named.Count==1)found=named;
+                }
+                if(found.Count!=1 || !item.Used.Add(found[0].Group)){item.Known=false;return;}
+                var mod=found[0];bool pre=mod.Side=="Prefix";
+                if(pre)item.Prefix++;else item.Suffix++;
+                item.Rolls.Add((pre,line,mod));
+                item.Inferred=true;
+            }
+        }
+        internal static string Shape(string text)=>Regex.Replace(Regex.Replace(text,@"\([^)]*\)",""),@"[^a-zA-Z%]","").ToLowerInvariant();
     }
 
     sealed class CraftItem
     {
         public string Base,Type,Rarity;
         public int Level,Prefix,Suffix;
-        public bool Standard,Known,Locked;
+        public bool Standard,Known,Locked,Inferred;
         public int Limit=>Rarity=="Normal"?0:Rarity=="Magic"?1:3;
         public bool CanPlan=>Standard && Known && !Locked;
         public readonly HashSet<string> Used=new HashSet<string>();

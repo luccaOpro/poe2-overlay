@@ -1,15 +1,17 @@
 # PoB Overlay
 
-**[Descargar 0.14.0 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.14.0/PobOverlay-0.14.0.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.14.1 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.14.1/PobOverlay-0.14.1.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
-## Guía rápida de la 0.14.0
+## Guía rápida de la 0.14.1
 
 ### Crafting
 
-Con el cliente en inglés copiá el equipo con **Ctrl+Alt+C**. En Objeto elegí el orbe y el afijo. Después del paso, volvé a copiar y confirmá si es la misma pieza. Se reconoce un afijo nuevo si se conservan los anteriores. Ante cambios ambiguos, actualizá los totales manualmente en Simular.
+Abrí Crafting y copiá el equipo con **Ctrl+C** en el cliente en inglés. Si hay afijos ambiguos o combinados, usá **Ctrl+Alt+C**. Después del paso volvé a copiar para confirmar el resultado.
+
+La vista rápida compara la venta con un paso por orbe. Pondera tiers disjuntos de Craft of Exile. Los grupos usan la mediana de anuncios económicos de vendedores distintos. El porcentaje tasado mide la probabilidad cubierta por esos grupos. El resto usa la referencia de la rareza resultante con los afijos conservados o cero si falta. Una recomendación positiva exige cubrir el costo incluso tomando cero para el resto. Las ofertas pueden incluir afijos adicionales y no garantizan ventas. Las consultas se hacen por tandas para respetar los límites del mercado. Usá **Ampliar cobertura** para continuar.
 
 - Se cubren transmutación, aumento, regal, exaltado y esencias compatibles de mágico a raro. Los tiers dependen de los datos locales de PoB. Los perfiles de prioridad son orientativos.
-- La muestra acumulada por liga, base, nivel, huecos, orbe, candidatos y objetivo reemplaza la hipótesis manual. Incluí los fallos. El intervalo de Wilson al 95% mide incertidumbre de la frecuencia para intentos independientes en condiciones equivalentes. No cubre sesgos, cambios de parche ni incertidumbre de los precios. Reiniciá con 0 y 0 si cambian las reglas.
+- Al elegir **Evaluar antes de gastar** con precios activos, se consultan los [pesos estimados de Craft of Exile](https://www.craftofexile.com/weightings?game=poe2) con caché local de 24 horas. Para un afijo y tier o mejor se divide el peso favorable por el total admisible. El primer cálculo supone reventa cero en fallos y usa anuncios de la liga. En la simulación detallada prevalece un porcentaje manual, después Craft of Exile y finalmente la muestra local si faltan pesos. Incluí los fallos. El intervalo de Wilson al 95% mide incertidumbre de la frecuencia para intentos independientes en condiciones equivalentes. No cubre sesgos, cambios de parche ni incertidumbre de los precios. Reiniciá con 0 y 0 si cambian las reglas.
 - El margen esperado pondera las dos reventas tras la rebaja y resta el valor actual y el costo del paso. Cada pieza del lote se procesa una vez. Los anuncios son referencias. En Registro cargá costos y ventas efectivas para medir el ROI realizado.
 - Oportunidades compara bases de nivel 80 y estima el mínimo de aciertos necesario si el fallo no se revende. El orden de escenarios usa el margen inferior cuando hay muestra y el valor supuesto en los demás.
 

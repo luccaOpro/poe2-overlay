@@ -10,13 +10,69 @@ namespace PobOverlay
     partial class PanelWindow
     {
         string CraftUnit(double x)=>CF(x)+" ex";
+        double? autoOdds,indicativeSale,automaticSale,automaticCurrent;
+        string autoNote;
+        System.Threading.Tasks.Task<CraftWeights> weightTask;
+        DateTime weightAt;
+        System.Threading.Tasks.Task<CraftWeights> LoadCraftWeights()
+        {
+            if(weightTask==null || DateTime.UtcNow-weightAt>TimeSpan.FromDays(1) ||
+                (weightTask.IsFaulted && DateTime.UtcNow-weightAt>TimeSpan.FromMinutes(5)))
+            {
+                weightAt=DateTime.UtcNow;
+                weightTask=System.Threading.Tasks.Task.Run(()=>CraftWeights.Load(Settings.Folder));
+            }
+            return weightTask;
+        }
+        async void AutoCraft(CraftMod selected)
+        {
+            var it=craftItem;
+            var orb=chosenOrb;
+            int version=++craftVersion;
+            bool Valid()=>version==craftVersion && app.Prices.Enabled && craftLeague==app.League && it==craftItem && orb==chosenOrb;
+            craftPage=1;scroll.ScrollToTop();
+            automaticSale=automaticCurrent=indicativeSale=null;craftTarget=selected;autoOdds=null;craftTargetNote=null;
+            craftHits=craftTrials=craftChance=craftSuccess=craftCost="";craftRuns="1";craftDiscount="0";craftFail="0";
+            autoNote=Local("Calculando el primer intento…","Checking the first attempt…");Draw();
+            if(!app.Prices.Enabled){autoNote=Local("Activá precios para consultar pesos y ofertas.","Enable prices for weights and listings.");CraftDraw();return;}
+            try
+            {
+                var fixedMod=it.Options.FirstOrDefault(x=>x.name==orb).mod;
+                if(fixedMod!=null){craftTarget=fixedMod;autoOdds=100;}
+                else
+                {
+                    var table=await LoadCraftWeights();
+                    if(!Valid())return;
+                    var chances=table.Chances(it,orb);
+                    if(chances!=null)
+                    {
+                        if(selected==null)craftTarget=it.Legal(orb).Where(m=>m.TargetMin.HasValue && !string.IsNullOrEmpty(m.Hash) && chances.ContainsKey(m.Id))
+                            .OrderByDescending(m=>CraftItem.Priority(m.Line,craftFocus)).ThenBy(m=>m.Tier)
+                            .ThenByDescending(m=>m.Group=="IncreasedLife" || m.Line.Contains("Movement Speed")).ThenByDescending(m=>m.Level).FirstOrDefault();
+                        if(craftTarget!=null && chances.TryGetValue(craftTarget.Id,out double pct))autoOdds=pct;
+                    }
+                }
+                autoNote=autoOdds.HasValue?null:Local("Sin pesos compatibles para este objetivo.","No matching weights for this target.");
+                CraftDraw();
+                if(craftTarget==null)return;
+                await app.Prices.Ensure(orb.Contains("Essence")?"Essences":"Currency");
+                if(!Valid())return;
+                double? now=null;
+                var quote=await app.Prices.Lookup(craftText,Valid,app.History,v=>now=v);
+                if(!Valid())return;
+                automaticCurrent=now;craftQuote=quote;craftCurrent=now.HasValue?CF(now.Value):"";
+                if(craftTarget.TargetMin.HasValue && !string.IsNullOrEmpty(craftTarget.Hash))TargetQuote();
+                else CraftDraw();
+            }
+            catch(Exception){if(Valid()){autoNote=Local("Consulta incompleta. Revisá conexión y cobertura.","Incomplete lookup. Check coverage and connection.");CraftDraw();}}
+        }
         async void TargetQuote()
         {
             var target=craftTarget;
             int version=++craftVersion;
             bool Valid()=>version==craftVersion && craftLeague==app.League;
             if(target==null || !app.Prices.Enabled)return;
-            craftTargetNote=Local("Buscando comparables…","Finding comparables…");CraftDraw();
+            automaticSale=indicativeSale=null;craftTargetNote=Local("Buscando comparables…","Finding comparables…");CraftDraw();
             try
             {
                 craftSuccess="";
@@ -32,11 +88,11 @@ namespace PobOverlay
                 mods.Add(new {kind="explicit",ids=new[]{"explicit.stat_"+target.Hash},value=target.TargetMin,craftMinimum=true});
                 var details=Json.Read(Json.Write(new {mods=mods.ToArray(),craftTarget=true,craftLevel=craftItem.Level}));
                 string rarity=chosenOrb=="Orb of Transmutation" || chosenOrb=="Orb of Augmentation"?"Magic":"Rare";
-                double? amount=null;
+                double? amount=null,rough=null;
                 var quote=await MarketQuote.Check(craftLeague,craftBase,rarity,Valid,details,
-                    coin=>coin=="divine"?CraftRate("Divine Orb"):coin=="chaos"?CraftRate("Chaos Orb"):null,v=>amount=v);
+                    coin=>coin=="divine"?CraftRate("Divine Orb"):coin=="chaos"?CraftRate("Chaos Orb"):null,v=>amount=v,v=>rough=v);
                 if(!Valid())return;
-                craftTargetNote=quote;
+                automaticSale=amount;indicativeSale=rough;craftTargetNote=quote;
                 if(amount.HasValue)craftSuccess=CF(amount.Value);
             }
             catch(Exception){if(Valid())craftTargetNote=Local("No se pudo tasar el objetivo.","Target quote unavailable.");}
@@ -45,6 +101,32 @@ namespace PobOverlay
         void CraftScenario(CraftItem it)
         {
             CHead(Local("¿Conviene el próximo paso?","Is the next step worth it?"));
+            if(autoNote!=null)CLine(autoNote,"Gold");
+            if(autoOdds.HasValue && craftTarget!=null)
+            {
+                double p=autoOdds.Value;
+                CLine((it.Options.Any(x=>x.name==chosenOrb)?Local("Afijo fijo","Fixed affix"):"Craft of Exile")+" · "+CF(p)+"%  ·  ≈ 1 / "+CF(100/p),"Gold",15);
+                var costNow=CraftRate(chosenOrb);var currentNow=automaticCurrent;var saleNow=automaticSale;
+                if(costNow.HasValue && currentNow.HasValue)
+                {
+                    double capital=currentNow.Value+costNow.Value;
+                    CLine(Local("Venta mínima si acertás · ","Break-even sale on hit · ")+CraftUnit(capital*100/p));
+                    if(saleNow.HasValue)
+                    {
+                        double delta=CraftDeal.Profit(saleNow.Value,0,p,capital);
+                        CLine((delta>0?Local("Conviene según ofertas","Favorable at asking prices"):Local("No gastaría por este objetivo solo","Skip for this target alone"))+"   Δ "+CraftUnit(delta),delta>0?"Good":"Gold",15);
+                    }
+                    else if(indicativeSale.HasValue)
+                    {
+                        bool covers=indicativeSale.Value*p/100>capital;
+                        CLine(covers?Local("Esperaría · precios demasiado dispersos.","Wait · prices too dispersed."):Local("No gastaría por este objetivo · la mediana no cubre el riesgo.","Skip this target · median does not cover risk."),"Gold");
+                        CLine(Local("Mediana orientativa · ","Indicative median · ")+CraftUnit(indicativeSale.Value)+Local(" · baja confianza"," · low confidence"));
+                    }
+                    else CLine(Local("Falta una cotización fiable del resultado.","No reliable outcome quote yet."));
+                }
+                else CLine(Local("Sin precio fiable del objeto o del orbe.","Missing reliable item or orb price."));
+                CLine(Local("Primer intento · un objetivo, sin reventa del fallo. Otros buenos resultados pueden mejorar el margen.","First attempt · one target, zero resale on miss. Other good rolls can improve the margin."));
+            }
             if(!it.CanPlan || it.Next==null) CLine(Local("Solo cálculo manual. No se comprobó un paso válido.","Manual estimate only. No step verified."),"Bad");
             else
             {
@@ -63,10 +145,7 @@ namespace PobOverlay
             string recipe=null;
             if(craftTarget!=null && it.CanPlan && !fixedAffix)
             {
-                var legal=it.Legal(chosenOrb).ToList();
-                var hits=legal.Where(x=>it.Meets(x,craftTarget)).ToList();
                 recipe=it.Recipe(chosenOrb,craftTarget);
-                CLine(hits.Count+" / "+legal.Count+Local(" variantes elegibles cumplen el objetivo. Los pesos reales son desconocidos."," eligible variants meet the target. Actual weights unknown."));
                 var sample=craftBook.FirstOrDefault(x=>x.League==craftLeague && x.Recipe==recipe);
                 if(sample!=null && craftTrials=="" && craftHits==""){craftTrials=sample.Trials.ToString();craftHits=sample.Hits.ToString();}
                 CLine(Local("Muestra acumulada para este paso. Incluí todos los fallos. Usá 0 y 0 para borrar.","Cumulative sample for this step. Include every miss. Enter 0 and 0 to clear."));
@@ -87,7 +166,7 @@ namespace PobOverlay
             CField(Local("Venta si sale bien","Sale on success"),craftSuccess,v=>craftSuccess=v);
             if(!fixedAffix)CField(Local("Venta si falla","Sale on failure"),craftFail,v=>craftFail=v);
             if(fixedAffix)CLine(Local("Esencia · afijo previsto 100%, sin garantizar el valor del roll ni la venta.","Essence · expected affix 100%, roll value and sale not guaranteed."));
-            else CField(Local("Hipótesis % si no hay muestra","Assumed % without sample"),craftChance,v=>craftChance=v);
+            else CField(Local("Ajustar % (opcional)","Override % (optional)"),craftChance,v=>craftChance=v);
             CField(Local("Rebaja de reventa (%)","Resale discount (%)"),craftDiscount,v=>craftDiscount=v);
             CField(Local("Piezas independientes","Independent items"),craftRuns,v=>craftRuns=v);
             var result=Ui.Text("","Gold",13);result.TextWrapping=TextWrapping.Wrap;
@@ -98,7 +177,8 @@ namespace PobOverlay
                 double? lower=null,upper=null;
                 string source=Local("Hipótesis","Assumed");
                 if(fixedAffix){chance=100;loss=0;source=Local("Afijo fijo","Fixed affix");}
-                else if(recipe!=null && (craftTrials!="" || craftHits!=""))
+                else if(chance==null && autoOdds.HasValue){chance=autoOdds;source="Craft of Exile";}
+                else if(recipe!=null && chance==null && (craftTrials!="" || craftHits!=""))
                 {
                     if(!int.TryParse(craftTrials,out int n)||!int.TryParse(craftHits,out int k)||n<=0||k<0||k>n){result.Text=Local("Revisá aciertos e intentos.","Check hits and trials.");return;}
                     chance=100.0*k/n;
@@ -116,19 +196,19 @@ namespace PobOverlay
                 double diff=CraftDeal.Profit(win.Value,loss.Value,chance.Value,current.Value+cost.Value);
                 double Margin(double p)=>CraftDeal.Profit(win.Value,loss.Value,p,capital);
                 double floor=Margin(lower??chance.Value);
-                result.Text+="\n"+source+" · "+source+" · "+CF(chance.Value)+"%   Δ "+CraftUnit(diff)+(capital>0?"   ROI "+CF(100*diff/capital)+"%":"");
+                result.Text+="\n"+source+" · "+CF(chance.Value)+"%   Δ "+CraftUnit(diff)+(capital>0?"   ROI "+CF(100*diff/capital)+"%":"");
                 if(lower.HasValue)result.Text+="\nWilson 95% · "+CF(lower.Value)+"–"+CF(upper.Value)+"%\nΔ "+CraftUnit(floor)+" … "+CraftUnit(Margin(upper.Value));
                 result.Text+="\n"+(diff<=0?Local("Vender ahora","Sell now"):floor<=0?Local("Margen incierto","Uncertain margin"):Local("Margen positivo según el escenario","Positive scenario margin"));
                 result.Text+="\n"+Local("Riesgo de pérdida por pieza ","Loss risk per item ")+CF(CraftDeal.Risk(win.Value,loss.Value,chance.Value,capital))+"%";
                 if(!fixedAffix)result.Text+="   "+Local("Si falla ","On failure ")+CraftUnit(loss.Value-capital);
                 if(runs>1)result.Text+="\n"+runs+" × · "+Local("Capital ","Capital ")+CraftUnit(capital*runs)+"   Δ "+CraftUnit(diff*runs)+"\n"+Local("Al menos un acierto ","At least one hit ")+CF(CraftDeal.AtLeastOne(chance.Value,runs))+"%";
                 if(save) {craftPage=3; ChangeCraft(list=>list.Add(new CraftDeal{Date=DateTime.Now.ToString("yyyy-MM-dd HH:mm"),Id=Guid.NewGuid().ToString("N"),Item=craftName,Base=craftBase,League=craftLeague,
-                    Step=runs+" × "+(chosenOrb??Local("Manual","Manual"))+" · "+CF(chance.Value)+"%"+(craftTarget==null?"":" · "+craftTarget.Line),Cost=capital*runs,Expected=diff*runs,FloorProfit=floor*runs}));}
+                    Step=runs+" × "+(chosenOrb??Local("Manual","Manual"))+" · "+source+" · "+CF(chance.Value)+"%"+(craftTarget==null?"":" · "+craftTarget.Line),Cost=capital*runs,Expected=diff*runs,FloorProfit=floor*runs}));}
             }
             actions.Children.Add(Ui.Primary(Local("Calcular","Calculate"),()=>Evaluate(false)));
             actions.Children.Add(Ui.Button(Local("Guardar escenario","Save scenario"),()=>Evaluate(true),true));
             body.Children.Add(actions);body.Children.Add(result);
-            CLine(Local("La muestra tiene prioridad. El intervalo solo mide incertidumbre del acierto. Precios fijos por resultado. Δ frente a vender hoy.","Sample overrides assumption. Interval covers hit rate only. Fixed outcome prices. Δ vs selling now."));
+            CLine(Local("Prioridad de cálculo · ajuste manual, Craft of Exile, muestra. El intervalo solo mide incertidumbre del acierto. Precios fijos por resultado. Δ frente a vender hoy.","Order · override, Craft of Exile, sample. Interval covers hit rate only. Fixed outcome prices. Δ vs selling now."));
         }
         string pendingSale,pendingAmount="";
         void CraftHistory()

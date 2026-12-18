@@ -150,6 +150,29 @@ namespace PobOverlay
                     string magic=normal+"\n{ Prefix Modifier \"Virile\" (Tier: 1) }\n+134(120-139) to maximum Life";
                     var first=data.Inspect(normal,"Gold Ring","Normal");
                     var second=data.Inspect(magic,"Gold Ring","Magic");
+                    var plain=data.Inspect("Item Class: Rings\nRarity: Magic\nVirile Gold Ring\n--------\nItem Level: 80\n--------\n+134 to maximum Life","Gold Ring","Magic");
+                    Ok(plain.Inferred && plain.CanPlan && plain.Prefix==1 && plain.Next=="Orb of Augmentation","Ctrl+C simple");
+                    Ok(!data.Inspect(normal+"\n--------\n+134 to maximum Life\nunknown","Gold Ring","Rare").CanPlan,"no inventar afijos");
+                    var basket=Json.Read(Json.Write(new {craftTarget=true,craftBatch=true,craftLevel=80,outcomes=new[]{new {hash="123",min=120,max=139},new {hash="456",min=30,max=38}}}));
+                    var any=Json.Read(MarketQuote.Query("Gold Ring","Magic",basket,false,out _))["query"]["stats"].First();
+                    Ok(any["type"].Text=="count" && any["filters"].Count==2 && any["value"]["min"].Int==1,"mercado por conjunto");
+                    var coeFile=Environment.GetEnvironmentVariable("POB_TEST_COE");
+                    if(!string.IsNullOrEmpty(coeFile)){
+                        var coe=new CraftWeights(File.ReadAllText(coeFile));
+                        var odds=coe.Chances(first,first.Next);
+                        var life=first.Pool.Single(x=>x.Group=="IncreasedLife" && x.Level==54);
+                        var exact=coe.Chances(first,first.Next,true);
+                        var route=CraftRoute.Create(first,first.Next,exact,0);route.Cost=1;
+                        Ok(exact.Values.Sum()<=100.00001 && exact[life.Id]==odds[life.Id] && route.Batches.Count>1,"pesos sin solapamiento");
+                        route.Reference=4;
+                        Ok(route.Estimate(2)==1 && route.Margin(2)==null,"referencia separada del margen confirmado");
+                        foreach(var b in route.Batches)b.Price=10;
+                        Ok(route.Coverage>10 && route.Coverage<=100.00001 && Math.Abs(route.Margin(2).Value-(route.Coverage/10-3))<.00001,"margen agregado");
+                        Ok(odds!=null && odds.ContainsKey(life.Id) && Math.Abs(odds[life.Id]-100000.0/158350)<.000001,"CoE Gold Ring ilvl80");
+                        Ok(coe.Chances(second,second.Next)?.Count>0 && !coe.Chances(second,second.Next).ContainsKey(life.Id),"CoE augmentation");
+                        var belt=data.Inspect(normal,"Heavy Belt","Normal");
+                        Ok(coe.Chances(belt,belt.Next)?.Count>0,"CoE Heavy Belt");
+                    }
                     var added=first.Addition(second,first.Next);
                     Ok(added!=null && first.Meets(added,added) && second.Addition(second,second.Next)==null,"detección de intento y duplicado");
                     Ok(first.Addition(data.Inspect(magic.Replace("80","81"),"Gold Ring","Magic"),first.Next)==null,"no mezclar niveles");

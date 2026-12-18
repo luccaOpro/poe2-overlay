@@ -35,6 +35,7 @@ namespace PobOverlay
             if(string.IsNullOrEmpty(basis)) return;
             if(craftText!=text || craftLeague!=app.League)
             {
+                ResetRoutes();if(craftPage==1)craftPage=0;
                 bool same=craftBase==basis && craftLeague==app.League;
                 craftDiff=null;
                 if(same && craftText!=null)
@@ -49,7 +50,7 @@ namespace PobOverlay
                 craftId=null;craftSpend=craftSale="";
                 craftItem=null;craftTarget=null;chosenOrb=null;craftMore=false;
                 craftCurrent=craftSuccess=craftFail=craftChance=craftCost=craftSearch="";
-                craftHits=craftTrials="";craftTargetNote=null;craftVersion++;
+                craftHits=craftTrials="";autoNote=null;autoOdds=null;craftTargetNote=null;craftVersion++;
             }
             craftLeague=app.League;craftName=item.Name;craftRarity=item.Rarity;craftText=text;craftBase=basis;craftQuote=price;
             CraftDraw();
@@ -121,7 +122,7 @@ namespace PobOverlay
                 double? now=null;
                 var quote=await app.Prices.Lookup(craftText,()=>version==craftVersion && craftLeague==app.League,app.History,v=>now=v);
                 if(version!=craftVersion || craftLeague!=app.League)return;
-                craftQuote=quote;craftCurrent=now.HasValue?CF(now.Value):"";craftCost="";
+                automaticCurrent=now;craftQuote=quote;craftCurrent=now.HasValue?CF(now.Value):"";craftCost="";
             }
             catch(Exception){if(version==craftVersion)craftQuote=Local("Sin conexión","Offline");}
             CraftDraw();
@@ -138,7 +139,7 @@ namespace PobOverlay
             if(craftText==null || craftLeague!=app.League)
             {
                 CHead(Local("Copiá una pieza de equipo","Copy a piece of gear"));
-                CLine(Local("En el juego, usá Ctrl+Alt+C para incluir los prefijos y sufijos. Volvé a copiar después de cada orbe.","In game, use Ctrl+Alt+C to include affix details. Copy again after each orb."),"Text");
+                CLine(Local("En el juego, usá Ctrl+C. Volvé a copiar después de cada orbe.","In game, use Ctrl+C. Copy again after each orb."),"Text");
                 CLine(app.League+"  ·  "+Local("El análisis usa los datos locales de PoB.","Analysis uses local PoB data."));
                 return;
             }
@@ -188,11 +189,14 @@ namespace PobOverlay
                     !it.Standard?Local("Solo inspección. Base o reglas especiales.","Inspection only. Special base or rules."):
                     Local("Lectura incompleta. Usá Ctrl+Alt+C con el cliente en inglés. No se asumen huecos libres.","Incomplete read. Use Ctrl+Alt+C in the English client. No free slots assumed."),"Bad");
             if(craftPage==1){CraftScenario(it);return;}
+            if(it.Inferred && it.CanPlan)CLine(Local("Afijos inferidos con Ctrl+C","Affixes inferred from Ctrl+C"));
+            if(it.CanPlan && it.Next!=null)DrawRoutes(it);
             var types=new[]{Local("General","General"),Local("Esbirros","Minions"),Local("Ataque","Attack"),Local("Defensas","Defence")};
-            body.Children.Add(Ui.Row(Ui.Text(Local("Prioridad de afijos","Affix focus")),Ui.Menu(types[craftFocus],types,i=>{craftFocus=i;Draw();})));
+            body.Children.Add(Ui.Row(Ui.Text(Local("Prioridad de afijos","Affix focus")),Ui.Menu(types[craftFocus],types,i=>{craftFocus=i;ResetRoutes();Draw();})));
             foreach(bool prefix in new[]{true,false})
             {
                 var rolls=it.Rolls.Where(x=>x.pre==prefix).ToArray();
+                if(it.Rarity=="Normal" && rolls.Length==0)continue;
                 CHead((prefix?Local("Prefijos","Prefixes"):Local("Sufijos","Suffixes"))+(it.Known&&it.Standard&&it.Limit>0?"   "+rolls.Length+"/"+it.Limit:""));
                 foreach(var roll in rolls)
                 {
@@ -215,13 +219,13 @@ namespace PobOverlay
                 else
                 {
                     if(!actions.Contains(chosenOrb))chosenOrb=actions[0];
-                    body.Children.Add(Ui.Menu(chosenOrb,actions.ToArray(),i=>{
-                        chosenOrb=actions[i];craftCost=craftSuccess=craftFail=craftChance="";craftHits=craftTrials="";craftTargetNote=null;craftTarget=null;craftVersion++;Draw();}));
+                    body.Children.Add(Ui.Beside(OrbArt(chosenOrb,30),Ui.Menu(chosenOrb,actions.ToArray(),i=>{
+                        chosenOrb=actions[i];craftCost=craftSuccess=craftFail=craftChance="";craftHits=craftTrials="";autoNote=null;autoOdds=null;craftTargetNote=null;craftTarget=null;craftVersion++;Draw();})));
                     var fixedMod=it.Options.FirstOrDefault(o=>o.name==chosenOrb).mod;
                     if(fixedMod!=null){craftTarget=fixedMod;CLine(Local("Esencia · ","Essence · ")+fixedMod.Line,"Good");}
                     var cost=CraftRate(chosenOrb);
                     CLine((cost.HasValue?CF(cost.Value)+" ex":Local("Costo sin confirmar","Unconfirmed cost"))+"  ·  "+(fixedMod!=null?Local("Mágico a raro","Magic to rare"):Local("Resultado aleatorio","Random result")));
-                    body.Children.Add(Ui.Primary(Local("Evaluar antes de gastar","Evaluate before spending"),()=>{craftPage=1;Draw();}));
+                    body.Children.Add(Ui.Primary(Local("Evaluar antes de gastar","Evaluate before spending"),()=>AutoCraft(fixedMod)));
                 }
                 if(it.Next!=null && !it.Options.Any(x=>x.name==chosenOrb)) CraftPool(it);
             }
@@ -239,7 +243,7 @@ namespace PobOverlay
             var choices=craftMore?mods:mods.GroupBy(m=>m.Group).Select(g=>g.First()).Take(6);
             foreach(var mod in choices)
             {
-                var b=Ui.Button((mod.Side=="Prefix"?"P  ":"S  ")+mod.Label,()=>{craftTarget=mod;craftSuccess=craftChance="";craftHits=craftTrials="";craftTargetNote=null;craftVersion++;craftPage=1;Draw();},true);
+                var b=Ui.Button((mod.Side=="Prefix"?"P  ":"S  ")+mod.Label,()=>AutoCraft(mod),true);
                 b.ToolTip=mod.Name+" · ilvl "+mod.Level;body.Children.Add(b);
             }
             body.Children.Add(Ui.Button((craftMore?Local("Resumir","Collapse"):Local("Todos los tiers","All tiers"))+" · "+mods.Count,()=>{craftMore=!craftMore;Draw();},true));
