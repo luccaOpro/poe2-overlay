@@ -373,9 +373,10 @@ namespace PobOverlay
                 SaleSignal signal=null;double? current=null;
                 try
                 {
-                    await Task.Delay(180);
+                    await Task.Yield();
                     if(id!=compareId || !compare.IsVisible || lg!=League)return;
-                    string quote = await Prices.Lookup(text,()=>id==compareId && compare.IsVisible,History,value=>{if(id==compareId && lg==League) {current=value;panel.CraftValue(text,value);}},read=>signal=read);
+                    string quote = await Prices.Lookup(text,()=>id==compareId && compare.IsVisible,History,value=>{if(id==compareId && lg==League) {current=value;panel.CraftValue(text,value);}},read=>signal=read,
+                        stage=>{if(id==compareId && lg==League && compare.IsVisible){price=stage;compare.SetPrice(stage);}});
                     if (id != compareId || lg != League) return;
                     if (quote != null) price = quote;
                 }

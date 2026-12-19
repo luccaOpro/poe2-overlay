@@ -195,7 +195,9 @@ namespace PobOverlay
             return Array.Empty<string>();
         }
 
-        internal async Task<string> Lookup(string text, Func<bool> valid, IEnumerable<Compared> history, Action<double> observed=null, Action<SaleSignal> signal=null)
+        string lastFilterText;
+        Node lastFilters;
+        internal async Task<string> Lookup(string text, Func<bool> valid, IEnumerable<Compared> history, Action<double> observed=null, Action<SaleSignal> signal=null,Action<string> progress=null)
         {
             string T(string es,string en) => Lang.English ? en : es;
             if (!Enabled) return T("Precios desactivados","Prices disabled");
@@ -209,6 +211,7 @@ namespace PobOverlay
             {
                 if (item.Rarity=="Normal" || item.Rarity=="Magic" || item.Rarity=="Rare")
                 {
+                    _=Ensure("Currency");
                     Node details = null;
                     if(item.Rarity=="Normal" && int.TryParse(System.Text.RegularExpressions.Regex.Match(text,@"(?m)^Item Level: *(\d+)").Groups[1].Value,out int ilvl) && ilvl>0)
                         details=Json.Read(Json.Write(new {craftLevel=ilvl}));
@@ -217,7 +220,9 @@ namespace PobOverlay
                     {
                         if (text.Replace("\r","").Split('\n').Contains("Unidentified"))
                             return T("Identificá el objeto para comparar afijos","Identify item to compare modifiers");
-                        details = await engine.Call("tradeFilters",new Dictionary<string,object>{{"text",text}});
+                        details = text==lastFilterText && lastFilters!=null ? lastFilters :
+                            await engine.Call("tradeFilters",new Dictionary<string,object>{{"text",text}});
+                        if(valid()){lastFilterText=text;lastFilters=details;}
                         if (!valid()) return null;
                         if (details["item"]["base"].Text != "") basis=details["item"]["base"].Text;
                     }
@@ -225,16 +230,15 @@ namespace PobOverlay
                     {
                         string selectedLeague=league();
                         var currencyTypes=new[]{"Currency"};
-                        var refreshRates=Ensure("Currency");
-                        if(signal!=null && !refreshRates.IsCompleted)await Task.WhenAny(refreshRates,Task.Delay(250));
+
                         double? Rate(string coin)
                         {
                             var age=OldestAt(currencyTypes,out bool offline);
                             if(!age.HasValue || offline || DateTime.Now-age.Value>TimeSpan.FromHours(1)) return null;
-                            var name=coin switch { "divine"=>"Divine Orb","chaos"=>"Chaos Orb","vaal"=>"Vaal Orb","regal"=>"Regal Orb","alch"=>"Orb of Alchemy","annul"=>"Orb of Annulment","mirror"=>"Mirror of Kalandra",_=>"" };
+                            var name=new ListingPrice{Coin=coin}.Name;
                             return Peek(name,currencyTypes)?.Ex;
                         }
-                        var sample = await MarketQuote.Check(selectedLeague,basis,item.Rarity,()=>valid() && league()==selectedLeague,details,Rate,observed,null,signal);
+                        var sample = await MarketQuote.Check(selectedLeague,basis,item.Rarity,()=>valid() && league()==selectedLeague,details,Rate,observed,null,signal,progress);
                         if (sample == null) return null;
                         var extra = listing.Success ? T("Precio publicado","Asking price")+"  ·  "+listing.Groups[1].Value+" "+listing.Groups[2].Value : ItemCard.Reference(text,history,selectedLeague);
                         return extra == null ? sample : sample+"\n"+extra;

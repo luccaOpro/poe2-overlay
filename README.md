@@ -1,8 +1,8 @@
 # PoB Overlay
 
-**[Descargar 0.14.2 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.14.2/PobOverlay-0.14.2.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.14.3 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.14.3/PobOverlay-0.14.3.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
-## Guía rápida de la 0.14.2
+## Guía rápida de la 0.14.3
 
 ### Crafting
 

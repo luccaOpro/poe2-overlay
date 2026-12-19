@@ -60,6 +60,16 @@ namespace PobOverlay
                 Ok(strategy.LiquidMargin(2)==2,"margen del orbe con resultados sin tasar a cero");
                 priced.Sale=ReadAsks(6,10,55);
                 Ok(strategy.LiquidMargin(2)==null,"un afijo caro estancado no justifica gastar");
+                var recentOffers=new[]{(2d,"chaos"),(34d,"exalted"),(35d,"exalted"),(34d,"exalted"),(36d,"exalted"),(10d,"divine")};
+                Node CurrencyRows(int hours)=>Json.Read(Json.Write(new {result=recentOffers.Select((p,i)=>new {item=new {baseType="Gold Ring",rarity="Rare"},listing=new {indexed=now.AddHours(-hours).ToString("O"),account=new {name=i.ToString()},price=new {amount=p.Item1,currency=p.Item2}}}).ToArray()}));
+                SaleSignal card=null;
+                double? Fx(string c)=>c=="chaos"?14.309:279.8;
+                MarketQuote.Sample(CurrencyRows(2),"Gold Ring","Rare","Mods",Fx,signal:v=>card=v);
+                Ok(card.Minimum.Label=="2 chaos" && card.Maximum.Label=="10 div" && card.Recommended?.Label=="34 ex","monedas originales y grupo reciente");
+                MarketQuote.Sample(CurrencyRows(2),"Gold Ring","Rare","Min. 4/5 partial",Fx,signal:v=>card=v);
+                Ok(card.Recommended==null && card.Maximum.Coin=="divine","sin recomendación en coincidencias parciales");
+                MarketQuote.Sample(CurrencyRows(70),"Gold Ring","Rare","Mods",Fx,signal:v=>card=v);
+                Ok(card.Recommended==null,"sin recomendación con anuncios antiguos");
                 var session=new PlaySession();
                 DateTime start=new DateTime(2026,1,1);
                 session.Record("A",100,start);session.Record("A",200,start.AddSeconds(30));

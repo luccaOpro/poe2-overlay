@@ -57,6 +57,7 @@ namespace PobOverlay
             }
             else if(upgrade){action=L("Guardar · mejora tu equipo","Keep · gear upgrade");color="^x86DCA3";}
             else if(m==null)action=L("Revisar · sin referencia fiable","Review · no reliable quote");
+            else if(m.Recommended!=null)action=L("Probar venta","Try listing");
             else if(m.Spread || m.Partial || m.Sellers<4)
                 action=m.Spread?L("No invertir · precios dispersos","Hold · wide price spread"):L("Revisar · pocos comparables","Review · weak matches");
             else if(m.Crowded && inferior && noSlots)
@@ -64,11 +65,12 @@ namespace PobOverlay
             else if(m.Crowded && inferior)action=L("Dejar · mucha oferta barata","Skip · crowded low end");
             else if(m.Crowded || m.Stale)
                 action=L("No publicaría · mucha competencia","Skip listing · heavy competition");
-            else if(m.TryList)action=L("Probar venta · ","Try listing · ")+Ex(m.Typical);
+            else if(m.Minimum==null && m.TryList)action=L("Probar venta · ","Try listing · ")+Ex(m.Typical);
             else action=L("Esperar · venta incierta","Hold · uncertain sale");
             if(m!=null && detail=="")
             {
-                if(m.Spread)detail=L("Ofertas ","Asks ")+Ex(m.Floor)+" – "+Ex(m.High);
+                if(m.Recommended!=null)detail=m.Support+L(" ofertas recientes similares"," similar recent listings");
+                else if(m.Spread)detail=L("Precios muy dispares","Wide price spread");
                 else if(m.Timed>0)detail=m.Old+"/"+m.Timed+L(" ofertas bajas con ≥48 h"," low asks indexed ≥48h ago");
                 else detail=m.Near+L(" ofertas bajas · sin antigüedad"," low asks · age unknown");
                 if(checkingOrb)detail+=L(" · Evaluando orbes…"," · Checking orbs…");
@@ -158,8 +160,40 @@ namespace PobOverlay
         {
             if (lines == null || !IsVisible) return;
             price = text;
-            if (priceLabel != null) priceLabel.Text = text; else Build();
+            if (priceLabel != null) priceLabel.Text = PriceCaption(text); else Build();
             if (place) Place(origin);
+        }
+
+        string PriceCaption(string value)
+        {
+            if(!adviceReady || offers?.Minimum==null || value==null)return value;
+            int end=value.IndexOf('\n');
+            string caption=offers.Sellers+(Lang.English?" sellers":" vendedores")+
+                (offers.Partial?(Lang.English?" · partial match":" · coincidencia parcial"):"")+
+                (offers.Cached?(Lang.English?" · cached":" · caché"):"");
+            return caption+(end<0?"":value.Substring(end));
+        }
+
+        void PriceStrip(SaleSignal market)
+        {
+            var row=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Columns=3,Margin=new Thickness(3,4,3,2)};
+            void Cell(string title,ListingPrice ask,bool main=false)
+            {
+                var col=new StackPanel{MinWidth=100};
+                var heading=Summary("^xB8B3A9"+title,12);
+                heading.HorizontalAlignment=HorizontalAlignment.Center;
+                col.Children.Add(heading);
+                var label=Summary((main?"^x86DCA3":"^xE0CCA1")+(ask?.Label??"—"),main?16:14);
+                label.Margin=new Thickness(1,2,1,2);
+                var icon=ask==null?null:Icons.Priced(new Price{Name=ask.Name,Type="Currency"},21);
+                var line=Ui.Beside(icon,label,4);
+                line.HorizontalAlignment=HorizontalAlignment.Center;
+                col.Children.Add(line);row.Children.Add(col);
+            }
+            Cell(Lang.English?"Minimum":"Mínimo",market.Minimum);
+            Cell(Lang.English?"Suggested":"Sugerido",market.Recommended,true);
+            Cell(Lang.English?"Maximum":"Máximo",market.Maximum);
+            body.Children.Add(row);
         }
 
         void Skin()
@@ -201,7 +235,8 @@ namespace PobOverlay
                 if (body.Children.Count > 1 && !(adviceReady && lines.Count==0)) body.Children.Add(ItemCard.Rule(rarity ?? Colors.Gray));
                 var label = priceLabel = Summary("",14);
                 label.Foreground=PobText.Brush(Color.FromRgb(216,194,144));
-                label.Text=price;
+                if(adviceReady && offers?.Minimum!=null)PriceStrip(offers);
+                label.Text=PriceCaption(price);
                 label.Margin = new Thickness(5,4,5,2);
                 body.Children.Add(label);
             }

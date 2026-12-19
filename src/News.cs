@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.14.2";
+        public const string Version = "0.14.3";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -19,10 +19,9 @@ namespace PobOverlay
             var how = new StackPanel();
             bool en=Lang.English;
             how.Children.Add(Ui.Title("Ctrl+C", "Gold"));
-            how.Children.Add(Line("\uE721",en?"Compare gear, prices and crafting advice beside the cursor, even with Crafting closed.":"Compará el equipo, el precio y la recomendación junto al cursor, incluso con Crafting cerrado."));
-            how.Children.Add(Line("\uE734",en?"When an orb looks worthwhile, its icon and estimated margin appear in the tooltip.":"Si conviene usar un orbe, la ficha muestra su ícono y el margen estimado."));
-            how.Children.Add(Line("\uE8EC",en?"Price spread and listing age flag uncertain sales. Offers are not completed sales.":"La dispersión y antigüedad de las ofertas señalan ventas inciertas. Los anuncios no confirman ventas."));
-            how.Children.Add(Line("\uE707",en?"Fewer automatic lookups. Market cooldowns survive restarts.":"Menos consultas automáticas. Las pausas del mercado se respetan al reiniciar."));
+            how.Children.Add(Line("\uE721",en?"Minimum, suggested and maximum prices use original listing currencies.":"Mínimo, sugerido y máximo con la moneda original de cada anuncio."));
+            how.Children.Add(Line("\uE734",en?"The suggested price requires a recent cluster of comparable listings. These are asking prices.":"El precio sugerido requiere varias ofertas recientes y similares. Son precios publicados."));
+            how.Children.Add(Line("\uE707",en?"Faster repeated lookups and progress during market searches.":"Consultas repetidas más rápidas y progreso al buscar en el mercado."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary(en?"Got it":"Entendido", done);
