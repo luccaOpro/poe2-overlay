@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.15.0";
+        public const string Version = "0.15.1";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -18,12 +18,12 @@ namespace PobOverlay
 
             var how = new StackPanel();
             bool en=Lang.English;
-            how.Children.Add(Ui.Title("Market", "Gold"));
-            how.Children.Add(Line("\uE721",en?"Test up to 10 listings in PoB. Sort by gain per cost, gain or price.":"Probá hasta 10 anuncios en PoB. Ordená por mejora por costo, mejora o precio."));
-            how.Children.Add(Line("\uE707",en?"Results stay in memory for five minutes. Sorting runs locally.":"Los resultados se conservan cinco minutos. El orden se calcula en tu PC."));
-            how.Children.Add(Line("\uE734",en?"★ PoE saves to the game. The disk keeps a local copy only.":"★ PoE guarda en el juego. El disquete guarda solo en Biblioteca."));
-            how.Children.Add(Ui.Title("Ctrl+C", "Gold"));
-            how.Children.Add(Line("\uE734",en?"Damage, survival, mobility and ailment avoidance alongside your score.":"Daño, supervivencia, movilidad y utilidad junto al puntaje."));
+            how.Children.Add(Ui.Title("Ctrl+C · Market", "Gold"));
+            how.Children.Add(Line("\uE721",en?"One search per item and up to ten listings. Results are cached for five minutes.":"Una búsqueda por objeto y hasta diez anuncios. Los resultados se guardan cinco minutos."));
+            how.Children.Add(Line("\uE707",en?"Rare and magic items use fewer filters. The overlay compares the remaining modifiers locally.":"Los raros y mágicos usan menos filtros. El resto de los afijos se compara en tu PC."));
+            how.Children.Add(Line("\uE734",en?"Normal bases and recognised unique equipment use visible defences or DPS when available.":"Las bases normales y los únicos reconocidos usan las defensas o el DPS visibles cuando están disponibles."));
+            how.Children.Add(Ui.Title("Crafting", "Gold"));
+            how.Children.Add(Line("\uE721",en?"Use Compare orbs for fresh quotes. Ctrl+C uses cached crafting results.":"Usá Comparar orbes para pedir precios nuevos. Ctrl+C reutiliza los resultados de crafting disponibles."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary(en?"Got it":"Entendido", done);

@@ -207,16 +207,20 @@ namespace PobOverlay
             if (text.Replace("\r","").Split('\n').Contains("Unidentified") && (item.Rarity == "Unique" || item.Rarity == "Relic"))
                 return T("Identificá el objeto para cotizarlo","Identify this item to check its price");
             var listing = System.Text.RegularExpressions.Regex.Match(text, @"(?im)^(?:Note: *)?~(?:b/o|price) +([0-9]+(?:[./][0-9]+)?) +([a-z0-9_-]+) *\r?$");
-            if (types.Length == 0)
+            bool uniqueGear=item.Rarity=="Unique" && (types.Contains("UniqueArmours") || types.Contains("UniqueWeapons") || types.Contains("UniqueAccessories")) && Icons.TradeBase(text,item.Rarity)!=null;
+            if (types.Length == 0 || uniqueGear)
             {
-                if (item.Rarity=="Normal" || item.Rarity=="Magic" || item.Rarity=="Rare")
+                if (uniqueGear || item.Rarity=="Normal" || item.Rarity=="Magic" || item.Rarity=="Rare")
                 {
                     _=Ensure("Currency");
                     Node details = null;
-                    if(item.Rarity=="Normal" && int.TryParse(System.Text.RegularExpressions.Regex.Match(text,@"(?m)^Item Level: *(\d+)").Groups[1].Value,out int ilvl) && ilvl>0)
-                        details=Json.Read(Json.Write(new {craftLevel=ilvl}));
                     var basis=Icons.TradeBase(text,item.Rarity);
-                    if (item.Rarity != "Normal")
+                    if (uniqueGear || item.Rarity=="Normal")
+                    {
+                        details=MarketQuote.Header(text,item.Class,item.Name);
+                        if(basis==null && item.Rarity=="Normal")basis=item.Name;
+                    }
+                    else
                     {
                         if (text.Replace("\r","").Split('\n').Contains("Unidentified"))
                             return T("Identificá el objeto para comparar afijos","Identify item to compare modifiers");

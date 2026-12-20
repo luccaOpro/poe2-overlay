@@ -1,8 +1,8 @@
 # PoB Overlay
 
-**[Descargar 0.15.0 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.15.0/PobOverlay-0.15.0.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.15.1 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.15.1/PobOverlay-0.15.1.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
-## Guía rápida de la 0.15.0
+## Guía rápida de la 0.15.1
 
 ### Probar anuncios con tu personaje
 
@@ -14,7 +14,7 @@ Cada tanda usa hasta dos consultas de comercio, guarda los resultados cinco minu
 
 ### Crafting
 
-Copiá el equipo con **Ctrl+C** en el cliente en inglés. La ficha junto al cursor conserva la comparación de PoB y el precio. Con precios activos puede sugerir guardar, probar una venta o aplicar un orbe sin abrir Crafting. Los avisos de competencia se basan en ofertas, no en ventas confirmadas. Las consultas adicionales son limitadas y el tiempo de espera del mercado se conserva al reiniciar. Si hay afijos ambiguos o combinados, usá **Ctrl+Alt+C**. Después del paso volvé a copiar para confirmar el resultado.
+Copiá el equipo con **Ctrl+C** en el cliente en inglés. La ficha junto al cursor conserva la comparación de PoB y el precio. Con precios activos puede sugerir guardar, probar una venta o aplicar un orbe sin abrir Crafting. Los avisos de competencia se basan en ofertas, no en ventas confirmadas. Ctrl+C usa solo la caché para los resultados de crafting. Para cotizar orbes usá **Comparar orbes** en Crafting. Las consultas manuales son limitadas y el tiempo de espera del mercado se conserva al reiniciar. Si hay afijos ambiguos o combinados, usá **Ctrl+Alt+C**. Después del paso volvé a copiar para confirmar el resultado.
 
 La vista rápida compara la venta con un paso por orbe. Pondera tiers disjuntos de Craft of Exile. Los grupos usan la mediana de anuncios económicos de vendedores distintos. El porcentaje tasado mide la probabilidad cubierta por esos grupos. El resto usa la referencia de la rareza resultante con los afijos conservados o cero si falta. Una recomendación positiva exige cubrir el costo incluso tomando cero para el resto. Las ofertas pueden incluir afijos adicionales y no garantizan ventas. Las consultas se hacen por tandas para respetar los límites del mercado. Usá **Ampliar cobertura** para continuar.
 
@@ -27,7 +27,7 @@ La vista rápida compara la venta con un paso por orbe. Pondera tiers disjuntos 
 
 Actualizar consulta el personaje sin escribir favoritos. Para guardar mejoras usá la estrella de Guía. Si falla la sesión, iniciá sesión en PoB e importá desde Import/Export.
 
-- **Ctrl+C** en el juego con los textos de objetos en inglés. El overlay puede mostrarse en español o inglés. La ficha compara con tu personaje y muestra las ofertas cuando hay datos. Los raros y mágicos usan afijos reconocidos y rangos aproximados. «Mín. 3/4» indica el requisito de la consulta. La comparación puede ser parcial.
+- **Ctrl+C** en el juego con los textos de objetos en inglés. El overlay puede mostrarse en español o inglés. La ficha compara con tu personaje y muestra las ofertas cuando hay datos. Cada copia solicita como máximo una búsqueda oficial y una descarga de hasta diez anuncios. Los raros requieren dos coincidencias entre hasta cuatro afijos prioritarios. Los mágicos buscan el principal. El resto de los afijos se compara localmente y las coincidencias parciales se indican en la ficha. Las bases normales y el equipo único reconocido usan las propiedades visibles, incluidas defensas o DPS cuando se pueden leer.
 - **Precio** basado en hasta diez ofertas económicas de compra inmediata. Se toma el mínimo de cada vendedor y se estima la mediana si hay tres vendedores o más. Se muestran las monedas por separado cuando no se conoce su equivalencia. Son precios pedidos y pueden variar. El mínimo sirve de referencia para una venta rápida. En mágicos y raros se contrasta el identificador y, cuando es inequívoco, el valor de cada afijo explícito con los anuncios. La ficha distingue los anuncios que cumplen el mínimo de los que verifican todo el grupo. Un valor ambiguo queda sin verificar. Para armas y armaduras también se filtra por DPS o por la defensa principal. Comparados conserva la consulta por liga, separada del precio ingresado a mano. Los resultados se reutilizan cinco minutos y se respetan las pausas del mercado. Ajustes permite desactivar los precios.
 - **Piedras de mapa** con Ctrl+C. Ajustes permite editar las reglas de peligro, atención e interés por build. Separá frases con | y usá un umbral opcional, por ejemplo critical hit>=30. El umbral toma el valor anterior a la propiedad y señala casos ambiguos para revisión. En Perfil, Preparación para mapas calcula resistencias con la penalización final y abre Tienda con un mínimo orientativo por pieza. Solo suma bonos directos reconocibles. Confirmá el reemplazo en PoB. Revisá siempre los modificadores del juego.
 - **Sesión** está debajo de las resistencias en Perfil. Tocá la barra para desplegarla o usá el acceso lateral de Sesión. Al cerrarla, el cronómetro sigue funcionando. El contador lateral y Sesión registran el tiempo en mapas con el juego en primer plano desde que se detecta la zona. Volver al mismo mapa por portal no suma otro. XP/h usa el tiempo entre importaciones del mismo personaje separadas por un minuto o más, incluidas las pausas. Los datos de sesión quedan en memoria. El tiempo hasta el próximo nivel es una proyección con la tasa actual. Desde Ajustes podés activar la lectura aproximada de XP en vivo. Solo examina la franja inferior de experiencia mientras el juego está en primer plano, sin guardar imágenes. Si no reconoce la barra usa la última importación. Los avisos de nivel del personaje en Client.txt permiten volver a medir después de subir.
@@ -49,7 +49,7 @@ Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al
 - **Guardadas:** el disquete guarda la consulta localmente entre sesiones. En Favoritos del juego podés quitar una búsqueda individual con confirmación y respaldo.
 - **Tienda:** buscás un item exacto, parecidos a uno o mejoras para tu personaje con el peso que le des a cada estadística. Podés pedir propiedades que tiene que tener o que no puede tener, y se abre la búsqueda oficial.
 - **Consejos:** qué runas, propiedades y soportes le suman más a tu personaje, calculado con Path of Building.
-- **Precios:** moneda, runas, gemas y únicos de tu liga, de [poe.ninja](https://poe.ninja), en una lista y al hacer Ctrl+C. Se pueden apagar en Ajustes.
+- **Precios:** moneda, runas, gemas y únicos de tu liga, de [poe.ninja](https://poe.ninja), en una lista. Ctrl+C prioriza el mercado oficial para equipo único reconocido. Se pueden apagar en Ajustes.
 - **Filtro de loot:** en Ajustes, arma un filtro aparte que resalta lo que pide tu guía y lo valioso, sobre el filtro que ya uses.
 - **Guía:** lee los archivos `.build` del planificador del juego: qué pasivas siguen, qué gemas faltan y un botón para buscar cada pieza en la tienda.
 - **Market del juego:** pasa las piezas de la guía a tus búsquedas favoritas del market, ordenadas por cuánto le suman a tu personaje. También las búsquedas de la Tienda, con los pesos y su suma. Aparecen al volver a entrar con el personaje.

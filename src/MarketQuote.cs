@@ -74,8 +74,8 @@ namespace PobOverlay
     {
         const string Host = "https://www.pathofexile.com/api/trade2/";
         static readonly SemaphoreSlim Gate = new SemaphoreSlim(1);
-        static readonly System.Collections.Concurrent.ConcurrentDictionary<string,(DateTime until,Node rows,bool broad)> Cache = new System.Collections.Concurrent.ConcurrentDictionary<string,(DateTime,Node,bool)>();
-        static DateTime pause,reserve,prevent,nextSearch,nextFetch,nextExtra;
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string,(DateTime until,Node rows)> Cache = new System.Collections.Concurrent.ConcurrentDictionary<string,(DateTime,Node)>();
+        static DateTime pause,reserve,prevent,nextSearch,nextFetch;
         static string pauseFile;
         internal static void RestorePause(string file)
         {
@@ -162,7 +162,7 @@ namespace PobOverlay
         static Node Request(string path,string payload=null)
         {
             var r=(HttpWebRequest)WebRequest.Create(Host+path);
-            r.UserAgent="PobOverlay/0.15.0 (contact: github.com/luccaOpro/poe2-overlay)";
+            r.UserAgent="PobOverlay/0.15.1 (contact: github.com/luccaOpro/poe2-overlay)";
             r.Accept="application/json"; r.AllowAutoRedirect=false;
             r.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
             r.Timeout=r.ReadWriteTimeout=6000;
@@ -199,76 +199,79 @@ namespace PobOverlay
             }
         }
 
-        internal static string Query(string basis, string rarity, Node details, bool broad, out string label)
+        internal static string Query(string basis, string rarity, Node details, out string label)
         {
             var groups = new List<object>();
             label = L("Mercado","Market");
+            if(rarity=="Normal" || rarity=="Unique")return EquipmentBody(basis,rarity,details);
             var filters = new Dictionary<string,object> {
                 ["type_filters"]=new { filters=new {rarity=new {option=rarity.ToLowerInvariant()}} }
             };
-            if(rarity=="Normal" && details!=null && details["craftLevel"].Int>0)
-                filters["misc_filters"]=new {filters=new {ilvl=new {min=details["craftLevel"].Int},corrupted=new {option="false"}}};
-            if (rarity != "Normal")
+            if (details == null) return null;
+            var explicitMods = new Dictionary<string,object>();
+            var implicitMods = new Dictionary<string,object>();
+            bool partial = details["unsupported"].Count > 0;
+            bool quick=!details["craftTarget"].True && !details["craftBatch"].True;
+            int limit=rarity=="Magic"?1:4;
+            var mods=details["mods"].AsEnumerable();
+            if(quick)mods=mods.Where(m=>m["kind"].Text=="explicit").OrderByDescending(Priority);
+            foreach (var mod in mods)
             {
-                if (details == null) return null;
-                var explicitMods = new Dictionary<string,object>();
-                var implicitMods = new Dictionary<string,object>();
-                bool partial = details["unsupported"].Count > 0;
-                foreach (var mod in details["mods"])
+                if(quick && explicitMods.Count>=limit){partial=true;break;}
+                string kind=mod["kind"].Text;
+                if (kind!="explicit" && kind!="implicit") continue;
+                var ids=mod["ids"].Select(n=>n.Text).Where(id=>id.StartsWith(kind+".stat_",StringComparison.Ordinal)).Distinct().ToArray();
+                if (ids.Length!=1) { partial=true; continue; }
+                string id=ids[0];
+                var values=new Dictionary<string,double>();
+                if (mod["value"].Number is double amount)
                 {
-                    string kind=mod["kind"].Text;
-                    if (kind!="explicit" && kind!="implicit") continue;
-                    var ids=mod["ids"].Select(n=>n.Text).Where(id=>id.StartsWith(kind+".stat_",StringComparison.Ordinal)).Distinct().ToArray();
-                    if (ids.Length!=1) { partial=true; continue; }
-                    string id=ids[0];
-                    var values=new Dictionary<string,double>();
-                    if (mod["value"].Number is double amount)
-                    {
-                        double v=mod["invert"].True ? -amount : amount;
-                        double delta=mod["isOption"].True ? 0 : Math.Abs(v)*(broad ? .25 : .15);
-                        int digits=Math.Abs(v%1)>0.0001 ? 2 : 0;
-                        double scale=Math.Pow(10,digits);
-                        values["min"]=Math.Ceiling((v-delta)*scale-1e-8)/scale;
-                        values["max"]=Math.Floor((v+delta)*scale+1e-8)/scale;
-                        if(mod["craftMinimum"].True){values["min"]=v;values.Remove("max");}
-                    }
-                    var target=kind=="explicit" ? explicitMods : implicitMods;
-                    if (target.ContainsKey(id)) partial=true;
-                    target[id]=new { id, value=values };
+                    double v=mod["invert"].True ? -amount : amount;
+                    double delta=mod["isOption"].True ? 0 : Math.Abs(v)*(quick ? .25 : .15);
+                    int digits=Math.Abs(v%1)>0.0001 ? 2 : 0;
+                    double scale=Math.Pow(10,digits);
+                    values["min"]=Math.Ceiling((v-delta)*scale-1e-8)/scale;
+                    values["max"]=Math.Floor((v+delta)*scale+1e-8)/scale;
+                    if(quick && !mod["isOption"].True && v>0) values.Remove("max");
+                    if(mod["craftMinimum"].True){values["min"]=v;values.Remove("max");}
                 }
-                var primary=details["defences"].Where(d=>new[]{"ar","ev","es","dps"}.Contains(d["id"].Text) && d["value"].Number>0)
-                    .OrderByDescending(d=>d["value"].Number).FirstOrDefault();
-                if(primary!=null)
-                {
-                    var min=Math.Floor(primary["value"].Number.Value*(broad?.75:.85));
-                    if(min>0) filters["equipment_filters"]=new {filters=new Dictionary<string,object>{{primary["id"].Text,new {min}}}};
-                }
-                int count=explicitMods.Count;
-                if (partial && details["craftTarget"].True) return null;
-                bool batch=details["craftBatch"].True;
-                if(!batch && (count==0 || (rarity=="Rare" && count<2))) return null;
-                if(batch && details["outcomes"].Count>0)
-                {
-                    var any=new List<object>();
-                    foreach(var outcome in details["outcomes"])
-                    {
-                        string id="explicit.stat_"+outcome["hash"].Text;
-                        if(!Regex.IsMatch(id,@"^explicit\.stat_\d+$") || explicitMods.ContainsKey(id) ||
-                            !outcome["min"].Number.HasValue || !outcome["max"].Number.HasValue)return null;
-                        any.Add(new {id,value=new {min=outcome["min"].Number,max=outcome["max"].Number}});
-                    }
-                    groups.Add(new {type="count",value=new {min=1},filters=any.ToArray()});
-                }
-                int required=broad && !details["craftTarget"].True && rarity=="Rare" && count>=4 ? count-1 : count;
-                if (count==0 && batch) { }
-                else if (required==count) groups.Add(new {type="and",filters=explicitMods.Values.ToArray()});
-                else groups.Add(new {type="count",value=new {min=required},filters=explicitMods.Values.ToArray()});
-                if (implicitMods.Count>0) groups.Add(new {type="and",filters=implicitMods.Values.ToArray()});
-                if(details["craftLevel"].Int>0) filters["misc_filters"]=new {filters=new {ilvl=new {min=details["craftLevel"].Int},corrupted=new {option="false"}}};
-                else filters["misc_filters"]=new {filters=new {corrupted=new {option=details["item"]["corrupted"].True ? "true" : "false"}}};
-                label=(required<count ? L("Mín.","Min.") : broad ? L("Aprox.","Similar") : L("Afijos","Mods"))+" "+required+"/"+count+(partial ? L(" parcial"," partial") : "");
-                if(primary!=null) label+=" · "+primary["id"].Text.ToUpperInvariant()+" ≥ "+Math.Floor(primary["value"].Number.Value*(broad?.75:.85));
+                var target=kind=="explicit" ? explicitMods : implicitMods;
+                if (target.ContainsKey(id)) partial=true;
+                target[id]=new { id, value=values };
             }
+            var primary=details["defences"].Where(d=>new[]{"ar","ev","es","dps"}.Contains(d["id"].Text) && d["value"].Number>0)
+                .OrderByDescending(d=>d["value"].Number).FirstOrDefault();
+            if(primary!=null)
+            {
+                var min=Math.Floor(primary["value"].Number.Value*(quick ? .75 : .85));
+                if(min>0) filters["equipment_filters"]=new {filters=new Dictionary<string,object>{{primary["id"].Text,new {min}}}};
+            }
+            int count=explicitMods.Count;
+            if (partial && details["craftTarget"].True) return null;
+            bool batch=details["craftBatch"].True;
+            if(!batch && (count==0 || (rarity=="Rare" && count<2))) return null;
+            if(batch && details["outcomes"].Count>0)
+            {
+                var any=new List<object>();
+                foreach(var outcome in details["outcomes"])
+                {
+                    string id="explicit.stat_"+outcome["hash"].Text;
+                    if(!Regex.IsMatch(id,@"^explicit\.stat_\d+$") || explicitMods.ContainsKey(id) ||
+                        !outcome["min"].Number.HasValue || !outcome["max"].Number.HasValue)return null;
+                    any.Add(new {id,value=new {min=outcome["min"].Number,max=outcome["max"].Number}});
+                }
+                groups.Add(new {type="count",value=new {min=1},filters=any.ToArray()});
+            }
+            int required=quick && rarity=="Rare" ? Math.Min(count,2) : count;
+            if(quick && required<count)partial=true;
+            if (count==0 && batch) { }
+            else if (required==count) groups.Add(new {type="and",filters=explicitMods.Values.ToArray()});
+            else groups.Add(new {type="count",value=new {min=required},filters=explicitMods.Values.ToArray()});
+            if (implicitMods.Count>0) groups.Add(new {type="and",filters=implicitMods.Values.ToArray()});
+            if(details["craftLevel"].Int>0) filters["misc_filters"]=new {filters=new {ilvl=new {min=details["craftLevel"].Int},corrupted=new {option="false"}}};
+            else filters["misc_filters"]=new {filters=new {corrupted=new {option=details["item"]["corrupted"].True ? "true" : "false"}}};
+            label=(required<count ? L("Mín.","Min.") : L("Afijos","Mods"))+" "+required+"/"+count+(partial ? L(" parcial"," partial") : "");
+            if(primary!=null) label+=" · "+primary["id"].Text.ToUpperInvariant()+" ≥ "+Math.Floor(primary["value"].Number.Value*(quick ? .75 : .85));
             if(groups.Count==0) groups.Add(new {type="and",filters=new object[0]});
             return Json.Write(new { query=new { status=new {option="securable"},type=basis,stats=groups,filters }, sort=new {price="asc"} });
         }
@@ -288,21 +291,7 @@ namespace PobOverlay
                 var item=row["item"];
                 if(item["baseType"].Text!=basis || item["rarity"].Text!=rarity || !(row["listing"]["price"]["amount"].Number>0)) continue;
                 total++;
-                bool Match(Node filter)
-                {
-                    var id=filter["id"].Text;
-                    return item["explicitMods"].Any(mod=>{
-                        string hash=mod["hash"].Text;
-                        if(hash!=id && hash!="stat."+id) return false;
-                        var min=filter["value"]["min"].Number;
-                        var max=filter["value"]["max"].Number;
-                        if(!min.HasValue && !max.HasValue) return true;
-                        var numbers=Regex.Matches(mod["description"].Text,@"[-+]?\d+(?:\.\d+)?");
-                        return numbers.Count==1 && double.TryParse(numbers[0].Value,NumberStyles.Float,CultureInfo.InvariantCulture,out double value)
-                            && (!min.HasValue || value>=min) && (!max.HasValue || value<=max);
-                    });
-                }
-                int matched=group["filters"].Count(Match);
+                int matched=group["filters"].Count(f=>MatchesRoll(item,f));
                 if(matched>=needed) minimum++;
                 if(matched==requested) full++;
             }
@@ -312,13 +301,22 @@ namespace PobOverlay
             return "\n"+L("Anuncios verificados · ","Verified listings · ")+(needed<requested ? L("Mínimo ","Minimum ")+minimum+"/"+total+" · " : "")+complete;
         }
 
-        internal static string Sample(Node result,string basis,string rarity,string label,Func<string,double?> rate=null,string body=null,Action<double> observed=null,Action<double> indicative=null,Action<SaleSignal> signal=null)
+        internal static string Sample(Node result,string basis,string rarity,string label,Func<string,double?> rate=null,string body=null,Action<double> observed=null,Action<double> indicative=null,Action<SaleSignal> signal=null,Node localMods=null)
         {
             if (result == null) return L("Sin ofertas de compra inmediata","No instant buyout listings");
-            var offers=result["result"].Where(x=>x["item"]["baseType"].Text==basis && x["item"]["rarity"].Text==rarity)
-                .Select(x=>x["listing"]).Where(p=>p["price"]["amount"].Number>0 && Regex.IsMatch(p["price"]["currency"].Text,@"^[a-z0-9_-]+$")).ToList();
+            var rows=result["result"].Where(x=>x["item"]["baseType"].Text==basis && x["item"]["rarity"].Text==rarity && x["listing"]["price"]["amount"].Number>0).ToList();
+            if(body!=null && (rarity=="Magic" || rarity=="Rare") && localMods!=null && !localMods["craftTarget"].True)
+            {
+                var all=localMods["mods"].Where(m=>m["kind"].Text=="explicit" && m["ids"].Count==1).ToArray();
+                var ranked=rows.Select(row=>(row,similarity:Similarity(row["item"],all))).OrderByDescending(x=>x.similarity).ToList();
+                if(ranked.Count>=3 && ranked[2].similarity>0)
+                    rows=ranked.Where(x=>x.similarity>=ranked[2].similarity).Select(x=>x.row).ToList();
+            }
+            var offers=rows.Select(x=>x["listing"]).Where(p=>p["price"]["amount"].Number>0 && Regex.IsMatch(p["price"]["currency"].Text,@"^[a-z0-9_-]+$")).ToList();
             if(offers.Count==0) return L("Sin precios comparables","No comparable prices");
             var coverage=Coverage(result,body,basis,rarity,out bool incomplete);
+            if(rows.Count<result["result"].Count && localMods!=null && !localMods["craftTarget"].True)
+                coverage+="\n"+L("Más parecidos usados · ","Closest used · ")+rows.Count+"/"+result["result"].Count;
             bool mixed=offers.Select(p=>p["price"]["currency"].Text).Distinct().Count()>1;
             var original=new List<ListingPrice>();
             var values=new List<(string seller,double price,string currency,string indexed)>();
@@ -374,18 +372,19 @@ namespace PobOverlay
         }
 
         internal static bool Cooling=>DateTime.UtcNow<pause || DateTime.UtcNow<prevent;
-        public static async Task<string> Check(string league,string basis,string rarity,Func<bool> valid,Node details=null,Func<string,double?> rate=null,Action<double> observed=null,Action<double> indicative=null,Action<SaleSignal> signal=null,Action<string> progress=null)
+        public static async Task<string> Check(string league,string basis,string rarity,Func<bool> valid,Node details=null,Func<string,double?> rate=null,Action<double> observed=null,Action<double> indicative=null,Action<SaleSignal> signal=null,Action<string> progress=null,Func<string,string,Node> request=null)
         {
-            var body=Query(basis,rarity,details,false,out var label);
+            request ??= Request;
+            var body=Query(basis,rarity,details,out var label);
             if (body==null) return L("Sin afijos suficientes para comparar","Insufficient comparable modifiers");
             string key=league+"|"+body;
             if(!valid())return null;
             if(Cache.TryGetValue(key,out var fast) && fast.until>DateTime.UtcNow)
             {
-                if(fast.broad)body=Query(basis,rarity,details,true,out label);
-                return Sample(fast.rows,basis,rarity,label,rate,body,observed,indicative,m=>{m.Cached=true;signal?.Invoke(m);});
+                return Sample(fast.rows,basis,rarity,label,rate,body,observed,indicative,m=>{m.Cached=true;signal?.Invoke(m);},details);
             }
-            if(signal!=null && details?["craftBatch"].True!=true && !Cooling)await Task.Delay(100);
+            if(details?["backgroundCraft"].True==true) return null; // Hover advice may only use cached crafting quotes.
+            if(signal!=null && !Cooling)await Task.Delay(160);
             if(!valid())return null;
             await Gate.WaitAsync();
             try
@@ -393,44 +392,28 @@ namespace PobOverlay
                 if(!valid()) return null;
                 if(Cache.TryGetValue(key,out var hit) && hit.until>DateTime.UtcNow)
                 {
-                    if(hit.broad) body=Query(basis,rarity,details,true,out label);
-                    return Sample(hit.rows,basis,rarity,label,rate,body,observed,indicative,signal);
+                    return Sample(hit.rows,basis,rarity,label,rate,body,observed,indicative,m=>{m.Cached=true;signal?.Invoke(m);},details);
                 }
-                bool background=details!=null && details["backgroundCraft"].True;
                 if(Cooling)return WaitReason(DateTime.UtcNow);
-                if(background && (reserve>DateTime.UtcNow || nextExtra>DateTime.UtcNow))return null;
+                if(reserve>DateTime.UtcNow)return L("Pausa preventiva · ","Safety pause · ")+Math.Ceiling((reserve-DateTime.UtcNow).TotalSeconds)+" s";
                 if(!await Ready(true,valid))return WaitReason(DateTime.UtcNow);
-                if(background)nextExtra=DateTime.UtcNow.AddSeconds(30);
-                bool expanded=false;
                 string path="search/"+Uri.EscapeDataString(league);
                 progress?.Invoke(L("Buscando comparables…","Finding comparable items…"));
-                var search=await Task.Run(()=>Request(path,body));
+                var search=await Task.Run(()=>request(path,body));
                 if(!valid()) return null;
-                if (rarity!="Normal" && !details["craftBatch"].True && search["result"].Count<(signal==null?3:1) && !Cooling && reserve<=DateTime.UtcNow)
-                {
-                    string relaxed=Query(basis,rarity,details,true,out var widerLabel);
-                    if(relaxed!=body)
-                    {
-                        if(!await Ready(true,valid))return WaitReason(DateTime.UtcNow);
-                        progress?.Invoke(L("Sin coincidencias exactas · ampliando…","No exact matches · expanding…"));
-                        var wider=await Task.Run(()=>Request(path,relaxed));
-                        if(!valid()) return null;
-                        if(wider["result"].Count>search["result"].Count) {body=relaxed;search=wider;label=widerLabel;expanded=true;}
-                    }
-                }
                 Node rows=null;
                 if(search["total"].Number!=0)
                 {
-                    if(background && reserve>DateTime.UtcNow)return null;
                     if(!await Ready(false,valid))return WaitReason(DateTime.UtcNow);
                     var ids=search["result"].Take(10).Select(n=>n.Text).ToArray();
                     if(ids.Length==0 || ids.Any(x=>!Regex.IsMatch(x,"^[a-zA-Z0-9_-]+$")) || search["id"].Text=="") throw new InvalidDataException();
                     progress?.Invoke(L("Leyendo precios · ","Reading prices · ")+ids.Length+L(" anuncios…"," listings…"));
-                    var result=await Task.Run(()=>Request("fetch/"+string.Join(",",ids)+"?query="+Uri.EscapeDataString(search["id"].Text)));
+                    var result=await Task.Run(()=>request("fetch/"+string.Join(",",ids)+"?query="+Uri.EscapeDataString(search["id"].Text),null));
                     if(!result["result"].Exists) throw new InvalidDataException();
                     // Keep only the fields needed to price and group listings.
                     var idsBySeller=new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase);
-                    rows=Json.Read(Json.Write(new {result=result["result"].Select(x=>{
+                    var matches=result["result"].Where(x=>rarity!="Unique" || x["item"]["name"].Text==details["name"].Text);
+                    rows=Json.Read(Json.Write(new {result=matches.Select(x=>{
                         var seller=x["listing"]["account"]["name"].Text;
                         if(!idsBySeller.ContainsKey(seller)) idsBySeller[seller]=idsBySeller.Count+1;
                         var p=x["listing"]["price"];
@@ -441,8 +424,8 @@ namespace PobOverlay
 
                 }
                 foreach(var old in Cache.Where(x=>x.Value.until<DateTime.UtcNow).Select(x=>x.Key).ToArray()) Cache.TryRemove(old,out _);
-                Cache[key]=(DateTime.UtcNow.AddMinutes(5),rows,expanded);
-                return Sample(rows,basis,rarity,label,rate,body,observed,indicative,signal);
+                Cache[key]=(DateTime.UtcNow.AddMinutes(5),rows);
+                return Sample(rows,basis,rarity,label,rate,body,observed,indicative,signal,details);
             }
             catch(Exception e)
             {

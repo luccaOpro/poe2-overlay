@@ -51,8 +51,6 @@ namespace PobOverlay
                     popup.SetAdvice(text,market,null,null,it!=null && it.CanPlan && it.Next==null,false);
                     return;
                 }
-                // Debounce quick copies so that inspecting the next drop takes priority.
-                await Task.Delay(250);
                 if(!Active())return;
                 if(!routeBusy && (routes==null || DateTime.UtcNow-routeTime>TimeSpan.FromMinutes(5) || !routes.Any(r=>r.Coverage>0)))
                     routeTask=RunRoutes(Active,current);
@@ -89,7 +87,7 @@ namespace PobOverlay
                     orbs.AddRange(it.Options.OrderByDescending(x=>CraftItem.Priority(x.mod.Line,craftFocus)).ThenBy(x=>x.mod.Tier).Select(x=>x.name));
                     routes=orbs.Distinct().Select(orb=>CraftRoute.Create(it,orb,weights?.Chances(it,orb,true),craftFocus)).ToList();
                 }
-                await app.Prices.Ensure(it.Options.Count>0?new[]{"Currency","Essences"}:new[]{"Currency"});
+                if(popupActive==null)await app.Prices.Ensure(it.Options.Count>0?new[]{"Currency","Essences"}:new[]{"Currency"});
                 if(!Valid())return;
                 foreach(var r in routes)r.Cost=CraftRate(r.Orb);
                 double? now=knownPrice;
@@ -108,7 +106,7 @@ namespace PobOverlay
                     foreach(var m in explicitMods)
                         existing.Add(new {kind="explicit",ids=m["ids"].Select(x=>x.Text).ToArray(),value=m["value"].Number,invert=m["invert"].True});
                 }
-                int budget=popupActive==null?4:1;
+                int budget=popupActive==null?4:32; // Popup reads the cache only.
                 foreach(var family in routes.Where(r=>popupActive==null && r.Cost.HasValue && !r.ReferenceChecked && !r.Orb.Contains("Essence") && r.Batches.Count>0).GroupBy(r=>r.Rarity))
                 {
                     if(MarketQuote.Cooling || !Valid())break;
@@ -132,7 +130,7 @@ namespace PobOverlay
                     string answer=await MarketQuote.Check(craftLeague,craftBase,x.r.Rarity,Valid,details,
                         c=>c=="divine"?CraftRate("Divine Orb"):c=="chaos"?CraftRate("Chaos Orb"):null,v=>value=v,null,read=>outcome=read);
                     if(!Valid())return;
-                    if(answer==null)break;
+                    if(answer==null)continue;
                     if(!value.HasValue && MarketQuote.Cooling){routeNote=answer;break;}
                     x.b.Price=value;x.b.Sale=outcome;x.b.Checked=true;CraftDraw();
                 }
@@ -145,11 +143,6 @@ namespace PobOverlay
         void DrawRoutes(CraftItem it)
         {
             if(!app.Prices.Enabled){CLine(Local("Activá precios para comparar orbes.","Enable prices to compare orbs."));return;}
-            if(routes==null && !routeBusy && routeNote==null)
-            {
-                var token=routeId;
-                Dispatcher.BeginInvoke(new Action(()=>{if(token==routeId && IsVisible && tab=="Crafting" && craftPage==0 && routes==null && !routeBusy)CompareRoutes();}));
-            }
             var ordered=routes?.OrderByDescending(r=>r.Margin(sellNow)>0).ThenByDescending(r=>r.Estimate(sellNow)).ToList()??new List<CraftRoute>();
             var best=ordered.FirstOrDefault();
             bool positive=best?.Margin(sellNow)>0;

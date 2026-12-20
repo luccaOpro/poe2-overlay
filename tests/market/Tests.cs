@@ -41,16 +41,48 @@ namespace PobOverlay
                     item = new { corrupted=false },
                     mods = Enumerable.Range(1,count).Select(i=>new { kind="explicit",ids=new[]{"explicit.stat_"+i},value=amount }).ToArray()
                 }));
-                var exact = MarketQuote.Query("Gold Ring","Rare",Mods(100,4),false,out var label);
+                var exact = MarketQuote.Query("Gold Ring","Rare",Mods(100,4),out var label);
                 var group = Json.Read(exact)["query"]["stats"].First();
                 var roll = group["filters"].First()["value"];
-                Ok(group["type"].Text=="and" && roll["min"].Int==85 && roll["max"].Int==115,"afijos obligatorios y margen de 15%");
-                var loose = Json.Read(MarketQuote.Query("Gold Ring","Rare",Mods(100,4),true,out label))["query"]["stats"].First();
-                Ok(loose["value"]["min"].Int==3 && loose["filters"].First()["value"]["min"].Int==75,"amplía sin perder la mayoría de afijos");
-                Ok(exact!=MarketQuote.Query("Gold Ring","Rare",Mods(50,4),false,out label),"la caché distingue los valores");
-                Ok(MarketQuote.Query("Gold Ring","Rare",Mods(50,1),true,out label)==null,"no tasa un raro por la base");
-                var magic = Json.Read(MarketQuote.Query("Heavy Belt","Magic",Mods(2,2),true,out label))["query"]["stats"].First();
-                Ok(magic["type"].Text=="and" && magic["filters"].Count==2,"los dos afijos mágicos siguen obligatorios");
+                Ok(group["type"].Text=="count" && group["value"]["min"].Int==2 && roll["min"].Int==75 && !roll["max"].Exists,"dos de cuatro sin techo de valor");
+                Ok(exact!=MarketQuote.Query("Gold Ring","Rare",Mods(50,4),out label),"la caché distingue los valores");
+                Ok(MarketQuote.Query("Gold Ring","Rare",Mods(50,1),out label)==null,"no tasa un raro por la base");
+                var magic = Json.Read(MarketQuote.Query("Heavy Belt","Magic",Mods(2,2),out label))["query"]["stats"].First();
+                Ok(magic["type"].Text=="and" && magic["filters"].Count==1 && label.Contains("partial"),"magia exige un afijo y marca estimación parcial");
+                var six=Json.Read(Json.Write(new {mods=new[]{"Accuracy","Mana","Thorns","Quality","maximum Life","Movement Speed"}.Select((text,i)=>new{kind="explicit",ids=new[]{"explicit.stat_"+i},text,value=100}).ToArray()}));
+                var selected=Json.Read(MarketQuote.Query("Boots","Rare",six,out _))["query"]["stats"].First()["filters"];
+                Ok(selected.Count==4 && selected.Any(x=>x["id"].Text=="explicit.stat_5") && selected.Any(x=>x["id"].Text=="explicit.stat_4"),"prioriza velocidad y vida sobre afijos secundarios");
+                var bow=MarketQuote.Header("Physical Damage: 26-140\nAttacks per Second: 1.55\nItem Level: 80","Crossbows","Siege Crossbow");
+                var normal=Json.Read(MarketQuote.Query("Siege Crossbow","Normal",bow,out _))["query"]["filters"];
+                Ok(normal["type_filters"]["filters"]["ilvl"]["min"].Int==80 && normal["equipment_filters"]["filters"]["dps"]["min"].Number==128.65 && normal["type_filters"]["filters"]["category"]["option"].Text=="weapon.crossbow","base gris con DPS, categoría y nivel");
+                var mask=MarketQuote.Header("Evasion Rating: 199 (augmented)\nEnergy Shield: 64\nItem Level: 80","Helmets","The Three Dragons");
+                var unique=Json.Read(MarketQuote.Query("Solid Mask","Unique",mask,out _))["query"];
+                var def=unique["filters"]["equipment_filters"]["filters"];
+                Ok(unique["name"].Text=="The Three Dragons" && unique["type"].Text=="Solid Mask" && def["ev"]["min"].Int==199 && def["es"]["min"].Int==64 && !unique["filters"]["type_filters"]["filters"]["ilvl"].Exists,"único por nombre, base y ambas defensas");
+                var local=Json.Read(Json.Write(new{result=Enumerable.Range(1,7).Select(i=>new{
+                    item=new{baseType="Gold Ring",rarity="Rare",explicitMods=Enumerable.Range(1,i<=4?2:5).Select(k=>new{hash="stat.explicit.stat_"+k,description="+100 to maximum Life"}).ToArray()},
+                    listing=new{price=new{amount=i<=4?1:20,currency="exalted"},account=new{name="s"+i}}}).ToArray()}));
+                var close=MarketQuote.Sample(local,"Gold Ring","Rare","Min. 2/4 partial",body:exact,localMods:Mods(100,5));
+                Ok(close.Contains("20 ex") && close.Contains("3/7"),"prefiere tres comparables más próximos de la misma tanda");
+                int searches=0,fetches=0;
+                Node Transport(string path,string payload)
+                {
+                    if(path.StartsWith("search/"))
+                    {
+                        searches++;
+                        return Json.Read(Json.Write(new {id="sample",total=1,result=new[]{"abc"}}));
+                    }
+                    fetches++;
+                    return Json.Read(Json.Write(new {result=new[]{new {item=new {baseType="Gold Ring",rarity="Rare"},listing=new{price=new{amount=2,currency="exalted"}}}}}));
+                }
+                for(int i=0;i<2;i++)
+                    Ok(MarketQuote.Check("Test","Gold Ring","Rare",()=>true,Mods(100,6),request:Transport).GetAwaiter().GetResult().Contains("2 ex"),"muestra pequeña y repetida");
+                Ok(searches==1 && fetches==1,"una búsqueda y una lectura incluso con un solo anuncio");
+                var miss=MarketQuote.Check("Test","Gold Ring","Magic",()=>true,Json.Read("{\"backgroundCraft\":true,\"craftTarget\":true,\"craftBatch\":true}"),request:Transport).GetAwaiter().GetResult();
+                Ok(miss==null && searches==1,"el crafting de Ctrl+C no consulta el mercado");
+                Node Empty(string path,string payload){ searches++;return Json.Read("{\"total\":0,\"result\":[]}"); }
+                for(int i=0;i<2;i++)MarketQuote.Check("Test","Ring","Magic",()=>true,Mods(10,2),request:Empty).GetAwaiter().GetResult();
+                Ok(searches==2 && fetches==1,"sin anuncios no descarga ni amplía y conserva el resultado");
             }
             {
                 Node Rows(params (string user, double price,string currency)[] offers) => Json.Read(Json.Write(new {
@@ -190,8 +222,8 @@ namespace PobOverlay
                 Ok(CraftDeal.AtLeastOne(50,3)==87.5 && CraftDeal.AtLeastOne(0,500)==0,"intentos independientes");
                 Ok(CraftDeal.Risk(10,4,30,8)==70 && CraftDeal.Risk(10,4,30,11)==100 && CraftDeal.Risk(10,4,30,4)==0,"riesgo según costo de oportunidad");
                 Ok(CraftDeal.Profit(20,2,50,8)==3 && CraftDeal.Profit(20,2,0,8)==-6,"margen frente a vender ahora");
-                var query=MarketQuote.Query("Gold Ring","Normal",Json.Read("{\"craftLevel\":80}"),false,out _);
-                Ok(Json.Read(query)["query"]["filters"]["misc_filters"]["filters"]["ilvl"]["min"].Int==80,"bases de nivel 80");
+                var query=MarketQuote.Query("Gold Ring","Normal",Json.Read("{\"craftLevel\":80}"),out _);
+                Ok(Json.Read(query)["query"]["filters"]["type_filters"]["filters"]["ilvl"]["min"].Int==80,"bases de nivel 80");
                 var pob=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Path of Building Community (PoE2)");
                 if(File.Exists(Path.Combine(pob,"Data","ModItem.lua")))
                 {
@@ -204,7 +236,7 @@ namespace PobOverlay
                     Ok(plain.Inferred && plain.CanPlan && plain.Prefix==1 && plain.Next=="Orb of Augmentation","Ctrl+C simple");
                     Ok(!data.Inspect(normal+"\n--------\n+134 to maximum Life\nunknown","Gold Ring","Rare").CanPlan,"no inventar afijos");
                     var basket=Json.Read(Json.Write(new {craftTarget=true,craftBatch=true,craftLevel=80,outcomes=new[]{new {hash="123",min=120,max=139},new {hash="456",min=30,max=38}}}));
-                    var any=Json.Read(MarketQuote.Query("Gold Ring","Magic",basket,false,out _))["query"]["stats"].First();
+                    var any=Json.Read(MarketQuote.Query("Gold Ring","Magic",basket,out _))["query"]["stats"].First();
                     Ok(any["type"].Text=="count" && any["filters"].Count==2 && any["value"]["min"].Int==1,"mercado por conjunto");
                     var coeFile=Environment.GetEnvironmentVariable("POB_TEST_COE");
                     if(!string.IsNullOrEmpty(coeFile)){
@@ -234,7 +266,7 @@ namespace PobOverlay
                     data.Inspect(normal,"Sleek Jacket","Normal");
                     Ok(second.Rolls.First().mod.Tier==1 && second.Rolls.First().mod.TargetMin==120,"tiers independientes entre bases");
                     var target=Json.Read(Json.Write(new {craftLevel=80,craftTarget=true,mods=new[]{new {kind="explicit",ids=new[]{"explicit.stat_3299347043"},value=120,craftMinimum=true}}}));
-                    var request=Json.Read(MarketQuote.Query("Gold Ring","Magic",target,true,out _))["query"];
+                    var request=Json.Read(MarketQuote.Query("Gold Ring","Magic",target,out _))["query"];
                     var span=request["stats"].First()["filters"].First()["value"];
                     Ok(span["min"].Int==120 && !span["max"].Exists && request["filters"]["misc_filters"]["filters"]["ilvl"]["min"].Int==80,"conserva el mínimo objetivo y el nivel");
                     Ok(second.Options.Count>0,"esencias compatibles");
