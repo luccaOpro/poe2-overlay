@@ -55,13 +55,19 @@ namespace PobOverlay
             row.Children.Add(search);
             row.Children.Add(left);
             row.Children.Add(right);
-            var star = Ui.Icon("\uE734", "Guardar en favoritos del juego", save);
-            Art.Key(star, "fouriconaddfavourites");
+            var star = Ui.Button("", save);
+            var symbol = Ui.Text("★", "Gold", 16);
+            symbol.FontFamily = new System.Windows.Media.FontFamily("Segoe UI Symbol");
+            star.Content = Ui.Beside(symbol, Ui.Text("PoE", "Text", 13), 4);
+            star.Padding = new Thickness(6, 1, 6, 1);
+            star.ToolTip = Lang.English ? "Save to in-game favourites" : "Guardar en favoritos del juego";
+            System.Windows.Automation.AutomationProperties.SetName(star, star.ToolTip.ToString());
             star.IsEnabled = enabled;
             right.Children.Add(star);
             if (keep != null)
             {
                 var local = Ui.Icon("\uE74E", "Guardar en la Biblioteca local", keep);
+                local.ToolTip = Lang.English ? "Local library only" : "Solo Biblioteca local";
                 local.IsEnabled = enabled;
                 left.Children.Add(local);
                 left.Children.Add(Exit(app));

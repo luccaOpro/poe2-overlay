@@ -66,7 +66,7 @@ namespace PobOverlay
         /// <summary>Filtros de un item copiado o del que está puesto en el lugar.</summary>
         public async Task Load(string slot, string text, bool refresh = false)
         {
-            if (!refresh) { section = "Buscar"; groups.UnionWith(new[] { "type", "ranking" }); }
+            if (!refresh) { simulation = null; section = "Buscar"; groups.UnionWith(new[] { "type", "ranking" }); }
             this.slot = slot; this.text = text; guide = null;
             error = null; loading = true; seenState = app.StateVersion;
             if (!refresh) { StopRank(); expanded = false; data = null; choices.SetSlot(slot); choices.Chosen = null; }
@@ -87,7 +87,7 @@ namespace PobOverlay
         /// <summary>Filtros que arma la guía para un lugar. Con mejoras, la pestaña arranca en esa búsqueda.</summary>
         public async Task LoadGuide(Dictionary<string, object> g, bool upgrades)
         {
-            section = "Buscar"; groups.UnionWith(new[] { "type", "ranking" });
+            simulation = null; section = "Buscar"; groups.UnionWith(new[] { "type", "ranking" });
             slot = (string)g["slot"]; text = null;
             choices.SetSlot(slot); choices.Chosen = null;
             guide = new Dictionary<string, object> { ["slot"] = g["slot"], ["base"] = g["base"], ["unique"] = g["unique"] };
@@ -106,6 +106,7 @@ namespace PobOverlay
         public void OpenSlot(string slot)
         {
             section = "Buscar";
+            simulation = null;
             this.slot = slot; text = null; guide = null; data = null; error = null; mode = "upgrades";
             choices.SetSlot(slot); choices.Chosen = null;
             mods = new List<Row>(); defs = new List<Row>();
@@ -307,6 +308,7 @@ namespace PobOverlay
                 choices.SetSlot(slot);
                 ResetFilters();
             }
+            if (DrawSimulation(body, actionRail)) return;
             body.Children.Add(SearchLine());
             if (section == "Biblioteca")
             {
@@ -339,6 +341,9 @@ namespace PobOverlay
                 body.Children.Add(item);
             }
             actionRail.Child = Actions();
+            var simulate = Ui.Button(Lang.English ? "Test in PoB · up to 10 listings" : "Probar en PoB · hasta 10 anuncios", () => Search(TradeTarget.Simulate));
+            simulate.IsEnabled = !searching && app.State != null;
+            body.Children.Add(simulate);
             Fold(body, "type", "Tipo de objeto", () =>
             {
                 var slots = Slots();
@@ -516,7 +521,9 @@ namespace PobOverlay
 
         string MarketName()
         {
-            var what = !groups.Contains("type") ? "" : mode == "upgrades" ? (groups.Contains("ranking") ? "mejoras" : "") : choices.Chosen?.Name ?? (guide != null ? "guia" : data != null ? data["item"]["name"].Text : "");
+            var what = !groups.Contains("type") ? "" : choices.Chosen?.Name != null ? choices.Chosen.Name : mode == "upgrades" ? (groups.Contains("ranking") ? "mejoras" : "") : (guide != null ? "guia" : data != null ? data["item"]["name"].Text : "");
+            if (choices.Chosen != null && groups.Contains("type") && slot.StartsWith("Weapon "))
+                return MarketSaves.NameFor("Buscar " + slot.Substring(7), choices.Chosen.Name);
             return MarketSaves.NameFor(MarketSaves.SearchPrefix.Substring(MarketSaves.Prefix.Length) + Names.Slot(slot), what);
         }
 
@@ -916,7 +923,8 @@ namespace PobOverlay
             }
             searching = true;
             redraw();
-            try { await app.RunTrade(cmd, a, price ? league.Trim() : "", MarketName(), target, saved); }
+            try { if (target == TradeTarget.Simulate) await Simulate(cmd, a, price ? league.Trim() : "");
+                  else await app.RunTrade(cmd, a, price ? league.Trim() : "", MarketName(), target, saved); }
             finally { searching = false; redraw(); }
         }
     }

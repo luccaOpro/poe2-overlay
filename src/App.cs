@@ -781,9 +781,12 @@ namespace PobOverlay
             try
             {
                 if (!System.IO.Directory.Exists(LootView.GameFolder)) throw new System.IO.IOException("No encontramos la carpeta de Path of Exile 2 en Documentos.");
-                MarketSaves.Add(MarketSaves.Folder, market, MarketSaves.FromQuery(query, market));
+                string json = MarketSaves.FromQuery(query, market);
+                MarketSaves.Add(MarketSaves.Folder, market, json);
+                if (!MarketSaves.Mine(MarketSaves.Folder).Any(f => System.IO.File.ReadAllText(f) == json))
+                    throw new System.IO.IOException(Lang.English ? "The game changed the favourite. Check the list." : "El juego cambió el favorito. Revisá la lista.");
                 RememberTrade(market, query, league);
-                panel.Status("Favorito guardado · Si abriste el market, usá Exit y volvé a entrar.");
+                panel.Status((Lang.English ? "Saved in PoE · " : "Guardado en PoE · ") + market + (Lang.English ? " · Reload Market" : " · Recargá Market"));
             }
             catch (Exception e) { panel.Status(e.Message); }
         }

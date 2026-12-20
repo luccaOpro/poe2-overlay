@@ -1,8 +1,16 @@
 # PoB Overlay
 
-**[Descargar 0.14.3 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.14.3/PobOverlay-0.14.3.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.15.0 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.15.0/PobOverlay-0.15.0.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
-## Guía rápida de la 0.14.3
+## Guía rápida de la 0.15.0
+
+### Probar anuncios con tu personaje
+
+En **Market**, seleccioná el lugar exacto (por ejemplo, Anillo 2), activá Precio y vendedor si querés limitar el gasto y usá **Probar en PoB**. Se prueban hasta diez anuncios del mercado oficial con tu personaje cargado. La muestra toma los primeros anuncios por precio. En Por pesos, si no elegiste modificadores, la búsqueda anónima preselecciona por coincidencia entre hasta seis afijos que PoB considera importantes. La simulación local mantiene los pesos completos. El orden local permite comparar mejora por costo, puntos de PoB o precio. Solo las mejoras positivas con precio comparable se ordenan por rendimiento. Las monedas mixtas se comparan con cotizaciones recientes cuando están disponibles. Tocá un nombre para revisar los modificadores y verificá requisitos y resistencias antes de comprar. Los objetos sin identificar o que PoB no pueda comparar se omiten. Los efectos especiales pueden estar incompletos.
+
+Cada tanda usa hasta dos consultas de comercio, guarda los resultados cinco minutos en memoria y deja al menos 15 segundos entre búsquedas nuevas. Respeta las pausas compartidas con Ctrl+C. **Ver anuncios** abre la búsqueda oficial y puede mostrar cambios de disponibilidad.
+
+**Ctrl+C** muestra daño, supervivencia (EHP), movilidad efectiva y utilidad (cambios en la probabilidad de evitar estados). Las dos últimas se expresan en puntos porcentuales. El puntaje sigue usando tus pesos. El detalle corresponde al primer lugar de la comparación.
 
 ### Crafting
 
@@ -25,7 +33,7 @@ Actualizar consulta el personaje sin escribir favoritos. Para guardar mejoras us
 - **Sesión** está debajo de las resistencias en Perfil. Tocá la barra para desplegarla o usá el acceso lateral de Sesión. Al cerrarla, el cronómetro sigue funcionando. El contador lateral y Sesión registran el tiempo en mapas con el juego en primer plano desde que se detecta la zona. Volver al mismo mapa por portal no suma otro. XP/h usa el tiempo entre importaciones del mismo personaje separadas por un minuto o más, incluidas las pausas. Los datos de sesión quedan en memoria. El tiempo hasta el próximo nivel es una proyección con la tasa actual. Desde Ajustes podés activar la lectura aproximada de XP en vivo. Solo examina la franja inferior de experiencia mientras el juego está en primer plano, sin guardar imágenes. Si no reconoce la barra usa la última importación. Los avisos de nivel del personaje en Client.txt permiten volver a medir después de subir.
 - **Perfil** permite copiar patrones de búsqueda para pegar en el alijo. Los ejemplos usan los nombres del cliente en inglés. Podés guardar varios patrones con nombre y recuperar o eliminar cada uno. Si hay próximas gemas en la guía, aparecen agrupadas para buscarlas.
 
-El retrato abre Perfil. Arrastrá las solapas o usá la rueda para recorrerlas. Mayús + arrastrar cambia el orden. En Ajustes se elige Español o English. En Tienda activá cada grupo para incluir sus filtros. Buscar abre la web, el disquete guarda en Biblioteca, la estrella agrega un favorito del juego y la escoba borra TODOS los favoritos del juego con confirmación y respaldo. La flecha circular envía /exit y puede enviar Enter después de cuatro segundos. Desactivá esa opción en Ajustes si preferís elegir el personaje a mano.
+El retrato abre Perfil. Arrastrá las solapas o usá la rueda para recorrerlas. Mayús + arrastrar cambia el orden. En Ajustes se elige Español o English. En Tienda activá cada grupo para incluir sus filtros. Buscar abre la web, el disquete guarda en Biblioteca, **★ PoE** agrega y verifica un favorito del juego y la escoba borra TODOS los favoritos del juego con confirmación y respaldo. La flecha circular envía /exit y puede enviar Enter después de cuatro segundos. Desactivá esa opción en Ajustes si preferís elegir el personaje a mano.
 
 Path of Building encima de Path of Exile 2: copiás un item en el juego y ves al instante cuánto cambia tu personaje.
 

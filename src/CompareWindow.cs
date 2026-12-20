@@ -254,7 +254,11 @@ namespace PobOverlay
                 var verdict = Lang.T(Math.Round(value) == 0 ? "Puntaje parejo" : value > 0 ? "Mejora" : "Empeora");
                 body.Children.Add(Summary("^xD8D5CA" + place + "   " + color + Points(value) + " pts  ·  " + verdict, i == 0 ? 18 : 15));
             }
-            if (ranked.Count > 0) BuildHighlights(ranked[0], rule);
+            if (ranked.Count > 0)
+            {
+                foreach (var line in GearSummary.Lines(ranked[0])) body.Children.Add(Summary(line, 14));
+                BuildHighlights(ranked[0], rule);
+            }
             Market();
             if (compact)
             {

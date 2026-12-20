@@ -70,7 +70,7 @@ namespace PobOverlay
             return signal;
         }
     }
-    static class MarketQuote
+    static partial class MarketQuote
     {
         const string Host = "https://www.pathofexile.com/api/trade2/";
         static readonly SemaphoreSlim Gate = new SemaphoreSlim(1);
@@ -162,7 +162,7 @@ namespace PobOverlay
         static Node Request(string path,string payload=null)
         {
             var r=(HttpWebRequest)WebRequest.Create(Host+path);
-            r.UserAgent="PobOverlay/0.14.3 (contact: github.com/luccaOpro/poe2-overlay)";
+            r.UserAgent="PobOverlay/0.15.0 (contact: github.com/luccaOpro/poe2-overlay)";
             r.Accept="application/json"; r.AllowAutoRedirect=false;
             r.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
             r.Timeout=r.ReadWriteTimeout=6000;

@@ -360,6 +360,18 @@ local function comparisonResult(base, out, weights)
 	local d1 = kind == "total" and out.FullDPS or kind == "minion" and (out.Minion and out.Minion.CombinedDPS or 0) or out.CombinedDPS
 	r.dpsPct, r.ehpPct = pct(d0, d1), pct(base.TotalEHP, out.TotalEHP)
 	r.lifePct, r.esPct = pct(base.Life, out.Life), pct(base.EnergyShield, out.EnergyShield)
+
+	if base.EffectiveMovementSpeedMod and out.EffectiveMovementSpeedMod then
+		r.movePoints = (out.EffectiveMovementSpeedMod - base.EffectiveMovementSpeedMod) * 100
+	end
+	r.utility = arr {}
+	for _, effect in ipairs({"Freeze","Chill","Shock","Ignite","Poison","Bleed","Stun"}) do
+		local key = effect .. "AvoidChance"
+		local change = (out[key] or 0) - (base[key] or 0)
+		if math.abs(change) >= 0.01 then
+			table.insert(r.utility, { effect = effect, points = change })
+		end
+	end
 	r.score, r.contributions = scoreOf(weights, base, out, r.dpsPct)
 	for _, e in ipairs(elements) do
 		r.resists[e:lower()] = {
@@ -622,7 +634,17 @@ end
 
 function api.tradeUpgrades(p)
 	need()
-	return { query = json.encode(tradeModule().upgrades(build, p.slot, p, stamp())) }
+	local trade = tradeModule()
+	local query = trade.upgrades(build, p.slot, p, stamp())
+	if p.simulate and not p.unweighted then
+		query.suggested = arr {}
+		for _, w in ipairs(trade.topMods(build, p.slot, p, stamp())) do
+			if w.value > 0 then
+				table.insert(query.suggested, { id = w.id, value = { min = math.max(1, math.floor(w.value * 0.8)) } })
+			end
+		end
+	end
+	return { query = json.encode(query) }
 end
 
 local advice

@@ -44,7 +44,7 @@ namespace PobOverlay
             var updated = entries.Where(x => x.Name != name || x.League != league || x.Query != query).ToList();
             updated.Insert(0, new Entry { Name = name, Query = query, League = league });
             Persist(updated);
-            app.TradeStatus("Búsqueda guardada para próximas sesiones.");
+            app.TradeStatus(Lang.English ? "Saved locally. Use ★ PoE for in-game favourites." : "Guardada en Biblioteca. Usá ★ PoE para favoritos del juego.");
             redraw();
         }
 

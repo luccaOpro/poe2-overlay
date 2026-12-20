@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.14.3";
+        public const string Version = "0.15.0";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -18,10 +18,12 @@ namespace PobOverlay
 
             var how = new StackPanel();
             bool en=Lang.English;
+            how.Children.Add(Ui.Title("Market", "Gold"));
+            how.Children.Add(Line("\uE721",en?"Test up to 10 listings in PoB. Sort by gain per cost, gain or price.":"Probá hasta 10 anuncios en PoB. Ordená por mejora por costo, mejora o precio."));
+            how.Children.Add(Line("\uE707",en?"Results stay in memory for five minutes. Sorting runs locally.":"Los resultados se conservan cinco minutos. El orden se calcula en tu PC."));
+            how.Children.Add(Line("\uE734",en?"★ PoE saves to the game. The disk keeps a local copy only.":"★ PoE guarda en el juego. El disquete guarda solo en Biblioteca."));
             how.Children.Add(Ui.Title("Ctrl+C", "Gold"));
-            how.Children.Add(Line("\uE721",en?"Minimum, suggested and maximum prices use original listing currencies.":"Mínimo, sugerido y máximo con la moneda original de cada anuncio."));
-            how.Children.Add(Line("\uE734",en?"The suggested price requires a recent cluster of comparable listings. These are asking prices.":"El precio sugerido requiere varias ofertas recientes y similares. Son precios publicados."));
-            how.Children.Add(Line("\uE707",en?"Faster repeated lookups and progress during market searches.":"Consultas repetidas más rápidas y progreso al buscar en el mercado."));
+            how.Children.Add(Line("\uE734",en?"Damage, survival, mobility and ailment avoidance alongside your score.":"Daño, supervivencia, movilidad y utilidad junto al puntaje."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary(en?"Got it":"Entendido", done);

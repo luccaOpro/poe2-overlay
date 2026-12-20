@@ -14,6 +14,29 @@ namespace PobOverlay
         {
             {
                 Lang.English = true;
+                var weightedBody=MarketQuote.BatchBody(Json.Write(new {
+                    stats=new object[]{new{type="and",filters=new[]{new{id="required"}}},
+                        new{type="weight",value=new{min=100},filters=Enumerable.Range(0,30).Select(i=>new{id=i.ToString()}).ToArray()}},
+                    filters=new{trade_filters=new{filters=new{price=new{max=10}}}}
+                }),out bool reduced);
+                var limited=Json.Read(weightedBody);
+                Ok(reduced && limited["query"]["stats"].Count==1 &&
+                    limited["query"]["stats"].First()["filters"].First()["id"].Text=="required" &&
+                    limited["query"]["filters"]["trade_filters"]["filters"]["price"]["max"].Int==10 &&
+                    limited["sort"]["price"].Text=="asc","recortar solo pesos y mantener presupuesto y requisitos");
+                var offer = MarketItem.Parse(Json.Read(Json.Write(new {
+                    item = new { name="Ember",baseType="Ruby Ring",rarity="Rare",ilvl=80,
+                        implicitMods=new[]{new {description="+29% to [Resistances|Fire Resistance]"}},
+                        explicitMods=new[]{"+125 to maximum Life"} },
+                    listing=new { price=new {amount=5,currency="chaos"} }
+                })));
+                Ok(offer.Text.Contains("+29% to Fire Resistance (implicit)") && offer.Text.Contains("+125 to maximum Life") && offer.Price.Amount==5,"anuncio con etiquetas y valores originales");
+                Ok(MarketItem.Parse(Json.Read("{}"))==null,"ignorar anuncios sin importe");
+                MarketResult TestGain(double points,double? cost)=>new MarketResult { Change=Json.Read(Json.Write(new{score=points})),Cost=cost };
+                var groupRows=new[]{ TestGain(2,10),TestGain(1.5,3),TestGain(-2,500),TestGain(-1,1),TestGain(3,null) };
+                Ok(MarketResult.Sort(groupRows,0).Select(x=>x.Gain).SequenceEqual(new double[]{1.5,2,3,-1,-2}),"rentabilidad, sin conversión y pérdidas");
+                Ok(MarketResult.Sort(groupRows,1).First().Gain==3 && MarketResult.Sort(groupRows,2).First().Gain==-1,"orden local por mejora o precio");
+                Ok(MarketQuote.Candidates("Standard","{}",()=>false).GetAwaiter().GetResult().batch==null,"cancelar antes de consultar");
                 Node Mods(int amount, int count) => Json.Read(Json.Write(new {
                     item = new { corrupted=false },
                     mods = Enumerable.Range(1,count).Select(i=>new { kind="explicit",ids=new[]{"explicit.stat_"+i},value=amount }).ToArray()
