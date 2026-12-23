@@ -135,7 +135,8 @@ namespace PobOverlay
         static readonly Regex Area=new Regex(@"Generating level \d+ area ""([a-zA-Z0-9_]+)"" with seed (\d+)",RegexOptions.Compiled);
         string active="",last="",character="";
         readonly Dictionary<string,double> times=new Dictionary<string,double>();
-        DateTime xpStart,latest;
+        DateTime xpStart,latest,resetAt;
+        public bool WaitingForBaseline { get; private set; }
         double initial,delta;
         readonly Dictionary<string,int> deaths=new Dictionary<string,int>(), returns=new Dictionary<string,int>();
         bool resync;
@@ -147,7 +148,7 @@ namespace PobOverlay
         public bool InMap=>active!="";
         public double Current=>last!="" ? times[last] : 0;
         public double Average=>Maps>0 ? times.Values.Average() : 0;
-        public double? Hourly=>(latest-xpStart).TotalMinutes>=1 ? delta/(latest-xpStart).TotalHours : (double?)null;
+        public double? Hourly=>!WaitingForBaseline && (latest-xpStart).TotalMinutes>=1 ? delta/(latest-xpStart).TotalHours : (double?)null;
         public double Gain=>delta;
         public double? Imported=>latest==default ? (double?)null : initial+delta;
         int observed;
@@ -156,26 +157,37 @@ namespace PobOverlay
         public bool LiveNow=>Live.Value.HasValue && (DateTime.UtcNow-Live.Seen).TotalSeconds<7;
         public double? Experience=>LiveNow ? Live.Value : Imported;
         public double CurrentGain=>LiveNow ? Live.Value.Value-initial : delta;
-        public double? Rate=>LiveNow && (Live.Seen-xpStart).TotalMinutes>=1 ? CurrentGain/(Live.Seen-xpStart).TotalHours : Hourly;
+        public double? Rate=>WaitingForBaseline ? null : LiveNow && (Live.Seen-xpStart).TotalMinutes>=1 ? CurrentGain/(Live.Seen-xpStart).TotalHours : Hourly;
         public void Record(string who,double? xp,DateTime stamp)
         {
-            if(who!=character) { active=""; Reset();observed=0;character=who;latest=xpStart=default;initial=delta=0; }
-            if(!xp.HasValue || stamp<=latest) return;
+            if(who!=character) { active=""; Reset();observed=0;character=who;latest=xpStart=resetAt=default;WaitingForBaseline=false;initial=delta=0; }
+            if(!xp.HasValue || stamp<=latest || stamp<resetAt) return;
             Live.Clear();
-            if(latest==default) { initial=xp.Value;xpStart=stamp; }
+            if(latest==default || WaitingForBaseline) { initial=xp.Value;xpStart=stamp;WaitingForBaseline=false; }
             delta=xp.Value-initial;latest=stamp;
         }
-        public void Reset()
+        public void RecordLive(double? sample,double baseline,DateTime stamp)
+        {
+            if(stamp<resetAt || stamp<latest || !Live.Accept(sample,baseline,stamp)) return;
+            if(!WaitingForBaseline) return;
+            initial=Live.Value.Value;
+            latest=xpStart=stamp;
+            WaitingForBaseline=false;
+        }
+        public void Reset()=>ResetAt(DateTime.UtcNow);
+        internal void ResetAt(DateTime now)
         {
             times.Clear();deaths.Clear();returns.Clear();visited.Clear();last=active;
             if(active!="") {times[active]=0;deaths[active]=returns[active]=0;visited.Add(active);}
-            if(LiveNow) {initial=Live.Value.Value;latest=Live.Seen;}
+            resetAt=now;
+            WaitingForBaseline=!LiveNow;
+            if(!WaitingForBaseline) {initial=Live.Value.Value;latest=now;}
             else initial+=delta;
             Live.Clear();delta=0;xpStart=latest;
         }
         public void Enter(string line)
         {
-            if(InMap && character.Length>0 && line.TrimEnd().EndsWith("] : "+character+" has been slain.",StringComparison.OrdinalIgnoreCase))
+            if(InMap && character.Length>0 && ZoneLog.IsDeath(line,character))
             {
                 deaths[active]++;
                 return;
@@ -216,6 +228,12 @@ namespace PobOverlay
     // Only area transitions, deaths and level notifications are retained. Start from the last zone in a bounded tail.
     sealed class ZoneLog
     {
+        static readonly string[] DeathSuffixes={" has been slain."," ha muerto."};
+        internal static bool IsDeath(string line,string name=null)
+        {
+            var message=line.TrimEnd();
+            return DeathSuffixes.Any(s=>message.EndsWith(name==null?s:"] : "+name+s,StringComparison.OrdinalIgnoreCase));
+        }
         long offset=-1;
         string pending="",previous="";
         public string[] Read(string path)
@@ -231,7 +249,7 @@ namespace PobOverlay
                 int n=f.Read(data,0,data.Length);offset+=n;
                 var lines=(pending+Encoding.UTF8.GetString(data,0,n)).Split('\n');
                 pending=lines.Last().Length<4096?lines.Last():"";
-                var events=lines.Take(lines.Length-1).Where(x=>x.Contains("] Generating level ") || (!initial && x.Contains("] : ") && (x.Contains(" is now level ") || x.Contains(" ahora es de nivel ") || x.TrimEnd().EndsWith(" has been slain.",StringComparison.Ordinal)))).ToArray();
+                var events=lines.Take(lines.Length-1).Where(x=>x.Contains("] Generating level ") || (!initial && x.Contains("] : ") && (x.Contains(" is now level ") || x.Contains(" ahora es de nivel ") || IsDeath(x)))).ToArray();
                 return initial && events.Length>0 ? new[]{events.Last()} : events;
             }
         }

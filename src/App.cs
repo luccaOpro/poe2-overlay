@@ -407,7 +407,7 @@ namespace PobOverlay
                         return;
                     }
                     Remember(text,r,completedQuote,key);
-                    compare.Result(at,r,compact:Settings.CompactCompare,copiedText:text);
+                    compare.Result(at,r,compact:Settings.CompactCompare,copiedText:text,protect:panel.Protect);
                     compare.SetPrice(price);
                 }
             }
@@ -419,7 +419,7 @@ namespace PobOverlay
         {
             ++compareId;
             Native.GetCursorPos(out var at);
-            compare.Result(at, result, compact: Settings.CompactCompare);
+            compare.Result(at, result, compact: Settings.CompactCompare, protect:panel.Protect);
         }
 
         internal static List<string> PriceLines(Price p, int stack)
@@ -449,8 +449,7 @@ namespace PobOverlay
         static bool Measure(Compared item, Node result, string key)
         {
             if (result["equippedIn"].Exists || result["fallback"].True) return false;
-            var positions = result["results"].Where(x => !x["equipped"].True && x["score"].Number.HasValue)
-                .Select(OfferPosition.Read).OrderByDescending(x => x.Score).ToList();
+            var positions = Shopping.OrderComparison(result, false).Select(OfferPosition.Read).ToList();
             if (positions.Count == 0) return false;
             item.Positions = positions;
             item.WeightKey = key;

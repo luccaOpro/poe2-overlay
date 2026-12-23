@@ -46,7 +46,9 @@ namespace PobOverlay
             Ok(!OfferPosition.Read(Json.Read("{}")).Safe, "no recomienda datos incompletos con protección");
             b.Positions[0] = Position(75,65);
             Ok(Shopping.Rank(list, "A", "exalted", "", false, true, out _).Single().Item == a, "protección excluye pérdida");
+            Ok(b.SelectPosition(true) == null, "sin ranura protegida no hay búsqueda sugerida");
             b.Positions.Add(new OfferPosition { Slot = "Ring 2", Safe = true, Score = 9 });
+            Ok(b.SelectPosition(true).Slot == "Ring 2" && b.SelectPosition(false).Slot == "Ring 1", "misma posición para ficha y búsqueda");
             var alternative = Shopping.Rank(list, "A", "exalted", "", false, true, out _).First();
             Ok(alternative.Item == b && alternative.Position.Slot == "Ring 2", "elige posición segura alternativa");
             Ok(Shopping.Rank(list, "A", "exalted", "", false, false, out _).First().Position.Slot == "Ring 1", "sin protección elige mejor puntaje");

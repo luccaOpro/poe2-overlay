@@ -12,6 +12,7 @@
   <ItemGroup>
     <Compile Include="Tests.cs" />
     <Compile Include="ShoppingTests.cs" />
+    <Compile Include="Corrections.cs" />
     <Compile Include="../../src/Shopping.cs" Link="Shopping.cs" />
     <Compile Include="../../src/QuoteFilters.cs" Link="QuoteFilters.cs" />
     <Compile Include="../../src/MarketBatch.cs" Link="MarketBatch.cs" />

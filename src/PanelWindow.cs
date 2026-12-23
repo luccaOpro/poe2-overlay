@@ -339,6 +339,7 @@ namespace PobOverlay
             status.Text = s == app.SourceNote ? "" : Lang.T(s);
             status.Visibility = string.IsNullOrWhiteSpace(status.Text) ? Visibility.Collapsed : Visibility.Visible;
         }
+        public bool Protect => trade.Protect;
         public List<object> Weights() => trade.WeightArgs();
         public void Select(string name)
         {
@@ -875,28 +876,35 @@ namespace PobOverlay
             var update = trade.OfferPanel(shop, inHistory: true);
             body.Children.Add(Ui.Card(shop));
             DrawPair();
-            foreach (var h in history.OrderByDescending(x => x.WeightKey == key ? x.Score : double.MinValue).ToList())
+            foreach (var h in history.OrderByDescending(x => x.WeightKey == key ? x.SelectPosition(Protect)?.Score ?? double.MinValue : double.MinValue).ToList())
             {
                 var p = new StackPanel();
                 var who = new StackPanel();
                 who.Children.Add(Ui.Text(h.Name, Ui.Rarity(h.Rarity), 13.5, true));
-                who.Children.Add(Ui.Text(Names.Slot(h.Slot), "Soft", 12));
+                var chosen = h.SelectPosition(Protect);
+                var display = chosen ?? h.Best;
                 bool current = h.WeightKey == key;
-                var score = Ui.Text(!current ? "—" : CompareWindow.Points(h.Score), !current ? "Soft" : Math.Round(h.Score) == 0 ? "Soft" : h.Score > 0 ? "Good" : "Bad", 20, true);
+                if (current) who.Children.Add(Ui.Text(Names.Slot(display.Slot), "Soft", 12));
+                var score = Ui.Text(!current ? "—" : CompareWindow.Points(display.Score), !current ? "Soft" : Math.Round(display.Score) == 0 ? "Soft" : display.Score > 0 ? "Good" : "Bad", 20, true);
                 score.ToolTip = Lang.T("Puntaje para tu personaje, con los pesos de Tienda. 0 es igual que ahora.");
                 p.Children.Add(Ui.Row(Ui.Beside(Icons.Item(h.Title, h.Base, h.Rarity, 36), who), score));
                 if (!string.IsNullOrEmpty(h.Quote)) p.Children.Add(Ui.Text(h.Quote,"Gold",12));
                 if (current)
                 {
-                    p.Children.Add(Ui.Row(Ui.Text("Daño"), Delta(h.Dps)));
-                    p.Children.Add(Ui.Row(Ui.Text("Vida efectiva"), Delta(h.Ehp)));
-                    if (!h.Best.Safe) p.Children.Add(Ui.Text(h.Best.Warning, "Bad", 12));
+                    p.Children.Add(Ui.Row(Ui.Text("Daño"), Delta(display.Dps)));
+                    p.Children.Add(Ui.Row(Ui.Text("Vida efectiva"), Delta(display.Ehp)));
+                    if (chosen == null) p.Children.Add(Ui.Text(Local("Sin posición segura · solo referencia", "No safe slot · reference only"), "Bad", 12, true));
+                    if (!display.Safe) p.Children.Add(Ui.Text(display.Warning, "Bad", 12));
+                    if (display != h.Best)
+                        p.Children.Add(Ui.Text(Local("Sin protección · ", "Unprotected · ") + Names.Slot(h.Best.Slot) + " " +
+                            CompareWindow.Points(h.Best.Score) + " pts · " + h.Best.Warning, "Soft", 12));
                 }
                 else p.Children.Add(Ui.Text("Pendiente de recalcular", "Soft", 12));
                 p.Children.Add(trade.OfferCost(h, () => { update(); UpdateTotal(); }));
                 var w = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
-                var buy = Ui.Search(() => OpenTrade(h.Slot, h.Text), "Buscar este objeto en la tienda");
+                var buy = Ui.Search(() => OpenTrade(display.Slot, h.Text), "Buscar este objeto en la tienda");
                 buy.Margin = new Thickness(0, 0, 8, 0);
+                buy.IsEnabled = current && chosen != null;
                 w.Children.Add(buy);
                 w.Children.Add(Ui.Chip(pair.Contains(h) ? "Fijado ✓" : "Fijar", pair.Contains(h), () => TogglePair(h)));
                 w.Children.Add(Ui.Button("Quitar", () => { app.History.Remove(h); Draw(); }, true));

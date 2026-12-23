@@ -134,6 +134,7 @@ namespace PobOverlay
         }
 
         bool offersOpen, efficient, protect, allOffers;
+        public bool Protect => protect;
 
         public Action OfferPanel(StackPanel parent, bool inHistory = false)
         {
@@ -158,7 +159,7 @@ namespace PobOverlay
                 var modes = new WrapPanel();
                 modes.Children.Add(Ui.Chip("Mayor mejora", !efficient, () => { efficient = false; Update(); }));
                 modes.Children.Add(Ui.Chip("Puntos por moneda", efficient, () => { efficient = true; Update(); }));
-                modes.Children.Add(Ui.Chip("No bajar resistencias", protect, () => { protect = !protect; Update(); }));
+                modes.Children.Add(Ui.Chip("No bajar resistencias", protect, () => { protect = !protect; redraw(); }));
                 box.Children.Add(modes);
                 if (app.State == null) { box.Children.Add(Ui.Text("Esperando al personaje…", "Soft")); return; }
                 var history = app.History.Where(h => h.League == app.League).ToList();

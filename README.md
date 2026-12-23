@@ -5,9 +5,11 @@
 ## Versión local 0.16.0 · Asistente de compras
 
 - **Market → Probar en PoB**. Activá No bajar resistencias para ocultar anuncios con pérdidas de resistencia efectiva o datos incompletos. El filtro es local, conserva la ranura solicitada y no protege el excedente sobre el máximo.
-- **Comparados y Market → Ofertas**. Anotá precios y elegí Mayor mejora o Puntos por moneda. Las ofertas manuales se comparan en la moneda elegida. Con protección activa, el asistente puede sugerir otra posición de anillo. Ctrl+C mantiene el mejor puntaje sin restricciones y avisa de las pérdidas.
+- **Comparados y Market → Ofertas**. Anotá precios y elegí Mayor mejora o Puntos por moneda. Las ofertas manuales se comparan en la moneda elegida. Con protección activa, el asistente, Ctrl+C, la ficha y la lupa priorizan la mejor posición sin pérdidas. Si ninguna cumple, se advierte y se desactiva la lupa. Los conjuntos se evalúan por su resultado combinado.
 - **Recalcular** vuelve a medir los objetos pendientes con la build y los pesos actuales. Los precios manuales duran la sesión, hasta 50 objetos, y se eliminan al cambiar de personaje importado. Al fijar dos o tres piezas se muestran subtotales por moneda. Verificá el resultado conjunto en PoB.
 - **Perfil**. La búsqueda por resistencia faltante estima el mínimo tras retirar la pieza en PoB. Revisá los filtros previos y confirmá el cambio con Ctrl+C.
+- **Tasaciones**. Cuando faltan verificaciones obligatorias, la cotización queda como referencia de baja confianza y no se carga como precio observado en Crafting.
+- **Sesión**. Sin lectura en vivo al reiniciar, la primera muestra nueva fija la referencia. La tasa necesita al menos un minuto entre lecturas. El registro reconoce «ha muerto.» y «has been slain.» del personaje activo.
 
 ## Guía rápida de la 0.15.1
 

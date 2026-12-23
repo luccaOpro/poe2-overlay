@@ -23,6 +23,7 @@ namespace PobOverlay
         List<Entry> lines;
         string note, price;
         List<(string Slot, double Value)> scores = new List<(string, double)>();
+        bool protectionOn;
         List<Node> ranked = new List<Node>();
         bool columns, compact;
         string copied;
@@ -43,7 +44,7 @@ namespace PobOverlay
             string L(string es,string en)=>Lang.English?en:es;
             string Ex(double x)=>x.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+" ex";
             var m=offers;
-            bool upgrade=scores.Any(x=>x.Value>0);
+            bool upgrade=scores.Count>0 && scores[0].Value>0 && (!protectionOn || OfferPosition.Read(ranked[0]).Safe);
             bool inferior=scores.Count!=0 && scores.All(x=>x.Value<0);
             string action,detail="";
             string color="^xD8C290";
@@ -121,14 +122,13 @@ namespace PobOverlay
         }
 
         /// <summary>El cuadro de item de PoB tal cual. Si no entra en la pantalla, cada lugar va en su columna.</summary>
-        public void Result(Native.POINT at, Node r, bool place = true, bool sideBySide = false, bool compact = false, string copiedText = null)
+        public void Result(Native.POINT at, Node r, bool place = true, bool sideBySide = false, bool compact = false, string copiedText = null, bool protect = false)
         {
             if(copiedText==null || copiedText!=copied){price=null;adviceReady=false;}
             copied = copiedText;
             lines = r["tooltip"].Select(l => new Entry { Sep = l["sep"].True, Text = l["text"].Text, Size = l["size"].Number ?? 14, Block = l["block"].Int }).ToList();
-            // El puntaje de cada lugar, el mejor primero. Si ya lo tiene puesto no hay nada que puntuar.
-            ranked = r["equippedIn"].Exists ? new List<Node>() : r["results"].Where(x => !x["equipped"].True && x["score"].Number != null)
-                .OrderByDescending(x => x["score"].Number.Value).ToList();
+            protectionOn = protect;
+            ranked = Shopping.OrderComparison(r, protect);
             scores = ranked.Select(x => (SlotLabel(x), x["score"].Number.Value)).ToList();
             note = r["equippedIn"].Exists ? "Lo tenés equipado." : r["results"].Count == 0
                 ? r["items"].Exists ? "No se pueden equipar juntas con tu personaje." : "Este item no se puede comparar con tu personaje."
@@ -250,9 +250,10 @@ namespace PobOverlay
             for (int i = 0; i < Math.Min(scoreCount, scores.Count); i++)
             {
                 var (place, value) = scores[i];
-                var color = Math.Round(value) == 0 ? "^8" : ChangeColor(value > 0);
+                bool excluded = protectionOn && !OfferPosition.Read(ranked[i]).Safe;
+                var color = excluded || Math.Round(value) == 0 ? "^8" : ChangeColor(value > 0);
                 var verdict = Lang.T(Math.Round(value) == 0 ? "Puntaje parejo" : value > 0 ? "Mejora" : "Empeora");
-                body.Children.Add(Summary("^xD8D5CA" + place + "   " + color + Points(value) + " pts  ·  " + verdict, i == 0 ? 18 : 15));
+                body.Children.Add(Summary("^xD8D5CA" + place + "   " + color + Points(value) + " pts  ·  " + (excluded ? (Lang.English ? "Fails protection" : "Fuera de protección") : verdict), i == 0 ? 18 : 15));
             }
             if (ranked.Count > 0)
             {

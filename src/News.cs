@@ -22,6 +22,7 @@ namespace PobOverlay
             how.Children.Add(Line("\uE721",en?"Filter simulated listings by resistance loss without a new market search.":"En Market, filtrá los anuncios simulados que bajan resistencias sin repetir la búsqueda."));
             how.Children.Add(Line("\uE734",en?"Compare manual offers by gain or points per currency and check the cost of a set.":"En Comparados, ordená por mejora o por puntos por moneda y revisá el costo del conjunto."));
             how.Children.Add(Line("\uE72C",en?"Recalculate after changing weights or gear. Offers last for this session.":"Recalculá al cambiar pesos o equipo. Las ofertas duran esta sesión."));
+            how.Children.Add(Line("\uE946",en?"Incomplete checks lower price confidence. Protected comparisons keep the recommended slot. Resetting XP waits for fresh readings.":"Las tasaciones incompletas bajan de confianza. La lupa respeta la ranura protegida. Al reiniciar XP se esperan lecturas nuevas."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary(en?"Got it":"Entendido", done);

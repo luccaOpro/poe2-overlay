@@ -68,7 +68,7 @@ namespace PobOverlay
                     var sample=await Task.Run(()=>XpStrip.Read(gameHandle));
                     if(Quitting) return;
                     if(Settings.LiveXp && Session.Baseline==baseline && gameHandle==gameWindow)
-                        Session.Live.Accept(sample,baseline,now);
+                        Session.RecordLive(sample,baseline,now);
                 }
                 if(!Settings.TrackMaps && !Settings.LiveXp){UpdateSession();return;}
                 if(clientLog==null && now>=findAfter)
@@ -203,7 +203,8 @@ namespace PobOverlay
                 string progress=(100*LevelCurve.Fraction(level,xp)).ToString("0.0")+"%";
                 string mode=s.LiveNow?Local("En vivo ≈","Live ≈"):Local("Última importación","Last import");
                 progressLabel.Text=mode+"  ·  "+progress+"  ·  "+(level>=100?"MAX":Local("Próximo nivel ","Next level ")+LevelCurve.Eta(xp,s.Rate));
-                if(!s.Rate.HasValue) progressLabel.Text+="\n"+Local("XP/h requiere un minuto entre lecturas.","XP/h needs a minute between readings.");
+                if(s.WaitingForBaseline) progressLabel.Text+="\n"+Local("Esperando la primera lectura de la sesión.","Waiting for the first reading of this session.");
+                else if(!s.Rate.HasValue) progressLabel.Text+="\n"+Local("XP/h requiere un minuto entre lecturas.","XP/h needs a minute between readings.");
             }
             else progressLabel.Text=Local("XP disponible con el personaje importado.","XP requires an imported character.");
             string history=string.Join("\n",s.Recent.Select(m=>PlaySession.Clock(m.seconds)+"     "+m.name

@@ -276,29 +276,39 @@ namespace PobOverlay
             return Json.Write(new { query=new { status=new {option="securable"},type=basis,stats=groups,filters }, sort=new {price="asc"} });
         }
 
-        internal static string Coverage(Node result,string body,string basis,string rarity)=>Coverage(result,body,basis,rarity,out _);
-        static string Coverage(Node result,string body,string basis,string rarity,out bool incomplete)
+        internal static string Coverage(Node result,string body,string basis,string rarity) =>
+            Coverage(result?["result"].Where(x=>x["item"]["baseType"].Text==basis &&
+                x["item"]["rarity"].Text==rarity && x["listing"]["price"]["amount"].Number>0),body,rarity,out _);
+
+        // Verify the actual sample used for the median. A crafting batch may have
+        // an OR group of outcomes plus mandatory affixes on the original item.
+        static string Coverage(IEnumerable<Node> sample,string body,string rarity,out bool incomplete)
         {
             incomplete=false;
-            if(result==null || body==null || rarity=="Normal") return "";
-            var group=Json.Read(body)["query"]["stats"].FirstOrDefault();
-            if(group==null || group["filters"].Count==0) return "";
+            if(sample==null || body==null || rarity=="Normal") return "";
+            var groups=Json.Read(body)["query"]["stats"].Where(g=>g["filters"].Count>0).ToList();
+            if(groups.Count==0) return "";
             int full=0,total=0,minimum=0;
-            int requested=group["filters"].Count;
-            int needed=group["type"].Text=="count" ? group["value"]["min"].Int : requested;
-            foreach(var row in result["result"])
+            bool alternatives=groups.Any(g=>g["type"].Text=="count");
+            foreach(var row in sample)
             {
-                var item=row["item"];
-                if(item["baseType"].Text!=basis || item["rarity"].Text!=rarity || !(row["listing"]["price"]["amount"].Number>0)) continue;
+                bool meets=true, all=true;
+                foreach(var group in groups)
+                {
+                    int count=group["filters"].Count;
+                    int needed=group["type"].Text=="count" ? Math.Max(1,group["value"]["min"].Int) : count;
+                    int matched=group["filters"].Count(f=>MatchesRoll(row["item"],f));
+                    meets &= matched>=needed;
+                    all &= matched==count;
+                }
                 total++;
-                int matched=group["filters"].Count(f=>MatchesRoll(item,f));
-                if(matched>=needed) minimum++;
-                if(matched==requested) full++;
+                if(meets) minimum++;
+                if(all) full++;
             }
-            incomplete=group["type"].Text!="count" && full!=total;
+            incomplete=minimum!=total;
             if(total==0) return "";
-            string complete=L("Todos los afijos explícitos buscados","All requested explicit mods")+" "+full+"/"+total;
-            return "\n"+L("Anuncios verificados · ","Verified listings · ")+(needed<requested ? L("Mínimo ","Minimum ")+minimum+"/"+total+" · " : "")+complete;
+            string complete=L("Todos los afijos buscados","All requested mods")+" "+full+"/"+total;
+            return "\n"+L("Anuncios verificados · ","Verified listings · ")+(alternatives ? L("Mínimo ","Minimum ")+minimum+"/"+total+" · " : "")+complete;
         }
 
         internal static string Sample(Node result,string basis,string rarity,string label,Func<string,double?> rate=null,string body=null,Action<double> observed=null,Action<double> indicative=null,Action<SaleSignal> signal=null,Node localMods=null)
@@ -312,9 +322,10 @@ namespace PobOverlay
                 if(ranked.Count>=3 && ranked[2].similarity>0)
                     rows=ranked.Where(x=>x.similarity>=ranked[2].similarity).Select(x=>x.row).ToList();
             }
-            var offers=rows.Select(x=>x["listing"]).Where(p=>p["price"]["amount"].Number>0 && Regex.IsMatch(p["price"]["currency"].Text,@"^[a-z0-9_-]+$")).ToList();
+            rows.RemoveAll(x=>!Regex.IsMatch(x["listing"]["price"]["currency"].Text,@"^[a-z0-9_-]+$"));
+            var offers=rows.Select(x=>x["listing"]).ToList();
             if(offers.Count==0) return L("Sin precios comparables","No comparable prices");
-            var coverage=Coverage(result,body,basis,rarity,out bool incomplete);
+            var coverage=Coverage(rows,body,rarity,out bool incomplete);
             if(rows.Count<result["result"].Count && localMods!=null && !localMods["craftTarget"].True)
                 coverage+="\n"+L("Más parecidos usados · ","Closest used · ")+rows.Count+"/"+result["result"].Count;
             bool mixed=offers.Select(p=>p["price"]["currency"].Text).Distinct().Count()>1;
@@ -338,19 +349,18 @@ namespace PobOverlay
                 double median=(sorted[(n-1)/2]+sorted[n/2])/2;
                 string amount=n>=3 ? "≈ "+F(median)+" "+unit+"  ·  "+L("Desde ","From ")+F(sorted[0])+" "+unit :
                     F(sorted[0])+(sorted.Last()>sorted[0]?"–"+F(sorted.Last()):"")+" "+unit;
-                bool weak=label.Contains("partial") || label.Contains("parcial") || label.StartsWith("Min.") || label.StartsWith("Mín.") || n<4 || sorted.Last()>sorted.First()*3 || group.Any(x=>x.seller=="");
+                bool partial=incomplete || label.StartsWith("Similar") || label.StartsWith("Aprox.") || label.Contains("partial") || label.Contains("parcial") || label.StartsWith("Min.") || label.StartsWith("Mín.") || group.Any(x=>x.seller=="");
+                bool weak=partial || n<4 || sorted.Last()>sorted.First()*3;
                 if(values.All(v=>v.currency==group.Key))
                 {
                     var ex=group.Key=="exalted"?1.0:rate?.Invoke(group.Key);
                     if(ex>0)
                     {
                         var read=SaleSignal.Read(group.Select(x=>(x.seller,x.price*ex.Value,x.indexed)),
-                            label.Contains("partial") || label.Contains("parcial") || label.StartsWith("Min.") || label.StartsWith("Mín.") ||
-                            label.StartsWith("Similar") || label.StartsWith("Aprox.") || group.Any(x=>x.seller==""),DateTimeOffset.UtcNow);
+                            partial,DateTimeOffset.UtcNow);
                         if(read!=null)
                         {
                             weak|=!read.Reliable;
-                            if(incomplete && signal!=null)read.Partial=true;
                             read.SetListings(original,DateTimeOffset.UtcNow);
                             signal?.Invoke(read);
                             if(read.Spread && n>=4)amount=L("Anuncios ","Listings ")+F(sorted[0])+"–"+F(sorted.Last())+" "+unit;

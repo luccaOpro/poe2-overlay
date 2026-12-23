@@ -13,6 +13,7 @@ namespace PobOverlay
         static int Main()
         {
             TestShopping();
+            TestCorrections();
             {
                 Lang.English = true;
                 var weightedBody=MarketQuote.BatchBody(Json.Write(new {

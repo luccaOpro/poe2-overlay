@@ -12,10 +12,7 @@ namespace PobOverlay
         public string Price = "", Currency = "chaos", WeightKey;
         public List<OfferPosition> Positions = new List<OfferPosition>();
         public OfferPosition Best => Positions[0];
-        public string Slot => Best.Slot;
-        public double Score => Best.Score;
-        public double Dps => Best.Dps;
-        public double Ehp => Best.Ehp;
+        public OfferPosition SelectPosition(bool protect) => Positions.FirstOrDefault(p => !protect || p.Safe);
     }
 
     sealed class OfferPosition
@@ -48,6 +45,15 @@ namespace PobOverlay
 
     static class Shopping
     {
+        // PoB computes every placement independently, including complete sets.
+        public static List<Node> OrderComparison(Node result, bool protect)
+        {
+            if (result["equippedIn"].Exists) return new List<Node>();
+            return result["results"].Where(x => !x["equipped"].True && x["score"].Number.HasValue)
+                .OrderByDescending(x => !protect || OfferPosition.Read(x).Safe)
+                .ThenByDescending(x => x["score"].Number.Value).ToList();
+        }
+
         public static decimal? Amount(string text)
         {
             if (decimal.TryParse((text ?? "").Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint,
@@ -84,7 +90,7 @@ namespace PobOverlay
             foreach (var h in history)
             {
                 var price = Amount(h.Price);
-                var position = h.Positions.FirstOrDefault(x => x.Score > 0 && (!protect || x.Safe));
+                var position = h.SelectPosition(protect);
                 string reason = null;
                 if (h.WeightKey != key) reason = "pendientes de recalcular";
                 else if (!price.HasValue) reason = "sin precio válido";
@@ -92,8 +98,8 @@ namespace PobOverlay
                 else if (currency == "" && (efficient || limit.HasValue)) reason = "elegí moneda";
                 else if (currency != "" && currency != h.Currency) reason = "otra moneda";
                 else if (price > limit) reason = "sobre el tope";
-                else if (h.Score <= 0) reason = "sin mejora";
                 else if (position == null) reason = "resistencias";
+                else if (position.Score <= 0) reason = "sin mejora";
                 if (reason == null) picks.Add(new Pick { Item = h, Position = position });
                 else excluded[reason] = excluded.TryGetValue(reason, out var count) ? count + 1 : 1;
             }

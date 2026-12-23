@@ -99,7 +99,8 @@ namespace PobOverlay
         static bool MatchesRoll(Node item,Node filter)
         {
             string id=filter["id"].Text;
-            return item["explicitMods"].Any(mod=>{
+            var mods = id.StartsWith("implicit.",StringComparison.Ordinal) ? "implicitMods" : "explicitMods";
+            return item[mods].Any(mod=>{
                 string hash=mod["hash"].Text;
                 if(hash!=id && hash!="stat."+id)return false;
                 var min=filter["value"]["min"].Number;
