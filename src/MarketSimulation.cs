@@ -38,7 +38,7 @@ namespace PobOverlay
         sealed class Simulation
         {
             public int Version, Order;
-            public string Slot, League, CurrentLeague, Status, SearchId;
+            public string Slot, League, CurrentLeague, Status, SearchId, Key;
             public List<MarketResult> Results=new List<MarketResult>();
             public MarketResult Expanded;
         }
@@ -47,12 +47,13 @@ namespace PobOverlay
 
         async Task Simulate(string command,Dictionary<string,object> args,string customLeague)
         {
-            var run=simulation=new Simulation { Slot=slot,Version=app.StateVersion,CurrentLeague=app.League,
+            var run=simulation=new Simulation { Slot=slot,Key=app.ComparisonKey,Version=app.StateVersion,CurrentLeague=app.League,
                 League=customLeague==""?app.League:customLeague,Status=TrMarket("Preparando filtros…","Preparing filters…") };
-            bool Valid()=>simulation==run && slot==run.Slot && run.Version==app.StateVersion && run.CurrentLeague==app.League && section=="Buscar";
+            bool Valid()=>simulation==run && run.Key==app.ComparisonKey && slot==run.Slot && run.Version==app.StateVersion && run.CurrentLeague==app.League && section=="Buscar";
             redraw();
             try
             {
+                if (WeightArgs().Count == 0) { run.Status=TrMarket("Elegí al menos un peso.","Select at least one weight."); return; }
                 args["simulate"]=true;
                 var query=(await app.Engine.Call(command,args))["query"].Text;
                 if(!Valid()) return;
@@ -82,6 +83,7 @@ namespace PobOverlay
                     if(args.TryGetValue("weights",out var weights)) input["weights"]=weights;
                     var result=await app.Engine.Call("compare",input);
                     if(!Valid()) return;
+                    if (result["fallback"].True) { run.Status=TrMarket("Revisá los pesos y repetí la búsqueda.","Check weights and try again."); return; }
                     var change=result["results"].FirstOrDefault(x=>x["slot"].Text==run.Slot && !x["equipped"].True && x["score"].Number.HasValue);
                     if(change==null || !result["recognized"].True) continue;
                     double? rate=coins==1 || item.Price.Coin=="exalted" ? 1.0 : fresh ? app.Prices.Peek(item.Price.Name,types)?.Ex : null;
@@ -102,7 +104,7 @@ namespace PobOverlay
         {
             var run=simulation;
             if(run==null) return false;
-            if(section!="Buscar" || run.Slot!=slot || run.Version!=app.StateVersion || run.CurrentLeague!=app.League)
+            if(section!="Buscar" || run.Key!=app.ComparisonKey || run.Slot!=slot || run.Version!=app.StateVersion || run.CurrentLeague!=app.League)
             { simulation=null;return false; }
             var back=Ui.Button(TrMarket("Volver a filtros","Back to filters"),()=>{simulation=null;redraw();});
 
@@ -120,7 +122,10 @@ namespace PobOverlay
             if(run.Results.Count==0) return true;
             var labels=Lang.English?new[]{"Gain / price","Gain","Price"}:new[]{"Mejora / precio","Mejora","Precio"};
             body.Children.Add(Ui.Menu(labels[run.Order],labels,i=>{run.Order=i;redraw();}));
-            foreach(var row in MarketResult.Sort(run.Results,run.Order))
+            body.Children.Add(Ui.Chip("No bajar resistencias", protect, () => { protect = !protect; redraw(); }));
+            var visible = MarketResult.Filter(run.Results, protect).ToList();
+            if (visible.Count < run.Results.Count) body.Children.Add(Ui.Text(TrMarket("Ocultos por resistencias o datos incompletos · ","Hidden due to resistances or missing data · ") + (run.Results.Count - visible.Count), "Soft"));
+            foreach(var row in MarketResult.Sort(visible,run.Order))
             {
                 var item=row.Item;
                 var price=item.Price;
@@ -133,6 +138,8 @@ namespace PobOverlay
                 var gain=Ui.Text(GearSummary.Delta(row.Gain," pts"),row.Gain>0?"Good":row.Gain<0?"Bad":"Soft",14,true);
                 body.Children.Add(Ui.Row(Ui.Text("DPS "+GearSummary.Delta(change["dpsPct"].Number)+"   EHP "+GearSummary.Delta(change["ehpPct"].Number)+
                     "   "+TrMarket("Mov. ","Move ")+GearSummary.Delta(change["movePoints"].Number," pp"),"Text"),gain));
+                var position = OfferPosition.Read(change);
+                if (!position.Safe) body.Children.Add(Ui.Text(position.Warning, "Bad", 12));
                 if(run.Expanded==row)
                 {
                     body.Children.Add(Ui.Text(item.Text,"Soft"));

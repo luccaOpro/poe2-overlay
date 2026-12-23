@@ -551,3 +551,39 @@ Sin resultados	No results
 No se pudo cargar el catálogo	Could not load the catalog
 Sesión	Session
 Ir a Sesión	Go to Session
+No bajar resistencias	Protect resistances
+Asistente de compras	Shopping assistant
+Ofertas de esta sesión · anotá los precios en Comparados.	Session offers · enter prices in Compared.
+Tope de Market	Market budget
+Mayor mejora	Highest gain
+Puntos por moneda	Points per currency
+Esperando al personaje…	Waiting for character…
+Copiá un objeto con Ctrl+C para empezar.	Copy an item with Ctrl+C to begin.
+Usá un tope positivo o dejalo vacío.	Enter a positive limit or leave it empty.
+Elegí una moneda para comparar precios.	Select a currency to compare prices.
+Ninguna oferta cumple los criterios.	No offers match your criteria.
+Revisar pendientes en Comparados	Review pending offers in Compared
+Fuera de la selección	Excluded
+pendientes de recalcular	pending recalculation
+sin precio válido	missing valid price
+otra moneda	other currency
+sobre el tope	over budget
+sin mejora	no improvement
+Faltan precios	Missing prices
+costo incompleto	partial cost
+supera el tope	over budget
+dentro del tope	within budget
+Pendiente de recalcular	Pending recalculation
+pendientes · cambió el personaje o los pesos	pending · character or weights changed
+Resistencias sin verificar	Unverified resistances
+Revisá los pesos en Market y volvé a copiar.	Check Market weights and copy again.
+Elegí al menos un peso en Market.	Select at least one weight in Market.
+Revisá los pesos en Tienda.	Check your Market weights.
+Elegí qué reemplazar. PoB estima el mínimo sin esa pieza. Confirmá el resultado con Ctrl+C.	Choose a slot. PoB estimates the minimum without that item. Check with Ctrl+C.
+Midiendo sin	Testing without
+mínimo estimado	estimated minimum
+Sin simulación · revisá el mínimo manual de	Simulation unavailable · review the manual minimum of
+No se agregó el mínimo. Revisá las exclusiones o quitá un filtro.	Could not add minimum. Check exclusions or remove a filter.
+Sin medición válida para	No valid calculation for
+objeto(s). Revisá pesos y equipo.	item(s). Check weights and gear.
+No se pudo recalcular	Could not recalculate

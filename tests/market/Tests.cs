@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace PobOverlay
 {
-    static class Tests
+    static partial class Tests
     {
         static int failed, total;
         static void Ok(bool ok, string what) { total++; if (!ok) failed++; Console.WriteLine((ok ? "  ok   " : "  FALLA ") + what); }
@@ -12,6 +12,7 @@ namespace PobOverlay
 
         static int Main()
         {
+            TestShopping();
             {
                 Lang.English = true;
                 var weightedBody=MarketQuote.BatchBody(Json.Write(new {

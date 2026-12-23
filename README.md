@@ -2,6 +2,13 @@
 
 **[Descargar 0.15.1 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.15.1/PobOverlay-0.15.1.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
+## Versión local 0.16.0 · Asistente de compras
+
+- **Market → Probar en PoB**. Activá No bajar resistencias para ocultar anuncios con pérdidas de resistencia efectiva o datos incompletos. El filtro es local, conserva la ranura solicitada y no protege el excedente sobre el máximo.
+- **Comparados y Market → Ofertas**. Anotá precios y elegí Mayor mejora o Puntos por moneda. Las ofertas manuales se comparan en la moneda elegida. Con protección activa, el asistente puede sugerir otra posición de anillo. Ctrl+C mantiene el mejor puntaje sin restricciones y avisa de las pérdidas.
+- **Recalcular** vuelve a medir los objetos pendientes con la build y los pesos actuales. Los precios manuales duran la sesión, hasta 50 objetos, y se eliminan al cambiar de personaje importado. Al fijar dos o tres piezas se muestran subtotales por moneda. Verificá el resultado conjunto en PoB.
+- **Perfil**. La búsqueda por resistencia faltante estima el mínimo tras retirar la pieza en PoB. Revisá los filtros previos y confirmá el cambio con Ctrl+C.
+
 ## Guía rápida de la 0.15.1
 
 ### Probar anuncios con tu personaje

@@ -257,6 +257,8 @@ namespace PobOverlay
             if (ranked.Count > 0)
             {
                 foreach (var line in GearSummary.Lines(ranked[0])) body.Children.Add(Summary(line, 14));
+                var best = OfferPosition.Read(ranked[0]);
+                if (!best.Safe) body.Children.Add(Ui.Text(best.Warning, "Bad", 13, true));
                 BuildHighlights(ranked[0], rule);
             }
             Market();

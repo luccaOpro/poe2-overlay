@@ -31,14 +31,6 @@ namespace PobOverlay
         }
     }
 
-    class Compared
-    {
-        public string Text, Name, Title, Base, Rarity, Slot, League;
-        public double Dps, Ehp, Score;
-        public string Quote;
-        public string Price = "", Currency = "chaos", WeightKey;
-    }
-
     partial class App : Application
     {
         public Settings Settings { get; } = Settings.Load();
@@ -404,11 +396,17 @@ namespace PobOverlay
                 if (id != compareId || !compare.IsVisible) return;
                 if (League != initialLeague) {completedQuote=null; checking = Check();}
                 int version = StateVersion;
+                var key = ComparisonKey;
                 var r = await Engine.Call("compare", CompareArgs(text));
                 if (id != compareId || version != StateVersion || !compare.IsVisible) return;
                 if (r["recognized"].True)
                 {
-                    Remember(text,r,completedQuote);
+                    if (key != ComparisonKey || r["fallback"].True || Weights().Count == 0)
+                    {
+                        compare.SetPrice(Lang.T("Revisá los pesos en Market y volvé a copiar."));
+                        return;
+                    }
+                    Remember(text,r,completedQuote,key);
                     compare.Result(at,r,compact:Settings.CompactCompare,copiedText:text);
                     compare.SetPrice(price);
                 }
@@ -446,23 +444,57 @@ namespace PobOverlay
             StateVersion++;
         }
 
-        public void Remember(string text, Node r, string quote=null)
+        public string ComparisonKey => StateVersion + "|" + League + "|" + Json.Write(Weights());
+
+        static bool Measure(Compared item, Node result, string key)
         {
-            if (r["equippedIn"].Exists || r["results"].Count == 0) return;
-            var best = r["results"].Select(x => new Compared
-            {
-                League = League, Text = text, Name = r["item"]["name"].Text, Title = r["item"]["title"].Text, Base = r["item"]["base"].Text, Rarity = r["item"]["rarity"].Text, Slot = x["slot"].Text,
-                Dps = x["dpsPct"].Number ?? 0, Ehp = x["ehpPct"].Number ?? 0, Score = x["score"].Number ?? 0,
-            }).OrderByDescending(x => x.Score).First();
-            var old = History.FirstOrDefault(x => x.Text == text && x.League == League);
-            best.Quote=quote;
-            best.WeightKey = Json.Write(Weights());
-            best.Currency = old?.Currency ?? (string.IsNullOrEmpty(Settings.TradeCurrency) ? "chaos" : Settings.TradeCurrency);
-            best.Price = old?.League == League ? old?.Price ?? "" : "";
-            History.RemoveAll(x => x.Text == text && x.League == League);
-            History.Add(best);
+            if (result["equippedIn"].Exists || result["fallback"].True) return false;
+            var positions = result["results"].Where(x => !x["equipped"].True && x["score"].Number.HasValue)
+                .Select(OfferPosition.Read).OrderByDescending(x => x.Score).ToList();
+            if (positions.Count == 0) return false;
+            item.Positions = positions;
+            item.WeightKey = key;
+            return true;
+        }
+
+        public void Remember(string text, Node r, string quote = null, string key = null)
+        {
+            var item = History.FirstOrDefault(x => x.Text == text && x.League == League) ?? new Compared {
+                League = League, Text = text, Name = r["item"]["name"].Text, Title = r["item"]["title"].Text,
+                Base = r["item"]["base"].Text, Rarity = r["item"]["rarity"].Text,
+                Currency = string.IsNullOrEmpty(Settings.TradeCurrency) ? "chaos" : Settings.TradeCurrency
+            };
+            if (!Measure(item, r, key ?? ComparisonKey)) return;
+            item.Quote = quote;
+            History.Remove(item);
+            History.Add(item);
             if (History.Count > 50) History.RemoveAt(0);
             StateChanged();
+        }
+
+        public bool Measuring { get; private set; }
+        public async void RefreshOffers()
+        {
+            if (Measuring || State == null) return;
+            if (Weights().Count == 0) { panel.Status("Elegí al menos un peso en Market."); return; }
+            Measuring = true;
+            var key = ComparisonKey;
+            int missed = 0;
+            panel.Redraw();
+            try
+            {
+                foreach (var item in History.Where(h => h.League == League && h.WeightKey != key).ToArray())
+                {
+                    if (key != ComparisonKey || State == null) break;
+                    if (!History.Contains(item)) continue;
+                    var result = await Engine.Call("compare", CompareArgs(item.Text));
+                    if (key != ComparisonKey || State == null) break;
+                    if (!Measure(item, result, key)) missed++;
+                }
+                if (missed > 0) panel.Status("Sin medición válida para " + missed + " objeto(s). Revisá pesos y equipo.");
+            }
+            catch (Exception e) { panel.Status("No se pudo recalcular. " + e.Message); }
+            finally { Measuring = false; panel.Redraw(); }
         }
 
         public enum NextStep { None, Login, Connect }
@@ -676,9 +708,10 @@ namespace PobOverlay
             }
             State = s;
             StateVersion++;
+            if (owner != key || stateLeague != s["league"].Text) History.Clear();
             stateLeague = s["league"].Text;
             owner = key;
-            if (loaded != text) { History.Clear(); RecentTrades.Clear(); loaded = text; } // se midieron contra otro equipo
+            if (loaded != text) { RecentTrades.Clear(); loaded = text; } // se midieron contra otro equipo
             Problem = null;
             SourceNote = note;
             panel.Status(note);
@@ -695,14 +728,13 @@ namespace PobOverlay
         /// <summary>Acto para la penalidad de resistencias. 0: el que estima el motor.</summary>
         public async void SetAct(int act)
         {
-            if (act == 0) { Settings.Acts.Remove(owner); Settings.Save(); History.Clear(); Reload(); return; }
+            if (act == 0) { Settings.Acts.Remove(owner); Settings.Save(); Reload(); return; }
             try
             {
                 State = await Engine.Call("setAct", new Dictionary<string, object> { ["act"] = act, ["league"] = stateLeague });
                 StateVersion++;
                 Settings.Acts[owner] = act;
                 Settings.Save();
-                History.Clear(); // se midieron con otras resistencias
             }
             catch (Exception e) { panel.Status(e.Message); }
             StateChanged();
@@ -723,7 +755,6 @@ namespace PobOverlay
                 Settings.MainSkills[owner] = State["skills"].First(x => x["index"].Int == index)["label"].Text;
                 Settings.FullDpsSkills.Remove(owner);
                 Settings.Save();
-                History.Clear(); // se midieron con otra habilidad
             }
             catch (Exception e) { panel.Status(e.Message); }
             StateChanged();
@@ -740,7 +771,6 @@ namespace PobOverlay
                 StateVersion++;
                 Settings.FullDpsSkills[owner] = State["skills"].Where(x => indexes.Contains(x["index"].Int)).Select(x => x["label"].Text).ToList();
                 Settings.Save();
-                History.Clear();
                 panel.Status("Sumamos el daño de " + indexes.Count + " habilidades.");
             }
             catch (Exception e) { panel.Status("No pudimos sumar: " + e.Message); }

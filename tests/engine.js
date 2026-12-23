@@ -384,6 +384,16 @@ async function extra(s){
  const d=await call("skillDamage");console.log("daño por habilidad",Math.round(d.ms),"ms");for(const k of d.skills)console.log("  ",k.index,s.skills[k.index-1].label,Math.round(k.dps),k.minion?"(esbirro)":"");
  const c=await call("compare",{text:ring});assert(c.recognized);assert(c.results.length>=2,"un anillo se compara en los dos lugares");
  const secondRing=ring2.replace("Prueba Anillo","Segundo Anillo").replace("+60 to maximum Life","+90 to maximum Life");
+ const beforeRemoval=await call("state");
+ for(const slot of ["Ring 1","Boots"]){
+   const empty=await call("withoutSlot",{slot});
+   for(const key of ["fire","cold","lightning","chaos"]){
+     const r=empty[key];assert(r && Number.isFinite(r.cap) && Number.isFinite(r.total),key+" sin "+slot);
+     assert.equal(r.minimum,Math.max(0,Math.ceil(r.cap-r.total)));
+   }
+ }
+ same(await call("state"),beforeRemoval,"retirar una pieza no altera el personaje");
+ assert((await call("compare",{text:ring,weights:[{stat:"NoExiste",weight:1}]})).fallback);
  const pair=await call("comparePair",{text:ring,secondText:secondRing,weights:[{stat:"TotalEHP",weight:1}]});
  assert(pair.recognized&&pair.items.length===2&&pair.tooltip.length>0);
  assert(pair.results.some(r=>r.slot==="Ring 1"&&r.secondSlot==="Ring 2"));

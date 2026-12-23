@@ -320,7 +320,7 @@ namespace PobOverlay
             if (section == "Ofertas")
             {
                 var offers = new StackPanel();
-                Offers(offers);
+                OfferPanel(offers);
                 body.Children.Add(Ui.Card(offers));
                 return;
             }
@@ -567,7 +567,7 @@ namespace PobOverlay
         }
 
         /// <summary>Los pesos del personaje como los pide el motor.</summary>
-        public List<object> WeightArgs() => Weights().Where(x => x.Value > 0).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
+        public List<object> WeightArgs() => Weights().Where(x => x.Value > 0).OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => (object)new Dictionary<string, object> { ["stat"] = x.Key, ["weight"] = x.Value }).ToList();
 
         /// <summary>Pone una propiedad en "Obligatorio" de la búsqueda de mejoras que se acaba de abrir.</summary>
         public bool RequireMinimum(string id, string text, int min, bool exactMinimum=false) { groups.Add("required"); return choices.RequireMinimum(id, text, min, exactMinimum); }

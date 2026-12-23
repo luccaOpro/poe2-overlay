@@ -8,7 +8,7 @@ namespace PobOverlay
     static class News
     {
         /// <summary>Versión de la que habla el texto. Las correcciones chicas no lo vuelven a mostrar.</summary>
-        public const string Version = "0.15.1";
+        public const string Version = "0.16.0";
 
         public static void Draw(StackPanel body, System.Action done)
         {
@@ -18,12 +18,10 @@ namespace PobOverlay
 
             var how = new StackPanel();
             bool en=Lang.English;
-            how.Children.Add(Ui.Title("Ctrl+C · Market", "Gold"));
-            how.Children.Add(Line("\uE721",en?"One search per item and up to ten listings. Results are cached for five minutes.":"Una búsqueda por objeto y hasta diez anuncios. Los resultados se guardan cinco minutos."));
-            how.Children.Add(Line("\uE707",en?"Rare and magic items use fewer filters. The overlay compares the remaining modifiers locally.":"Los raros y mágicos usan menos filtros. El resto de los afijos se compara en tu PC."));
-            how.Children.Add(Line("\uE734",en?"Normal bases and recognised unique equipment use visible defences or DPS when available.":"Las bases normales y los únicos reconocidos usan las defensas o el DPS visibles cuando están disponibles."));
-            how.Children.Add(Ui.Title("Crafting", "Gold"));
-            how.Children.Add(Line("\uE721",en?"Use Compare orbs for fresh quotes. Ctrl+C uses cached crafting results.":"Usá Comparar orbes para pedir precios nuevos. Ctrl+C reutiliza los resultados de crafting disponibles."));
+            how.Children.Add(Ui.Title(en?"Shopping assistant":"Asistente de compras", "Gold"));
+            how.Children.Add(Line("\uE721",en?"Filter simulated listings by resistance loss without a new market search.":"En Market, filtrá los anuncios simulados que bajan resistencias sin repetir la búsqueda."));
+            how.Children.Add(Line("\uE734",en?"Compare manual offers by gain or points per currency and check the cost of a set.":"En Comparados, ordená por mejora o por puntos por moneda y revisá el costo del conjunto."));
+            how.Children.Add(Line("\uE72C",en?"Recalculate after changing weights or gear. Offers last for this session.":"Recalculá al cambiar pesos o equipo. Las ofertas duran esta sesión."));
             body.Children.Add(Ui.Card(how));
 
             var ok = Ui.Primary(en?"Got it":"Entendido", done);

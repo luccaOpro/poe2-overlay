@@ -385,7 +385,24 @@ end
 
 local function comparisonWeights(request)
 	local ok, weights = pcall(tradeModule().weights, request)
-	return ok and weights or tradeModule().weights()
+	return ok and weights or tradeModule().weights(), not ok
+end
+
+-- Un override sin repItem simula quitar la pieza sin tocar la selección.
+function api.withoutSlot(p)
+	need()
+	local slot = build.itemsTab.slots[p.slot]
+	if not slot or slot.inactive then error("Ranura no disponible", 0) end
+	local calc = build.calcsTab:GetMiscCalculator()
+	local out = calc({ repSlotName = p.slot })
+	local values = {}
+	for _, e in ipairs(elements) do
+		local cap, total = resistCap(out, e), num(out[e .. "ResistTotal"])
+		if cap and total then
+			values[e:lower()] = { cap = cap, total = total, minimum = math.max(0, math.ceil(cap - total)) }
+		end
+	end
+	return values
 end
 
 -- Captura el cuadro original de PoB y cada comparación con sus estadísticas.
@@ -406,7 +423,7 @@ function api.compare(p)
 	build.AddStatComparesToTooltip = original
 	if not ok then error(err, 0) end
 
-	local results, weights = arr {}, comparisonWeights(p.weights)
+	local results, weights, fallback = arr {}, comparisonWeights(p.weights)
 	-- si un peso guardado ya no existe en PoB, se puntúa con los de siempre
 	for _, c in ipairs(captured) do
 		local r = comparisonResult(c.base, c.out, weights)
@@ -422,7 +439,7 @@ function api.compare(p)
 		local worn = build.itemsTab.items[slot.selItemId or 0]
 		if worn and worn.name == item.name and worn.baseName == item.baseName and item.rarity ~= "NORMAL" and item.rarity ~= "MAGIC" then equippedIn = name end
 	end
-	return { recognized = true, item = describe(item), equippedIn = equippedIn, results = results, tooltip = tooltipLines(tip) }
+	return { recognized = true, item = describe(item), equippedIn = equippedIn, fallback = fallback, results = results, tooltip = tooltipLines(tip) }
 end
 
 -- Simula todas las piezas en el mismo conjunto de equipo.
@@ -443,7 +460,7 @@ function api.comparePair(p)
 	tab:UpdateSockets()
 	local calc, base = build.calcsTab:GetMiscCalculator()
 	local weaponSet = build.calcsTab.mainEnv.weaponSet or tab.activeItemSet.weaponSet
-	local weights = comparisonWeights(p.weights)
+	local weights, fallback = comparisonWeights(p.weights)
 	local tip = new("Tooltip"):Tooltip()
 	local slots = {}
 	for name, slot in pairs(tab.slots) do
@@ -553,7 +570,7 @@ function api.comparePair(p)
 			tip:AddLine(14, "^8Sin cambios en las estadísticas")
 		end
 	end
-	return { recognized = true, items = items, results = results, tooltip = tooltipLines(tip) }
+	return { recognized = true, items = items, fallback = fallback, results = results, tooltip = tooltipLines(tip) }
 end
 
 local trade

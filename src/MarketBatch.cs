@@ -76,6 +76,9 @@ namespace PobOverlay
         public Node Change;
         public double? Cost;
         public double Gain => Change["score"].Number.Value;
+        public static IEnumerable<MarketResult> Filter(IEnumerable<MarketResult> results, bool protect) =>
+            results.Where(x => !protect || OfferPosition.Read(x.Change).Safe);
+
         public static IEnumerable<MarketResult> Sort(IEnumerable<MarketResult> results,int order)
         {
             if (order==1) return results.OrderByDescending(x=>x.Gain).ThenBy(x=>x.Cost??double.MaxValue);

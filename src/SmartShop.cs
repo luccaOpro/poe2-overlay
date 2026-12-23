@@ -111,13 +111,13 @@ namespace PobOverlay
             return Ui.Card(p);
         }
 
-        public UIElement OfferCost(Compared item)
+        public UIElement OfferCost(Compared item, Action changed)
         {
             var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
             row.Children.Add(Ui.Text("Precio   ", "Soft", 12));
             var input = Ui.Box(item.Price, 70);
             input.ToolTip = Lang.T("Precio de la oferta para el análisis de Tienda");
-            input.TextChanged += (s, e) => item.Price = input.Text;
+            input.TextChanged += (s, e) => { item.Price = input.Text; changed(); };
             row.Children.Add(input);
             var menu = new ContextMenu();
             var money = Ui.Button(item.Currency + " ▾", () => menu.IsOpen = true, true);
@@ -126,41 +126,71 @@ namespace PobOverlay
             foreach (var id in currencyIds.Skip(1))
             {
                 var entry = new MenuItem { Header = id };
-                entry.Click += (s, e) => { item.Currency = id; money.Content = id + " ▾"; };
+                entry.Click += (s, e) => { item.Currency = id; money.Content = id + " ▾"; changed(); };
                 menu.Items.Add(entry);
             }
             row.Children.Add(money);
             return row;
         }
 
-        void Offers(StackPanel p)
+        bool offersOpen, efficient, protect, allOffers;
+
+        public Action OfferPanel(StackPanel parent, bool inHistory = false)
         {
-            var c = app.Settings;
-            p.Children.Add(Ui.Title("Ofertas dentro de tu presupuesto", "Text"));
-            var tools = new WrapPanel();
-            tools.Children.Add(Field("Tope", c.TradePriceMax, v => c.TradePriceMax = v));
-            var apply = Ui.Button("Aplicar", () => { c.Save(); redraw(); });
-            apply.VerticalAlignment = VerticalAlignment.Bottom;
-            apply.Margin = new Thickness(0, 0, 0, 4);
-            tools.Children.Add(apply);
-            p.Children.Add(tools);
-            p.Children.Add(Chips(currencyIds, currencyNames, () => c.TradeCurrency, v => { c.TradeCurrency = v; c.Save(); }));
-            var budget = Num(c.TradePriceMax);
-            if (!string.IsNullOrWhiteSpace(c.TradePriceMax) && !(budget > 0 && budget < double.PositiveInfinity))
-            { p.Children.Add(Ui.Text("Revisá el tope.", "Bad", 12)); return; }
-            var key = Json.Write(WeightArgs());
-            var candidates = app.History.Where(h => h.League == app.League && h.WeightKey == key && h.Score > 0 && Num(h.Price) > 0 && Num(h.Price) < double.PositiveInfinity
-                && (!budget.HasValue || Num(h.Price) <= budget) && (c.TradeCurrency == "" || h.Currency == c.TradeCurrency))
-                .OrderByDescending(h => h.Score).Take(3).ToList();
-            if (budget.HasValue && c.TradeCurrency == "")
-            { p.Children.Add(Ui.Text("Elegí la moneda del presupuesto.", "Soft", 12)); return; }
-            if (candidates.Count == 0)
-                p.Children.Add(Ui.Text("Sin mejoras con precio para estos pesos. Copiá una oferta en el juego y anotá su precio en Comparados.", "Soft", 12));
-            foreach (var h in candidates)
+            var box = new StackPanel();
+            parent.Children.Add(box);
+            void Update()
             {
-                p.Children.Add(Ui.Text(h.Name + " · " + h.Price + " " + h.Currency, "Text", 13, true));
-                p.Children.Add(Ui.Text(Names.Slot(h.Slot) + " · Daño " + Prices.Percent(h.Dps) + " · Vida efectiva " + Prices.Percent(h.Ehp), "Soft", 12));
+                box.Children.Clear();
+                if (inHistory) box.Children.Add(Ui.Button("Asistente de compras  " + (offersOpen ? "−" : "+"),
+                    () => { offersOpen = !offersOpen; Update(); }, true));
+                if (inHistory && !offersOpen) return;
+                var c = app.Settings;
+                box.Children.Add(Ui.Text("Ofertas de esta sesión · anotá los precios en Comparados.", "Soft", 12));
+                var tools = new WrapPanel();
+                tools.Children.Add(Field("Tope de Market", c.TradePriceMax, v => c.TradePriceMax = v));
+                var apply = Ui.Button("Aplicar", () => { c.Save(); redraw(); });
+                apply.VerticalAlignment = VerticalAlignment.Bottom;
+                apply.Margin = new Thickness(0, 0, 0, 4);
+                tools.Children.Add(apply);
+                box.Children.Add(tools);
+                box.Children.Add(Chips(currencyIds, currencyNames, () => c.TradeCurrency, v => { c.TradeCurrency = v; c.Save(); }));
+                var modes = new WrapPanel();
+                modes.Children.Add(Ui.Chip("Mayor mejora", !efficient, () => { efficient = false; Update(); }));
+                modes.Children.Add(Ui.Chip("Puntos por moneda", efficient, () => { efficient = true; Update(); }));
+                modes.Children.Add(Ui.Chip("No bajar resistencias", protect, () => { protect = !protect; Update(); }));
+                box.Children.Add(modes);
+                if (app.State == null) { box.Children.Add(Ui.Text("Esperando al personaje…", "Soft")); return; }
+                var history = app.History.Where(h => h.League == app.League).ToList();
+                if (history.Count == 0) { box.Children.Add(Ui.Text("Copiá un objeto con Ctrl+C para empezar.", "Soft")); return; }
+                bool capped = !string.IsNullOrWhiteSpace(c.TradePriceMax);
+                if (capped && Shopping.Amount(c.TradePriceMax) == null)
+                { box.Children.Add(Ui.Text("Usá un tope positivo o dejalo vacío.", "Bad")); return; }
+                if ((capped || efficient) && c.TradeCurrency == "")
+                { box.Children.Add(Ui.Text("Elegí una moneda para comparar precios.", "Soft")); return; }
+                var key = app.ComparisonKey;
+                var picks = Shopping.Rank(history, key, c.TradeCurrency, c.TradePriceMax, efficient, protect, out var skipped);
+                int n = 0;
+                foreach (var pick in picks.Take(allOffers ? picks.Count : 3))
+                {
+                    var h = pick.Item;
+                    var x = pick.Position;
+                    box.Children.Add(Ui.Rule());
+                    box.Children.Add(Ui.Text(++n + ".  " + h.Name + " · " + h.Price + " " + h.Currency, n == 1 ? "Good" : "Text", 13, true));
+                    box.Children.Add(Ui.Text(Names.Slot(x.Slot) + $" · +{x.Score:G3} pts" +
+                        (efficient ? $" · {pick.Value:G3} pts/{h.Currency}" : ""), "Text", 13, true));
+                    box.Children.Add(Ui.Text("Daño " + Prices.Percent(x.Dps) + " · Vida efectiva " + Prices.Percent(x.Ehp), "Soft", 12));
+                    if (!x.Safe) box.Children.Add(Ui.Text(x.Warning, "Bad", 12));
+                }
+                if (picks.Count == 0) box.Children.Add(Ui.Text("Ninguna oferta cumple los criterios.", "Soft"));
+                if (picks.Count > 3) box.Children.Add(Ui.Button(allOffers ? "Ver las tres primeras" : "Ver todas (" + picks.Count + ")", () => { allOffers = !allOffers; Update(); }, true));
+                if (!inHistory && history.Any(h => h.WeightKey != key))
+                    box.Children.Add(Ui.Button("Revisar pendientes en Comparados", () => go("Comparados"), true));
+                if (skipped.Count > 0) box.Children.Add(Ui.Text("Fuera de la selección · " +
+                    string.Join(" · ", skipped.Select(x => x.Value + " " + x.Key)), "Soft", 12));
             }
+            Update();
+            return Update;
         }
     }
 }
