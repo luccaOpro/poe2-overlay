@@ -80,7 +80,7 @@ namespace PobOverlay
             var item = ItemText.Parse(raw);
             var kind = Kind(item.Rarity);
             var tint = ColorOf(kind);
-            var names = Rows(sections[0]).Skip(2).Take(2).ToArray();
+            var names = GameText.TitleOf(text) ?? Rows(sections[0]).Skip(2).Take(2).ToArray();
             body.Children.Add(Title(names.Length == 0 ? new[]{item.Class} : names,kind));
             return tint;
         }

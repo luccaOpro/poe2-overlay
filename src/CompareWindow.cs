@@ -224,8 +224,10 @@ namespace PobOverlay
             Place(at);
         }
 
-        public void Copied(Native.POINT at, string text, string quote)
+        string warning;
+        public void Copied(Native.POINT at, string text, string quote, string warn = null)
         {
+            warning = warn;
             adviceReady=false; scores.Clear();ranked.Clear();note=null;
             copied = text; lines = new List<Entry>(); price = quote;
             Skin(); Build(); Place(at);
@@ -239,6 +241,7 @@ namespace PobOverlay
             DropVerdict(rarity??Colors.Gray);
             void Market()
             {
+                if (warning != null && copied != null) body.Children.Add(Summary("^xFF7370" + warning, 13));
                 if (price == null) return;
                 if (body.Children.Count > 1 && !(adviceReady && lines.Count==0)) body.Children.Add(ItemCard.Rule(rarity ?? Colors.Gray));
                 var label = priceLabel = Summary("",14);

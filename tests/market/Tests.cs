@@ -14,6 +14,7 @@ namespace PobOverlay
         {
             TestShopping();
             TestCorrections();
+            TestSpanish();
             const string rest = "\r\n--------\r\nNivel: 80\r\n--------\r\n+45\r\n";
             Ok(GameText.IsForeignItem("Clase de objeto: Cinturones\r\nRareza: Raro\r\nNombre" + rest), "item del juego en español");
             Ok(GameText.IsForeignItem("Classe do Item: Cintos\r\nRaridade: Raro\r\nNome" + rest), "item del juego en portugués");

@@ -14,6 +14,9 @@
     <Compile Include="ShoppingTests.cs" />
     <Compile Include="Corrections.cs" />
     <Compile Include="../../src/GameText.cs" Link="GameText.cs" />
+    <Compile Include="../../src/SpanishItem.cs" Link="SpanishItem.cs" />
+    <Compile Include="SpanishTests.cs" />
+    <EmbeddedResource Include="../../src/es.tsv" LogicalName="es.tsv" />
     <Compile Include="../../src/Shopping.cs" Link="Shopping.cs" />
     <Compile Include="../../src/QuoteFilters.cs" Link="QuoteFilters.cs" />
     <Compile Include="../../src/MarketBatch.cs" Link="MarketBatch.cs" />

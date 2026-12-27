@@ -317,6 +317,7 @@ namespace PobOverlay
             var args = new Dictionary<string, object> { ["text"] = text };
             var weights = Weights();
             if (weights.Count > 0) args["weights"] = weights;
+            if (GameText.TitleOf(text) != null) args["translated"] = true;
             return args;
         }
 
@@ -359,11 +360,23 @@ namespace PobOverlay
                 var category=text.Split('\n')[0].Split(':').Last().Trim();
                 if(MapRules.IsMap(category) && Settings.MapAlerts) text="Item Class: "+category+text.Substring(text.Split('\n')[0].Length);
             }
+            var spanish = SpanishItem.Read(text);
+            string untranslated = null;
+            if (spanish != null)
+            {
+                text = spanish.Text;
+                GameText.ShowAs(text, spanish.Title);
+                if (spanish.Missing.Count > 0)
+                {
+                    untranslated = Lang.English ? spanish.Missing.Count + " lines not translated: they don’t count" : spanish.Missing.Count == 1 ? "1 propiedad sin traducir: no se cuenta" : spanish.Missing.Count + " propiedades sin traducir: no se cuentan";
+                    foreach (var line in spanish.Missing) Log.Write("sin traducir: " + line);
+                }
+            }
             if (GameText.IsForeignItem(text))
             {
-                Log.Write("item en otro idioma: el juego tiene que estar en inglés");
-                CopyProblem(Lang.English ? "The game is not in English, so this item can’t be read. Set the game language to English in its options and copy again. The chat language can stay as it is."
-                    : "El juego no está en inglés y por eso no podemos leer este objeto. Cambiá el idioma del juego a English en sus opciones y volvé a copiar. El chat puede seguir en español.");
+                Log.Write("item en un idioma que no leemos");
+                CopyProblem(Lang.English ? "This item is in a language we can’t read. Set the game to English or Spanish in its options and copy again."
+                    : "No podemos leer objetos en este idioma. Poné el juego en español o en inglés desde sus opciones y volvé a copiar.");
                 return;
             }
             if (!GameText.IsItem(text)) return;
@@ -389,7 +402,7 @@ namespace PobOverlay
             }
             string price = Lang.English ? "Checking price…" : "Consultando precio…";
             panel.CraftCopy(text,item,price);
-            compare.Copied(at,text,price);
+            compare.Copied(at,text,price,untranslated);
             string completedQuote=null;
             async Task Check()
             {

@@ -437,7 +437,16 @@ function api.compare(p)
 	local equippedIn
 	for name, slot in pairs(build.itemsTab.slots) do
 		local worn = build.itemsTab.items[slot.selItemId or 0]
-		if worn and worn.name == item.name and worn.baseName == item.baseName and item.rarity ~= "NORMAL" and item.rarity ~= "MAGIC" then equippedIn = name end
+		if worn and worn.baseName == item.baseName and item.rarity ~= "NORMAL" and item.rarity ~= "MAGIC" then
+			-- Copiado en otro idioma: el nombre de los raros no coincide, sí sus propiedades.
+			local same = worn.name == item.name
+			if not same and p.translated and worn.rarity == "RARE" and item.rarity == "RARE" then
+				local a, b = modLines(worn.explicitModLines), modLines(item.explicitModLines)
+				table.sort(a) table.sort(b)
+				same = #a > 0 and table.concat(a, "\n"):lower() == table.concat(b, "\n"):lower()
+			end
+			if same then equippedIn = name end
+		end
 	end
 	return { recognized = true, item = describe(item), equippedIn = equippedIn, fallback = fallback, results = results, tooltip = tooltipLines(tip) }
 end

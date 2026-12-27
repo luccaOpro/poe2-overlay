@@ -1,6 +1,6 @@
 # PoB Overlay
 
-**[Descargar 0.16.1 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.16.1/PobOverlay-0.16.1.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.17.0 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.17.0/PobOverlay-0.17.0.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
 ## Versión estable 0.16.0 · Asistente de compras
 
@@ -23,7 +23,7 @@ Cada tanda usa hasta dos consultas de comercio, guarda los resultados cinco minu
 
 ### Crafting
 
-Copiá el equipo con **Ctrl+C** en el cliente en inglés. La ficha junto al cursor conserva la comparación de PoB y el precio. Con precios activos puede sugerir guardar, probar una venta o aplicar un orbe sin abrir Crafting. Los avisos de competencia se basan en ofertas, no en ventas confirmadas. Ctrl+C usa solo la caché para los resultados de crafting. Para cotizar orbes usá **Comparar orbes** en Crafting. Las consultas manuales son limitadas y el tiempo de espera del mercado se conserva al reiniciar. Si hay afijos ambiguos o combinados, usá **Ctrl+Alt+C**. Después del paso volvé a copiar para confirmar el resultado.
+Copiá el equipo con **Ctrl+C** en el cliente en español o en inglés. La ficha junto al cursor conserva la comparación de PoB y el precio. Con precios activos puede sugerir guardar, probar una venta o aplicar un orbe sin abrir Crafting. Los avisos de competencia se basan en ofertas, no en ventas confirmadas. Ctrl+C usa solo la caché para los resultados de crafting. Para cotizar orbes usá **Comparar orbes** en Crafting. Las consultas manuales son limitadas y el tiempo de espera del mercado se conserva al reiniciar. Si hay afijos ambiguos o combinados, usá **Ctrl+Alt+C**. Después del paso volvé a copiar para confirmar el resultado.
 
 La vista rápida compara la venta con un paso por orbe. Pondera tiers disjuntos de Craft of Exile. Los grupos usan la mediana de anuncios económicos de vendedores distintos. El porcentaje tasado mide la probabilidad cubierta por esos grupos. El resto usa la referencia de la rareza resultante con los afijos conservados o cero si falta. Una recomendación positiva exige cubrir el costo incluso tomando cero para el resto. Las ofertas pueden incluir afijos adicionales y no garantizan ventas. Las consultas se hacen por tandas para respetar los límites del mercado. Usá **Ampliar cobertura** para continuar.
 
@@ -36,7 +36,7 @@ La vista rápida compara la venta con un paso por orbe. Pondera tiers disjuntos 
 
 Actualizar consulta el personaje sin escribir favoritos. Para guardar mejoras usá la estrella de Guía. Si falla la sesión, iniciá sesión en PoB e importá desde Import/Export.
 
-- **Ctrl+C** en el juego con los textos de objetos en inglés. El overlay puede mostrarse en español o inglés. La ficha compara con tu personaje y muestra las ofertas cuando hay datos. Cada copia solicita como máximo una búsqueda oficial y una descarga de hasta diez anuncios. Los raros requieren dos coincidencias entre hasta cuatro afijos prioritarios. Los mágicos buscan el principal. El resto de los afijos se compara localmente y las coincidencias parciales se indican en la ficha. Las bases normales y el equipo único reconocido usan las propiedades visibles, incluidas defensas o DPS cuando se pueden leer.
+- **Ctrl+C** en el juego en español o en inglés. Los objetos en español se traducen antes de pasarlos a Path of Building, que solo lee inglés. Por eso el detalle de PoB sigue en inglés. Si una propiedad no se puede traducir, la ficha avisa que no se cuenta. El overlay puede mostrarse en español o inglés. La ficha compara con tu personaje y muestra las ofertas cuando hay datos. Cada copia solicita como máximo una búsqueda oficial y una descarga de hasta diez anuncios. Los raros requieren dos coincidencias entre hasta cuatro afijos prioritarios. Los mágicos buscan el principal. El resto de los afijos se compara localmente y las coincidencias parciales se indican en la ficha. Las bases normales y el equipo único reconocido usan las propiedades visibles, incluidas defensas o DPS cuando se pueden leer.
 - **Precio** basado en hasta diez ofertas económicas de compra inmediata. Se toma el mínimo de cada vendedor y se estima la mediana si hay tres vendedores o más. Se muestran las monedas por separado cuando no se conoce su equivalencia. Son precios pedidos y pueden variar. El mínimo sirve de referencia para una venta rápida. En mágicos y raros se contrasta el identificador y, cuando es inequívoco, el valor de cada afijo explícito con los anuncios. La ficha distingue los anuncios que cumplen el mínimo de los que verifican todo el grupo. Un valor ambiguo queda sin verificar. Para armas y armaduras también se filtra por DPS o por la defensa principal. Comparados conserva la consulta por liga, separada del precio ingresado a mano. Los resultados se reutilizan cinco minutos y se respetan las pausas del mercado. Ajustes permite desactivar los precios.
 - **Piedras de mapa** con Ctrl+C. Ajustes permite editar las reglas de peligro, atención e interés por build. Separá frases con | y usá un umbral opcional, por ejemplo critical hit>=30. El umbral toma el valor anterior a la propiedad y señala casos ambiguos para revisión. En Perfil, Preparación para mapas calcula resistencias con la penalización final y abre Tienda con un mínimo orientativo por pieza. Solo suma bonos directos reconocibles. Confirmá el reemplazo en PoB. Revisá siempre los modificadores del juego.
 - **Sesión** está debajo de las resistencias en Perfil. Tocá la barra para desplegarla o usá el acceso lateral de Sesión. Al cerrarla, el cronómetro sigue funcionando. El contador lateral y Sesión registran el tiempo en mapas con el juego en primer plano desde que se detecta la zona. Volver al mismo mapa por portal no suma otro. XP/h usa el tiempo entre importaciones del mismo personaje separadas por un minuto o más, incluidas las pausas. Los datos de sesión quedan en memoria. El tiempo hasta el próximo nivel es una proyección con la tasa actual. Desde Ajustes podés activar la lectura aproximada de XP en vivo. Solo examina la franja inferior de experiencia mientras el juego está en primer plano, sin guardar imágenes. Si no reconoce la barra usa la última importación. Los avisos de nivel del personaje en Client.txt permiten volver a medir después de subir.
@@ -99,7 +99,7 @@ La aplicación consulta GitHub, el servicio de iconos y poe.ninja. Si activás l
 
 ## Si Ctrl+C no hace nada
 
-- **Idioma del juego.** Los objetos tienen que copiarse en inglés. Cambiá el idioma del juego a English en sus opciones. El chat y el overlay pueden seguir en español.
+- **Idioma del juego.** Los objetos se pueden copiar en español o en inglés. En otros idiomas la app avisa que no los puede leer.
 - **Personaje.** Para ver la comparación, importá tu personaje en Path of Building, en Import/Export.
 - **Pantalla.** Usá el juego en ventana sin bordes. En pantalla completa exclusiva el overlay puede quedar tapado.
 - **Portapapeles.** Si otro programa lo bloquea, la app lo avisa.
@@ -131,6 +131,7 @@ powershell -STA -File tests/live.ps1 -ItemFile "ruta/a/un/item.txt"
 - `tools/passives.js`: rehace la tabla de pasivas de la guía cuando PoB cambia de árbol.
 - `tools/icon.ps1`: dibuja el icono del programa.
 - `tools/icons.js`: rehace la tabla de iconos cuando sale un parche.
+- `tools/spanish.js`: rehace la tabla de textos en español (`src/es.tsv`) cuando sale un parche.
 
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 

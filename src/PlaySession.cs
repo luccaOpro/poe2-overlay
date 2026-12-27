@@ -16,7 +16,8 @@ namespace PobOverlay
         public static bool IsMap(string category)
         {
             return category.StartsWith("Waystones",StringComparison.OrdinalIgnoreCase) || category.Equals("Waystone",StringComparison.OrdinalIgnoreCase)
-                || category.StartsWith("Piedras de ruta",StringComparison.OrdinalIgnoreCase) || category.StartsWith("Piedras de camino",StringComparison.OrdinalIgnoreCase);
+                || category.StartsWith("Piedras de ruta",StringComparison.OrdinalIgnoreCase) || category.StartsWith("Piedras de camino",StringComparison.OrdinalIgnoreCase)
+                || category.StartsWith("Piedras guía",StringComparison.OrdinalIgnoreCase);
         }
         static readonly Regex Numbers=new Regex(@"[+−-]?\d+(?:[.,]\d+)?");
         static bool Number(string text,out double value)=>double.TryParse(text.Replace(',','.').Replace('−','-'),NumberStyles.Float,CultureInfo.InvariantCulture,out value);
