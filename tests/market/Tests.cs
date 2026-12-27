@@ -14,6 +14,13 @@ namespace PobOverlay
         {
             TestShopping();
             TestCorrections();
+            const string rest = "\r\n--------\r\nNivel: 80\r\n--------\r\n+45\r\n";
+            Ok(GameText.IsForeignItem("Clase de objeto: Cinturones\r\nRareza: Raro\r\nNombre" + rest), "item del juego en español");
+            Ok(GameText.IsForeignItem("Classe do Item: Cintos\r\nRaridade: Raro\r\nNome" + rest), "item del juego en portugués");
+            Ok(GameText.IsForeignItem("物品类别：腰带\n稀有度：稀有\n名" + rest), "item con dos puntos anchos");
+            const string english = "Item Class: Belts\r\nRarity: Rare\r\nName" + rest;
+            Ok(GameText.IsItem(english) && !GameText.IsForeignItem(english), "item en inglés");
+            Ok(!GameText.IsForeignItem("hola: qué tal\r\nvendo cinturón") && !GameText.IsForeignItem("https://x.com") && !GameText.IsForeignItem(""), "otros textos copiados se ignoran");
             {
                 Lang.English = true;
                 var weightedBody=MarketQuote.BatchBody(Json.Write(new {

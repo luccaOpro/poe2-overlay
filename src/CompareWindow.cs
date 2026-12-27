@@ -164,6 +164,14 @@ namespace PobOverlay
             if (place) Place(origin);
         }
 
+        /// <summary>No se pudo comparar: se dice por qué debajo del precio.</summary>
+        public void Problem(string why)
+        {
+            if (lines == null || lines.Count > 0 || !IsVisible) return;
+            note = why;
+            Build(); Place(origin);
+        }
+
         string PriceCaption(string value)
         {
             if(!adviceReady || offers?.Minimum==null || value==null)return value;
@@ -240,7 +248,12 @@ namespace PobOverlay
                 label.Margin = new Thickness(5,4,5,2);
                 body.Children.Add(label);
             }
-            if (lines.Count == 0) { Market(); return; }
+            if (lines.Count == 0)
+            {
+                Market();
+                if (note != null) body.Children.Add(Summary("^xFF7370" + Lang.T(note), 14));
+                return;
+            }
             int firstSep = lines.FindIndex(l => l.Sep);
             int head = firstSep < 0 ? lines.Count : firstSep;
             var rule = rarity ?? PobText.First(lines[0].Text ?? "");

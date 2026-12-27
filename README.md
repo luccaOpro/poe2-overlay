@@ -1,6 +1,6 @@
 # PoB Overlay
 
-**[Descargar 0.16.0 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.16.0/PobOverlay-0.16.0.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
+**[Descargar 0.16.1 para Windows x64](https://github.com/luccaOpro/poe2-overlay/releases/download/v0.16.1/PobOverlay-0.16.1.zip)** · Descomprimí todo el ZIP en una carpeta nueva y ejecutá PobOverlay.exe. Conservá las carpetas engine y link junto al ejecutable. Requiere Path of Building Community para PoE 2.
 
 ## Versión estable 0.16.0 · Asistente de compras
 
@@ -96,6 +96,15 @@ Windows puede avisar que no conoce el programa, porque no está firmado. El jueg
 Lee el portapapeles al pulsar Ctrl+C con el juego activo. **Recargar Market** envía /exit una vez por clic. Tras cuatro segundos sin intervención y con el juego en primer plano intenta confirmar con Enter si está activado en Ajustes. No detecta la pantalla de selección. No lee la memoria del juego. Puede crear el filtro PoB Overlay.filter y favoritos en LocalSave. Al guardar protege los favoritos manuales. La papelera permite borrar todos con confirmación, incluidos los manuales. Antes guarda una copia en %USERPROFILE%\.pob-overlay\market-backups. Para restaurarla, con el juego cerrado, copiá el contenido del respaldo elegido a LocalSave, incluida la carpeta .pob-overlay. Respaldá los archivos actuales antes de reemplazarlos.
 
 La aplicación consulta GitHub, el servicio de iconos y poe.ninja. Si activás los precios, Ctrl+C puede enviar al mercado oficial de PoE 2 la liga, base, rareza y filtros de atributos de equipo. No usa credenciales para cotizar. El servicio de búsqueda de mercado puede cambiar o limitar solicitudes. El cronómetro lee localmente eventos de cambio de zona de logs/Client.txt. Se puede desactivar en Ajustes. Los registros de juego no se envían a servicios externos.
+
+## Si Ctrl+C no hace nada
+
+- **Idioma del juego.** Los objetos tienen que copiarse en inglés. Cambiá el idioma del juego a English en sus opciones. El chat y el overlay pueden seguir en español.
+- **Personaje.** Para ver la comparación, importá tu personaje en Path of Building, en Import/Export.
+- **Pantalla.** Usá el juego en ventana sin bordes. En pantalla completa exclusiva el overlay puede quedar tapado.
+- **Portapapeles.** Si otro programa lo bloquea, la app lo avisa.
+
+El motivo queda anotado en `%USERPROFILE%\.pob-overlay\log.txt`.
 
 ## Compilar
 

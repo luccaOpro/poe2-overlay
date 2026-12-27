@@ -320,21 +320,53 @@ namespace PobOverlay
             return args;
         }
 
+        int copyId;
+
+        /// <summary>El Ctrl+C llegó pero no se puede usar: se explica junto al cursor y queda escrito en el panel.</summary>
+        void CopyProblem(string why)
+        {
+            ++compareId;
+            Native.GetCursorPos(out var at);
+            compare.Message(at, why);
+            panel.Status(why);
+        }
+
         /// <summary>Un Ctrl+C del jugador, una lectura. Todo lo que no sea un item del juego se ignora.</summary>
         async void ClipboardChanged()
         {
             if (!anyWindow && !Native.IsGame(Native.ForegroundProcess())) return;
-            string text;
-            try { text = Clipboard.ContainsText() ? Clipboard.GetText() : null; }
-            catch (System.Runtime.InteropServices.COMException) { return; }
+            int copy = ++copyId;
+            string text = null;
+            for (int attempt = 1; ; attempt++)
+            {
+                try { text = Clipboard.ContainsText() ? Clipboard.GetText() : null; break; }
+                catch (System.Runtime.InteropServices.COMException e)
+                {
+                    if (attempt == 3)
+                    {
+                        Log.Write("portapapeles: " + e.Message);
+                        CopyProblem(Lang.English ? "Another program is blocking the clipboard. Close clipboard managers or remote desktop apps and copy again."
+                            : "Otro programa está bloqueando el portapapeles. Cerrá los administradores de portapapeles o de escritorio remoto y volvé a copiar.");
+                        return;
+                    }
+                }
+                await Task.Delay(150);
+                if (copy != copyId || !anyWindow && !Native.IsGame(Native.ForegroundProcess())) return;
+            }
             if (text == null || text.Length > 20000) return;
             if(text.StartsWith("Clase de objeto:") || text.StartsWith("Clase de objetos:"))
             {
                 var category=text.Split('\n')[0].Split(':').Last().Trim();
-                if(!MapRules.IsMap(category)) return;
-                text="Item Class: "+category+text.Substring(text.Split('\n')[0].Length);
+                if(MapRules.IsMap(category) && Settings.MapAlerts) text="Item Class: "+category+text.Substring(text.Split('\n')[0].Length);
             }
-            if(!text.StartsWith("Item Class:",StringComparison.Ordinal)) return;
+            if (GameText.IsForeignItem(text))
+            {
+                Log.Write("item en otro idioma: el juego tiene que estar en inglés");
+                CopyProblem(Lang.English ? "The game is not in English, so this item can’t be read. Set the game language to English in its options and copy again. The chat language can stay as it is."
+                    : "El juego no está en inglés y por eso no podemos leer este objeto. Cambiá el idioma del juego a English en sus opciones y volvé a copiar. El chat puede seguir en español.");
+                return;
+            }
+            if (!GameText.IsItem(text)) return;
             Native.GetCursorPos(out var at);
             if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) == (ModifierKeys.Control | ModifierKeys.Shift))
             {
@@ -411,7 +443,11 @@ namespace PobOverlay
                     compare.SetPrice(price);
                 }
             }
-            catch (Exception e) { Log.Write("comparar: " + e.Message); }
+            catch (Exception e)
+            {
+                Log.Write("comparar: " + e.Message);
+                if (id == compareId) compare.Problem(e.Message);
+            }
             await checking;
         }
 
